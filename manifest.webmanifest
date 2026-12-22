@@ -1,0 +1,33 @@
+{
+  "name": "응급구조사 근무표",
+  "short_name": "응급구조사 근무표",
+  "description": "서울대학교병원 응급구조사 팀 근무표 — 개인 달력·전체 근무표·시간 계산·클라우드 동기화",
+  "lang": "ko",
+  "dir": "ltr",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#162238",
+  "background_color": "#f4f6f9",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

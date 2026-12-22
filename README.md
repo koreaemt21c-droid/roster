@@ -1,0 +1,29 @@
+# 서울대학교병원 응급구조사 근무표 — 아이폰 PWA (무료 · GitHub Pages)
+
+안드로이드 APK v1.6.7(`assets/www`)과 **같은 Firebase DB(`snuh-ems-roster-default-rtdb`)**를 쓰는 정적 웹앱입니다.
+아이폰 Safari에서 열어 [공유(⬆️) → 홈 화면에 추가]하면 앱처럼(standalone) 실행되고, 안드로이드 앱과 실시간으로 연동됩니다.
+
+**공개 저장소용 정리본**: 내장 시드(팀원 이름·사번·근무표·시간외/병가 메모)를 모두 제거했습니다.
+로그인하면 Firebase `/roster` 에서 팀 근무표를 받아 화면에 표시합니다.
+
+## 파일
+- `index.html` — APK v1.6.7 원본 + iOS PWA 메타·안전 영역 스타일·서비스워커 등록·설치 안내 배너 (내장 시드 `DEFAULT_MEMBERS=[]`, `SEED_2026_12={}`)
+- `offline-shim.js` — APK v1.6.7 원본에서 내장 `SEED` 의 members·shifts·ots 만 빈 값으로 비운 것 (Firebase 인증·RTDB 동기화·xlsx 읽기·내보내기 로직은 동일)
+- `manifest.webmanifest` — 앱 이름(Android 와 동일 `응급구조사 근무표`)·아이콘·standalone 설정
+- `sw.js` — 앱 셸 캐시(외부 Firebase/API 요청은 캐시 우회)
+- `favicon.png`, `icons/apple-touch-icon.png`(180), `icons/icon-192.png`, `icons/icon-512.png`, `icons/icon-maskable-512.png` — Android 런처 아이콘과 같은 SNUH 로고·흰 바탕·여백(0.88 / 적응형 0.64)
+- `.nojekyll` — GitHub Pages 가 파일을 그대로 서빙하도록
+
+## 배포 (GitHub Pages, 무료)
+1. GitHub에 **Public** 저장소 `roster` 생성(예: `koreaemt21c-droid/roster`)
+2. 이 폴더의 내용물을 저장소 **루트**에 올린다(index.html 이 루트에 오게)
+3. 저장소 Settings ▸ Pages ▸ Source: **Deploy from a branch** ▸ `main` / `/ (root)` 저장
+4. 주소: `https://koreaemt21c-droid.github.io/roster/`
+5. 아이폰 Safari로 접속 → 공유(⬆️) → **홈 화면에 추가** → 홈 화면 아이콘으로 실행
+
+## 업데이트할 때
+- `index.html`·`offline-shim.js`를 새 APK 버전에 맞춰 다시 만들고 `sw.js`의 `CACHE_VERSION`을 올린다(예: `v1.6.7-pwa-3-clean`).
+
+## 주의
+- Firebase 클라이언트 API 키(`AIza…`)는 웹에 공개되는 설정값이며, 실제 접근 제어는 Firebase 콘솔의 Realtime Database 보안 규칙이 담당한다.
+- 이 폴더에는 팀원 명단·사번·근무표 시드가 들어 있지 않다. (로그인 전에는 빈 근무표, 로그인 후 Firebase 에서 수신)
