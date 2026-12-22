@@ -1,6 +1,9 @@
 /*!
- * 서울대학교병원 응급구조사 근무표 — 안드로이드 클라우드 동기화 어댑터 (offline-shim.js) v1.6.7
+ * 서울대학교병원 응급구조사 근무표 — 안드로이드 클라우드 동기화 어댑터 (offline-shim.js) v1.6.8
  * ---------------------------------------------------------------------------
+ * [v1.6.8] 월 넘김·로그아웃 버튼 분리 — 상단 헤더에서 로그아웃 버튼을 브랜드 줄 오른쪽 끝으로
+ *   옮기고, ‹ 월 › 넘김은 별도 줄(.month-row)에 단독 배치해 오터치를 막는다(index.html, CSS·마크업만 변경).
+ *   동작·ID·hidden 토글·클릭 이벤트는 그대로다.
  * [v1.6.7] 비밀번호 분실 안내 · 대표 관리자 비번 초기화 보조 — 팀원 계정은 가상 이메일
  *   (<사번>@snuh-ems.local)이라 재설정 메일을 받을 수 없고, 무료 Spark 구조에서는 남의
  *   Firebase Auth 계정을 앱에서 지울 수 없다. 로그인 화면에 안내·요청 문구 복사(index.html),
@@ -70,7 +73,7 @@
 (function () {
   'use strict';
 
-  var APP_VERSION = '1.6.7';
+  var APP_VERSION = '1.6.8';
   var registerInFlight = {};   /* 가입 요청이 진행 중인 uid — 중복 클릭으로 두 번째 요청이 끼어들지 못하게 막는다(v1.6.6) */
   var CLOUD_BASE = 'https://snuh-ems-roster-default-rtdb.asia-southeast1.firebasedatabase.app';
   var PROJECT_ID = 'snuh-ems-roster';
