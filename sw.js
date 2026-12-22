@@ -4,9 +4,9 @@
  * 앱 셸(HTML · offline-shim.js · manifest · 아이콘)만 캐시한다.
  * Firebase RTDB · Firebase Auth · securetoken 등 외부(다른 origin) 요청과
  * 클라이언트가 가로채는 /api/* 경로는 절대 캐시하지 않는다(브라우저가 바로 network-only).
- * 앱을 새 버전으로 올릴 때는 CACHE_VERSION 을 올린다(예: v1.6.7-pwa-3-clean).
+ * 앱을 새 버전으로 올릴 때는 CACHE_VERSION 을 올린다(예: v1.6.7-pwa-4-splash).
  */
-const CACHE_VERSION = 'v1.6.7-pwa-3-clean';
+const CACHE_VERSION = 'v1.6.7-pwa-4-splash';
 const CACHE_NAME = 'snuh-roster-' + CACHE_VERSION;
 const SCOPE_URL = new URL('./', self.location.href).href;
 const INDEX_URL = new URL('./index.html', self.location.href).href;
@@ -15,6 +15,7 @@ const APP_SHELL = [
   './index.html',
   './offline-shim.js',
   './manifest.webmanifest',
+  './splash.jpg',
   './favicon.png',
   './icons/apple-touch-icon.png',
   './icons/icon-192.png',

@@ -822,8 +822,8 @@
 <body>
 <div class="auth-gate hidden" id="authGate">
   <div class="auth-box">
-    <div id="authSplashBox" class="hidden">
-      <img id="authSplashImg" alt="첫 화면 이미지" style="width:100%;max-height:260px;object-fit:cover;border-radius:16px;display:block;border:1px solid var(--border);box-shadow:var(--shadow);">
+    <div id="authSplashBox">
+      <img id="authSplashImg" src="./splash.jpg" alt="첫 화면 이미지" style="width:100%;height:auto;max-height:none;object-fit:contain;border-radius:16px;display:block;border:1px solid var(--border);box-shadow:var(--shadow);">
     </div>
     <div class="auth-card">
       <div style="text-align:center;margin-bottom:14px;">
@@ -1065,7 +1065,7 @@
         </div>
         <div style="display:flex;flex-direction:column;gap:10px;">
           <img id="splashPreviewImg" class="hidden" alt="등록된 첫 화면" style="width:100%;max-height:200px;object-fit:cover;border-radius:10px;border:1px solid var(--border);">
-          <div id="splashEmptyDesc" class="card-desc">현재 등록된 첫 화면 이미지가 없습니다.</div>
+          <div id="splashEmptyDesc" class="card-desc">현재 등록된 첫 화면 이미지가 없습니다. (로그인 화면에는 기본 첫 화면 이미지가 표시됩니다.)</div>
           <div class="btn-row">
             <button class="btn btn-primary btn-sm" id="uploadSplashBtn">📷 첫 화면 이미지 올리기</button>
             <input type="file" id="splashFileInput" accept="image/*" class="hidden">
@@ -3983,7 +3983,9 @@
       emptyDesc.classList.add('hidden');
       delBtn.classList.remove('hidden');
     } else {
-      gateBox.classList.add('hidden');
+      /* PWA: 업로드된 첫 화면이 없어도 기본 ./splash.jpg 를 로그인 화면 위에 항상 보여 준다 */
+      gateImg.src = './splash.jpg';
+      gateBox.classList.remove('hidden');
       prevImg.classList.add('hidden');
       emptyDesc.classList.remove('hidden');
       delBtn.classList.add('hidden');

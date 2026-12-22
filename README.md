@@ -11,6 +11,7 @@
 - `offline-shim.js` — APK v1.6.7 원본에서 내장 `SEED` 의 members·shifts·ots 만 빈 값으로 비운 것 (Firebase 인증·RTDB 동기화·xlsx 읽기·내보내기 로직은 동일)
 - `manifest.webmanifest` — 앱 이름(Android 와 동일 `응급구조사 근무표`)·아이콘·standalone 설정
 - `sw.js` — 앱 셸 캐시(외부 Firebase/API 요청은 캐시 우회)
+- `splash.jpg` — 로그인 전 첫 화면에 표시하는 기본 이미지(SNUH 응급구조사 — 가로 1200px·JPEG 품질 87 최적화, 개인정보 없음)
 - `favicon.png`, `icons/apple-touch-icon.png`(180), `icons/icon-192.png`, `icons/icon-512.png`, `icons/icon-maskable-512.png` — Android 런처 아이콘과 같은 SNUH 로고·흰 바탕·여백(0.88 / 적응형 0.64)
 - `.nojekyll` — GitHub Pages 가 파일을 그대로 서빙하도록
 
@@ -22,7 +23,7 @@
 5. 아이폰 Safari로 접속 → 공유(⬆️) → **홈 화면에 추가** → 홈 화면 아이콘으로 실행
 
 ## 업데이트할 때
-- `index.html`·`offline-shim.js`를 새 APK 버전에 맞춰 다시 만들고 `sw.js`의 `CACHE_VERSION`을 올린다(예: `v1.6.7-pwa-3-clean`).
+- `index.html`·`offline-shim.js`를 새 APK 버전에 맞춰 다시 만들고 `sw.js`의 `CACHE_VERSION`을 올린다(예: `v1.6.7-pwa-4-splash`).
 
 ## 주의
 - Firebase 클라이언트 API 키(`AIza…`)는 웹에 공개되는 설정값이며, 실제 접근 제어는 Firebase 콘솔의 Realtime Database 보안 규칙이 담당한다.
