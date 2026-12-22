@@ -874,8 +874,14 @@
       <div id="pwResetHelpBox" class="notice-box hidden" style="margin-top:10px;text-align:left;">
         <div style="font-weight:800;font-size:13px;margin-bottom:4px;">🔑 비밀번호 분실 안내</div>
         <div id="pwResetHelpDesc" style="line-height:1.55;">
-          이 앱의 계정은 <b>&lt;사번&gt;@snuh-ems.local</b> 가상 이메일이라 이메일로 비밀번호를 찾을 수 없어요.<br>
-          <b>대표 관리자(최명재)</b>에게 초기화를 요청해 주세요. 초기화가 끝나면 <b>[가입 신청]</b>에서 새 비밀번호로 다시 등록하면 됩니다.
+          이 앱의 계정은 <b>&lt;사번&gt;@snuh-ems.local</b> 가상 이메일이라 이메일로 비밀번호를 찾을 수 없어요.
+          <ol id="pwResetSteps" style="margin:6px 0 0;padding-left:18px;line-height:1.6;">
+            <li>위 <b>개인번호(사번)</b> 칸에 본인 사번을 입력해 주세요.</li>
+            <li>아래 <b>요청 문구 복사</b> 버튼을 눌러 주세요.</li>
+            <li>복사한 문구를 <b>대표 관리자(최명재)에게 카카오톡</b>으로 보내 주세요.</li>
+            <li>초기화 완료 안내를 받으면 <b>[가입 신청]</b> 탭에서 <b>새 비밀번호로 다시 등록</b>하시면 됩니다.</li>
+          </ol>
+          <div id="pwResetKeepNote" style="margin-top:6px;font-size:12px;color:var(--text-muted);">비밀번호 초기화가 승인 되면 새로 가입해야 합니다.</div>
         </div>
         <div style="font-size:11.5px;font-weight:700;color:var(--text-muted);margin-top:8px;">요청 문구 미리보기</div>
         <div id="pwResetPreview" style="margin:4px 0 8px;padding:8px 10px;border:1px dashed var(--border-strong);border-radius:8px;background:var(--surface);font-size:12.5px;line-height:1.5;word-break:break-all;"></div>
