@@ -641,6 +641,8 @@
   }
   .wanted-legend { margin-top: 8px; line-height: 1.55; }
   .wanted-reason-error { color: var(--danger); font-size: 12px; font-weight: 700; margin-top: 5px; }
+  .wanted-reason-hint { margin-top: 6px; padding: 6px 9px; border: 1px solid var(--edit-border); border-radius: 8px; background: var(--edit-bg); color: var(--edit-text); font-size: 12px; font-weight: 700; line-height: 1.45; }
+  .wanted-pick-btn.is-selected, .wanted-pick-btn[data-selected="1"] { outline: 3px solid var(--accent); outline-offset: 1px; box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.18); font-weight: 800; }
   .input.input-error { border-color: var(--danger) !important; outline: 2px solid rgba(220, 38, 38, 0.25); }
   .wanted-reason-label { font-size: 12.5px; font-weight: 700; margin-bottom: 6px; display: block; }
   .wanted-pick-btn { min-height: 44px; }
@@ -1229,7 +1231,7 @@
         <div class="card-head">
           <div>
             <div class="card-title">👥 구역 및 팀원 관리</div>
-            <div class="card-desc">구역(총괄/A구역/B구역/C구역/슬기)과 이름을 수정하거나 추가할 수 있습니다.</div>
+            <div class="card-desc">구역(총괄/A구역/B구역/C구역/술기)과 이름을 수정하거나 추가할 수 있습니다.</div>
           </div>
           <button class="btn btn-primary btn-sm" id="addMemberBtn">+ 팀원 추가</button>
         </div>
@@ -1386,6 +1388,7 @@
     <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);">
       <label class="wanted-reason-label" id="wantedReasonLabel" for="wantedNoteInput">📝 사유/메모 (OFF 선택 시 필수 · 그 외 선택)</label>
       <input class="input" type="text" id="wantedNoteInput" maxlength="120" placeholder="OFF 신청 사유 (필수) 또는 메모 (선택)">
+      <div class="wanted-reason-hint hidden" id="wantedReasonHint" role="status"></div>
       <div class="wanted-reason-error hidden" id="wantedReasonError" role="alert"></div>
     </div>
     <div style="margin-top:12px;display:flex;justify-content:space-between;gap:8px;">
@@ -3017,9 +3020,12 @@
   // 최종 화이트리스트: OFF + 한글 근무조건 전부(리오·병가·병가OFF·청가 제외) + 연수. 단독 무급·D·E·N·9·10·11·12·9A·10A·11A·12P·리오·병가·병가OFF·청가 등은 미노출·서버 400.
   const WANTED_CODES = ['연차', '돌봄', '무급돌봄', '생휴', '교육', '필교', '교연', '연수', '훈련', '무급훈련', '예비군', '출장', '검진', '헌혈', '응보', '학회', '방보', '방훈'];
   let wantedPickerTarget = null; // { memberId, dateStr, mk }
+  let wantedPendingCode = ''; // 'OFF' — 사유 입력 전에 OFF 버튼을 먼저 누른 대기 상태
   let wantedZonePanelOpen = false;
   let wantedDatesDirty = false; // 관리자가 날짜 입력칸을 고치는 중이면 render 가 덮어쓰지 않게 보관
   let wantedDatesDirtyMonth = '';
+  let wantedOffLimitDirty = false; // 관리자가 OFF 최대 개수 입력칸을 고치는 중이면 render 가 덮어쓰지 않게 보관
+  let wantedOffLimitDirtyMonth = '';
   let monthBeforeWanted = null;
 
   function wantedPad2(n) { return String(n).padStart(2, '0'); }
@@ -3182,6 +3188,8 @@
   }
   function mutateWantedLayout(mk, updater) {
     if (!isAdmin) return false;
+    // 구역을 바꾸기 전에 OFF 최대 개수 입력칸에 적어 둔 값도 함께 저장한다(입력값이 render 로 사라지지 않게).
+    commitWantedOffLimitInput(mk);
     const store = getWantedStore();
     const md = getWantedMonthDataAt(store, mk);
     // 관리자는 구역 확정 후(신청 중)에도 배치를 바로 고칠 수 있다.
@@ -3278,6 +3286,7 @@
     const read = readWantedDateInputs();
     if (!read.ok) { showWantedDateError(read.error); return false; }
     clearWantedDateError();
+    commitWantedOffLimitInput(mk);
     const store = getWantedStore();
     const md = getWantedMonthDataAt(store, mk);
     md.settings.startDate = read.startDate;
@@ -3290,6 +3299,34 @@
     renderAll(false);
     const st = getWantedStatus(mk, md.settings);
     showToast(`신청 기간을 ${st.startLabel} ~ ${st.endLabel}로 저장했어요 · ${st.currentLabel}`);
+    return true;
+  }
+
+  // OFF 최대 개수 입력칸 값을 해석한다(0~10 정수, 비었거나 숫자가 아니면 null).
+  function parseWantedOffLimitInput(raw) {
+    const s = String(raw == null ? '' : raw).trim();
+    if (!/^\d+$/.test(s)) return null;
+    const v = parseInt(s, 10);
+    if (!isFinite(v)) return null;
+    return Math.max(0, Math.min(10, v));
+  }
+  // 입력칸에 적어 둔 OFF 최대 개수를 저장소에 반영한다.
+  // (숫자를 입력만 하고 blur/엔터 전에 구역 변경·확정 버튼을 눌러도 값이 사라지지 않게 다른 조작 앞에서 먼저 저장한다)
+  function commitWantedOffLimitInput(mk) {
+    if (!isAdmin) return false;
+    const inp = document.getElementById('wantedOffLimitInput');
+    if (!inp) return false;
+    const v = parseWantedOffLimitInput(inp.value);
+    wantedOffLimitDirty = false;
+    wantedOffLimitDirtyMonth = '';
+    const store = getWantedStore();
+    const md = getWantedMonthDataAt(store, mk);
+    if (v === null) { inp.value = String(md.settings.offLimit); return false; }
+    if (md.settings.offLimit === v) { inp.value = String(v); return false; }
+    md.settings.offLimit = v;
+    writeWantedMonthData(store, mk, md);
+    saveWantedStore(store);
+    inp.value = String(v);
     return true;
   }
 
@@ -3376,7 +3413,8 @@
     if (toggleBtn) toggleBtn.textContent = wantedZonePanelOpen ? '구역 설정 접기' : '구역 설정 열기';
     if (panel) panel.classList.toggle('hidden', !wantedZonePanelOpen);
     const offInput = document.getElementById('wantedOffLimitInput');
-    if (offInput) offInput.value = String(settings.offLimit);
+    const keepOffDraft = wantedOffLimitDirty && wantedOffLimitDirtyMonth === mk;
+    if (offInput && !keepOffDraft) offInput.value = String(settings.offLimit);
     const startInput = document.getElementById('wantedStartInput');
     const endInput = document.getElementById('wantedEndInput');
     const keepDraft = wantedDatesDirty && wantedDatesDirtyMonth === mk;
@@ -3385,6 +3423,24 @@
     if (!keepDraft) clearWantedDateError();
     const dateNote = document.getElementById('wantedDateNote');
     if (dateNote) dateNote.textContent = `기본값: 전월 1일 ~ 15일 (${wantedDefaultStart(mk)} ~ ${wantedDefaultEnd(mk)}) · 차단일 당일 23:59(KST)까지 신청 가능`;
+
+    // 구역 확정 버튼 상태 — 패널이 닫혀 있어도 항상 최신으로 맞춘다.
+    // 확정 후에도 OFF 개수·구역·기간을 고친 뒤 다시 눌러 반영할 수 있게 항상 활성(재확정 모드)이다.
+    const confirmBtn = document.getElementById('wantedZoneConfirmBtn');
+    const unconfirmBtn = document.getElementById('wantedZoneUnconfirmBtn');
+    const loadPrevBtn = document.getElementById('wantedLoadPrevLayoutBtn');
+    if (confirmBtn) {
+      confirmBtn.disabled = false;
+      confirmBtn.textContent = settings.zoneConfirmed ? '✅ 구역 확정됨 · 변경 재확정' : '✅ 구역 확정 및 원티드 오픈';
+      confirmBtn.classList.add('btn-primary');
+      confirmBtn.dataset.mode = settings.zoneConfirmed ? 'reconfirm' : 'confirm';
+      confirmBtn.title = settings.zoneConfirmed
+        ? '구역이 이미 확정됐어요. OFF 개수·구역·기간을 바꾼 뒤 눌러 변경을 반영하세요.'
+        : '구역 배치를 확정하고 원티드 신청을 엽니다.';
+    }
+    if (unconfirmBtn) unconfirmBtn.disabled = !settings.zoneConfirmed;
+    if (loadPrevBtn) loadPrevBtn.disabled = false;
+
     if (!wantedZonePanelOpen) return;
 
     const pmk = wantedPrevMonthKey(mk);
@@ -3394,21 +3450,14 @@
     const zs = document.getElementById('wantedZoneStatus');
     if (zs) {
       zs.textContent = settings.zoneConfirmed
-        ? `✅ 구역 확정됨 · ${settings.zoneConfirmedBy || '관리자'} · ${wantedKstDateTimeStr(settings.zoneConfirmedAt)} (신청 기간 ${status.startLabel} ~ ${status.endLabel})`
-        : `⚠️ 구역 미확정 — 신청 기간(${status.startLabel} ~ ${status.endLabel}) 안에 구역을 확정해야 신청이 열려요`;
+        ? `✅ 구역 확정됨 · ${settings.zoneConfirmedBy || '관리자'} · ${wantedKstDateTimeStr(settings.zoneConfirmedAt)} (신청 기간 ${status.startLabel} ~ ${status.endLabel}) · OFF 개수·구역·기간을 바꾼 뒤에는 [구역 확정됨 · 변경 재확정] 버튼을 누르세요`
+        : `⚠️ 구역 미확정 — OFF 최대 개수와 구역을 정한 뒤 [구역 확정 및 원티드 오픈]을 누르면 신청이 열려요 (신청 기간 ${status.startLabel} ~ ${status.endLabel})`;
       zs.classList.toggle('confirmed', settings.zoneConfirmed);
     }
-    const confirmBtn = document.getElementById('wantedZoneConfirmBtn');
-    const unconfirmBtn = document.getElementById('wantedZoneUnconfirmBtn');
-    const loadPrevBtn = document.getElementById('wantedLoadPrevLayoutBtn');
-    if (confirmBtn) confirmBtn.disabled = settings.zoneConfirmed;
-    if (unconfirmBtn) unconfirmBtn.disabled = !settings.zoneConfirmed;
-    if (loadPrevBtn) loadPrevBtn.disabled = false;
 
     const list = document.getElementById('wantedZoneList');
     if (!list) return;
-    list.innerHTML = '';
-    const zoneSet = new Set(['총괄', 'A구역', 'B구역', 'C구역', '슬기']);
+    const zoneSet = new Set(['총괄', 'A구역', 'B구역', 'C구역', '술기']);
     getMembers().forEach(x => { if (x.zone) zoneSet.add(x.zone); });
     try {
       const layouts = getLayoutByMonth();   /* APK: roster_v2_layout[YYYY-MM] = [{ id, zone }...] */
@@ -3416,6 +3465,12 @@
     } catch (e) {}
     members.forEach(x => { if (x.zone) zoneSet.add(x.zone); });
     const zoneOptions = Array.from(zoneSet);
+    // 구역 목록이 그대로면 DOM 을 다시 만들지 않는다 — OFF 개수 입력 뒤 다른 버튼을 누를 때
+    // blur→change 이벤트의 renderAll 이 버튼을 새로 만들어 그 탭이 삼킬 수 있기 때문.
+    const listSig = JSON.stringify([mk, zoneOptions, members.map(x => x.id + '|' + (x.zone || ''))]);
+    if (list.dataset.sig === listSig && list.children.length === members.length) return;
+    list.dataset.sig = listSig;
+    list.innerHTML = '';
     members.forEach((mem, idx) => {
       const row = document.createElement('div');
       row.className = 'wanted-zone-row';
@@ -3593,9 +3648,11 @@
     document.getElementById('wantedPickerDesc').textContent = `현재 신청: ${curCode ? curCode : '없음'}${cur && cur.note ? ` · ${curCode === 'OFF' ? '사유' : '메모'}: ${cur.note}` : ''} · 이번 달 OFF ${offCount}/${limit}${adminEditNote}`;
 
     const noteInput = document.getElementById('wantedNoteInput');
+    resetWantedPickerState();
     noteInput.value = cur && cur.note ? cur.note : '';
     clearWantedReasonError();
     markWantedReasonRequired(curCode === 'OFF');
+    setWantedSaveButtonMode(curCode === 'OFF');
 
     const grid = document.getElementById('wantedPickerGrid');
     grid.innerHTML = '';
@@ -3639,6 +3696,39 @@
     if (input) input.required = !!required;
     if (label) label.textContent = required ? '📝 OFF 신청 사유 (필수)' : '📝 사유/메모 (OFF 선택 시 필수 · 그 외 선택)';
   }
+  // 저장 버튼 모드 — OFF 선택(대기 포함)일 때는 'OFF 저장'(강조), 그 외에는 '메모만 저장'
+  function setWantedSaveButtonMode(isOffSave) {
+    const btn = document.getElementById('wantedSaveNoteBtn');
+    if (!btn) return;
+    btn.textContent = isOffSave ? 'OFF 저장' : '메모만 저장';
+    btn.classList.toggle('btn-primary', !!isOffSave);
+    btn.dataset.mode = isOffSave ? 'off' : 'normal';
+  }
+  function setWantedReasonHint(msg) {
+    const hint = document.getElementById('wantedReasonHint');
+    if (!hint) return;
+    if (msg) { hint.textContent = msg; hint.classList.remove('hidden'); }
+    else { hint.textContent = ''; hint.classList.add('hidden'); }
+  }
+  function markWantedOffButtonSelected(selected) {
+    const offBtn = document.querySelector('#wantedPickerGrid [data-code="OFF"]');
+    if (!offBtn) return;
+    offBtn.classList.toggle('is-selected', !!selected);
+    offBtn.setAttribute('aria-pressed', selected ? 'true' : 'false');
+    if (selected) offBtn.dataset.selected = '1'; else offBtn.removeAttribute('data-selected');
+  }
+  // 피커의 OFF 대기(선택) 상태만 취소한다 — 다른 코드 선택·피커 열기/닫기할 때 사용
+  function cancelWantedOffPending() {
+    wantedPendingCode = '';
+    markWantedOffButtonSelected(false);
+    markWantedReasonRequired(false);
+    setWantedReasonHint('');
+    setWantedSaveButtonMode(false);
+    clearWantedReasonError();
+  }
+  function resetWantedPickerState() {
+    cancelWantedOffPending();
+  }
   function clearWantedReasonError() {
     const err = document.getElementById('wantedReasonError');
     const input = document.getElementById('wantedNoteInput');
@@ -3654,6 +3744,7 @@
   function closeWantedPicker() {
     document.getElementById('wantedPickerSheet').classList.remove('open');
     wantedPickerTarget = null;
+    resetWantedPickerState();
   }
   function getWantedTargetMember(memberId) {
     return getMembers().find(x => x.id === memberId) || getWantedLayoutMembers(monthKey(currentYear, currentMonth)).find(x => x.id === memberId) || null;
@@ -3678,14 +3769,24 @@
         return;
       }
       if (!note) {
+        // 사유를 아직 안 썼으면 에러 대신 OFF 버튼을 '선택' 상태로 두고 사유 입력을 안내한다.
+        // (OFF 클릭 → 사유 입력 → OFF 저장 순서 / 사유 먼저 쓰고 OFF 클릭 → 바로 저장 순서 둘 다 지원)
+        wantedPendingCode = 'OFF';
+        markWantedOffButtonSelected(true);
         markWantedReasonRequired(true);
-        showWantedReasonError('OFF 신청 사유를 입력해 주세요.');
-        showToast('OFF 신청 사유를 입력해 주세요.');
+        clearWantedReasonError();
+        setWantedReasonHint('사유를 입력한 뒤 아래 [OFF 저장] 버튼을 눌러 주세요.');
+        setWantedSaveButtonMode(true);
         const inp = document.getElementById('wantedNoteInput');
         if (inp) { try { inp.focus(); } catch (e) {} }
         return;
       }
+      resetWantedPickerState();
+      submitWantedEntry(member, dateStr, mk, code, note);
+      return;
     }
+    // 다른 코드를 누르면 대기 중이던 OFF 선택은 취소하고 선택한 코드로 저장
+    if (wantedPendingCode === 'OFF') cancelWantedOffPending();
     submitWantedEntry(member, dateStr, mk, code, note);
   }
 
@@ -3758,17 +3859,32 @@
     const store = getWantedStore();
     const md = getWantedMonthDataAt(store, mk);
     const cur = (md.entries[memberId] && md.entries[memberId][dateStr]) || null;
-    if (!cur || !cur.code) { showToast('먼저 신청할 코드를 선택해 주세요'); return; }
+    const curCode = cur && cur.code ? cur.code : '';
+    // OFF 버튼을 먼저 누른 대기 상태면 이 버튼은 'OFF 저장' — OFF + 사유를 저장한다.
+    const code = wantedPendingCode === 'OFF' ? 'OFF' : curCode;
+    if (!code) { showToast('먼저 신청할 코드를 선택해 주세요'); return; }
     const member = getWantedTargetMember(memberId);
     if (!member) return;
     const note = (document.getElementById('wantedNoteInput').value || '').trim();
-    if (cur.code === 'OFF' && !note) {
-      markWantedReasonRequired(true);
-      showWantedReasonError('OFF 신청 사유를 입력해 주세요.');
-      showToast('OFF 신청 사유를 입력해 주세요.');
-      return;
+    if (code === 'OFF') {
+      if (curCode !== 'OFF') {
+        const limit = md.settings.offLimit;
+        const offExcl = countOffExcluding(md.entries, memberId, dateStr);
+        if (offExcl >= limit) {
+          showToast(`OFF는 한 달에 최대 ${limit}개까지 신청할 수 있어요 (현재 ${offExcl}/${limit})`);
+          return;
+        }
+      }
+      if (!note) {
+        markWantedReasonRequired(true);
+        showWantedReasonError('OFF 신청 사유를 입력해 주세요.');
+        showToast('OFF 신청 사유를 입력해 주세요.');
+        const inp = document.getElementById('wantedNoteInput');
+        if (inp) { try { inp.focus(); } catch (e) {} }
+        return;
+      }
     }
-    submitWantedEntry(member, dateStr, mk, cur.code, note);
+    submitWantedEntry(member, dateStr, mk, code, note);
   }
 
   function clearWantedEntryFromPicker() {
@@ -4438,6 +4554,8 @@
     currentMonth = m;
     wantedDatesDirty = false;
     wantedDatesDirtyMonth = '';
+    wantedOffLimitDirty = false;
+    wantedOffLimitDirtyMonth = '';
     renderAll(false);
   });
   document.getElementById('wantedTargetMonthSaveBtn').addEventListener('click', () => {
@@ -4451,6 +4569,10 @@
     // 상단 월 표시·부제·제목·격자표도 새 대상 월로 즉시 함께 전환
     currentYear = parseInt(val.slice(0, 4), 10);
     currentMonth = parseInt(val.slice(5, 7), 10);
+    wantedDatesDirty = false;
+    wantedDatesDirtyMonth = '';
+    wantedOffLimitDirty = false;
+    wantedOffLimitDirtyMonth = '';
     renderAll(false);
     showToast(`원티드 기본 대상 월을 ${val}로 설정했어요`);
   });
@@ -4469,33 +4591,34 @@
     prevMembers.forEach(x => { zones[x.id] = x.zone || ''; });
     if (mutateWantedLayout(mk, cur => { cur.order = order; cur.zones = zones; })) showToast(`${pm}월 배치를 불러왔어요`);
   });
-  document.getElementById('wantedOffLimitInput').addEventListener('change', e => {
+  document.getElementById('wantedOffLimitInput').addEventListener('input', () => {
     if (!isAdmin) return;
-    let v = parseInt(e.target.value, 10);
-    if (!isFinite(v)) v = 2;
-    v = Math.max(0, Math.min(10, v));
+    // 입력 중에는 renderAll 을 부르지 않는다(포커스·입력값 유지). 값은 change 또는 다른 조작 앞에서 commit 된다.
+    wantedOffLimitDirty = true;
+    wantedOffLimitDirtyMonth = monthKey(currentYear, currentMonth);
+  });
+  document.getElementById('wantedOffLimitInput').addEventListener('change', () => {
+    if (!isAdmin) return;
     const mk = monthKey(currentYear, currentMonth);
-    const store = getWantedStore();
-    const md = getWantedMonthDataAt(store, mk);
-    md.settings.offLimit = v;
-    writeWantedMonthData(store, mk, md);
-    saveWantedStore(store);
+    const changed = commitWantedOffLimitInput(mk);
     renderAll(false);
-    showToast(`인당 원티드 OFF 최대 개수를 ${v}개로 설정했어요`);
+    if (changed) showToast(`인당 원티드 OFF 최대 개수를 ${getWantedMonthDataAt(getWantedStore(), mk).settings.offLimit}개로 설정했어요`);
   });
   document.getElementById('wantedZoneConfirmBtn').addEventListener('click', () => {
     if (!isAdmin) return;
     const mk = monthKey(currentYear, currentMonth);
+    commitWantedOffLimitInput(mk);
     const store = getWantedStore();
     const md = getWantedMonthDataAt(store, mk);
-    if (md.settings.zoneConfirmed) { showToast('이미 구역이 확정되어 있어요'); return; }
     const read = readWantedDateInputs();
     if (!read.ok) { showWantedDateError(read.error); return; }
-    const inpVal = parseInt(document.getElementById('wantedOffLimitInput').value, 10);
-    const limit = isFinite(inpVal) ? Math.max(0, Math.min(10, inpVal)) : md.settings.offLimit;
+    const limit = md.settings.offLimit;
+    const already = md.settings.zoneConfirmed === true;
     const preview = Object.assign({}, md.settings, { startDate: read.startDate, endDate: read.endDate }, { zoneConfirmed: true });
     const y = parseInt(mk.slice(0, 4), 10), m = parseInt(mk.slice(5, 7), 10);
-    document.getElementById('wantedZoneConfirmDesc').textContent = `${y}년 ${m}월 원티드 구역 배치를 확정할까요? 확정하면 신청 기간(${wantedDateLabel(read.startDate)} ~ ${wantedDateLabel(read.endDate)}) 안에 바로 신청이 열려요. (OFF 최대 ${limit}개/인 · 지금 기준: ${getWantedStatus(mk, preview).currentLabel})`;
+    document.getElementById('wantedZoneConfirmDesc').textContent = already
+      ? `${y}년 ${m}월 원티드는 이미 구역 확정되어 열려 있어요. 바꾼 내용(구역 배치 · OFF 최대 ${limit}개/인 · 신청 기간 ${wantedDateLabel(read.startDate)} ~ ${wantedDateLabel(read.endDate)})을 다시 확정해 반영할까요? (지금 기준: ${getWantedStatus(mk, preview).currentLabel})`
+      : `${y}년 ${m}월 원티드 구역 배치를 확정할까요? 확정하면 신청 기간(${wantedDateLabel(read.startDate)} ~ ${wantedDateLabel(read.endDate)}) 안에 바로 신청이 열려요. (OFF 최대 ${limit}개/인 · 지금 기준: ${getWantedStatus(mk, preview).currentLabel})`;
     document.getElementById('wantedZoneConfirmSheet').classList.add('open');
   });
   document.getElementById('wantedZoneConfirmCancelBtn').addEventListener('click', () => document.getElementById('wantedZoneConfirmSheet').classList.remove('open'));
@@ -4505,12 +4628,12 @@
     if (!isAdmin) return;
     document.getElementById('wantedZoneConfirmSheet').classList.remove('open');
     const mk = monthKey(currentYear, currentMonth);
+    commitWantedOffLimitInput(mk);
     const read = readWantedDateInputs();
     if (!read.ok) { showWantedDateError(read.error); return; }
     const store = getWantedStore();
     const md = getWantedMonthDataAt(store, mk);
-    const inpVal = parseInt(document.getElementById('wantedOffLimitInput').value, 10);
-    if (isFinite(inpVal)) md.settings.offLimit = Math.max(0, Math.min(10, inpVal));
+    const wasConfirmed = md.settings.zoneConfirmed === true;
     md.settings.startDate = read.startDate;
     md.settings.endDate = read.endDate;
     md.settings.deadlineDate = read.endDate;
@@ -4522,14 +4645,17 @@
     saveWantedStore(store);
     wantedDatesDirty = false;
     wantedDatesDirtyMonth = '';
+    wantedOffLimitDirty = false;
+    wantedOffLimitDirtyMonth = '';
     clearWantedDateError();
     renderAll(false);
     const stNow = getWantedStatus(mk, md.settings);
-    showToast(`✅ 구역 확정 완료 · ${stNow.currentLabel}`);
+    showToast(`${wasConfirmed ? '✅ 구역 재확정 완료' : '✅ 구역 확정 완료'} · ${stNow.currentLabel}`);
   });
   document.getElementById('wantedZoneUnconfirmBtn').addEventListener('click', () => {
     if (!isAdmin) return;
     const mk = monthKey(currentYear, currentMonth);
+    commitWantedOffLimitInput(mk);
     const store = getWantedStore();
     const md = getWantedMonthDataAt(store, mk);
     if (!md.settings.zoneConfirmed) { showToast('구역이 아직 확정되지 않았어요'); return; }

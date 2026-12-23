@@ -1,6 +1,11 @@
 /*!
- * 서울대학교병원 응급구조사 근무표 — 안드로이드 클라우드 동기화 어댑터 (offline-shim.js) v1.6.9
+ * 서울대학교병원 응급구조사 근무표 — 안드로이드 클라우드 동기화 어댑터 (offline-shim.js) v1.6.10
  * ---------------------------------------------------------------------------
+ * [v1.6.10] 원티드 OFF 신청 순서 · 구역 확정 버튼 · 구역명 `술기` 통일
+ *   · OFF 버튼을 먼저 누르면 빨간 에러 대신 '선택' 상태로 표시하고 사유 입력 뒤 [OFF 저장] 으로 저장,
+ *     사유를 먼저 쓰고 OFF 를 누르면 바로 저장(두 순서 모두 지원).
+ *   · 구역이 확정된 뒤에도 OFF 개수·구역·기간을 바꿔 [구역 확정됨 · 변경 재확정] 으로 다시 반영(항상 활성).
+ *   · 배치 구역명 `슬기` → `술기` (시드·레이아웃 스냅샷 포함).
  * [v1.6.9] 🗓️ 원티드 신청 탭 · 탭별 화면 정리 · `청가`/`병가OFF` 근무조건 29종 · 관리자 전 상태 편집
  *   · 미니앱 `roster_v2_wanted` 를 Firebase `/roster/wanted` 로 동기화한다(읽기는 승인된 전원, 쓰기는 관리자).
  *   · `POST api/wanted/save` 가 app.py 와 같은 검증(권한·본인행·화이트리스트·OFF 사유/한도·날짜 형식)을 한다.
@@ -79,7 +84,7 @@
 (function () {
   'use strict';
 
-  var APP_VERSION = '1.6.9';
+  var APP_VERSION = '1.6.10';
   var registerInFlight = {};   /* 가입 요청이 진행 중인 uid — 중복 클릭으로 두 번째 요청이 끼어들지 못하게 막는다(v1.6.6) */
   var CLOUD_BASE = 'https://snuh-ems-roster-default-rtdb.asia-southeast1.firebasedatabase.app';
   var PROJECT_ID = 'snuh-ems-roster';
@@ -2948,7 +2953,7 @@
     var ms = (SEED && SEED.members) || [];
     for (var i = 0; i < ms.length; i++) {
       var z = String(ms[i].zone || '기타');
-      if (z === '술기') z = '슬기';
+      if (z === '슬기') z = '술기';
       out.push({ id: ms[i].id, zone: z });
     }
     return out;
