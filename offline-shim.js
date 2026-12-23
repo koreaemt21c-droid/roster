@@ -1,6 +1,12 @@
 /*!
- * 서울대학교병원 응급구조사 근무표 — 안드로이드 클라우드 동기화 어댑터 (offline-shim.js) v1.6.12
+ * 서울대학교병원 응급구조사 근무표 — 안드로이드 클라우드 동기화 어댑터 (offline-shim.js) v1.6.13
  * ---------------------------------------------------------------------------
+ * [v1.6.13] 정산표 열 재정의 · 저작권 고지 · 내장 시드 최신 배치 · OFF 한도 검증 · 알람 기본값
+ *   · 내장 시드(SEED) members 순서·구역과 shifts 를 최신 미니앱 state 스냅샷(2026-11~2027-01)에 맞췄다(오프라인 첫 화면 배치 일치).
+ *   · `api/wanted/save` 의 offLimit 검증을 app.py 와 맞췄다 — 비정수·비숫자('abc' 등)는 400 invalid_off_limit.
+ *   · (index.html) 정산표 기준(h)·인정(h)·시간외(h) 열 정의를 화면·CSV·엑셀 공용 statsTableHeaders 로 통일,
+ *     로그인·알림·설정·메인 하단 저작권 고지 2줄, 원티드 피커 선택 코드 강조, 시간외 음수·비숫자 거부,
+ *     팀원 삭제 확인(한 번 더 누름), OFF 한도 초과 표시, 정산 월 라벨 YYYY-MM 통일.
  * [v1.6.12] 법령·단협 확정 7항목 반영 (index.html 로직 · shim 규칙 보충)
  *   · `결근`(0h)·`연수`(8h)·`민방위`(8h)·`장기재직`(8h)·`임신동행`(8h) 정식 코드 추가(34종) · 미등록 한글 코드는 0h 처리.
  *   · 공휴일 4일 추가(2026-07-17·2027-05-03·2027-07-17·2027-07-19) · 5/1 라벨 `노동절` · DEFAULT_RULES E 통상야근 1h·N 7h.
@@ -95,7 +101,7 @@
 (function () {
   'use strict';
 
-  var APP_VERSION = '1.6.12';
+  var APP_VERSION = '1.6.13';
   var registerInFlight = {};   /* 가입 요청이 진행 중인 uid — 중복 클릭으로 두 번째 요청이 끼어들지 못하게 막는다(v1.6.6) */
   var CLOUD_BASE = 'https://snuh-ems-roster-default-rtdb.asia-southeast1.firebasedatabase.app';
   var PROJECT_ID = 'snuh-ems-roster';
@@ -120,7 +126,7 @@
   var EMP_DIR_KEY = 'roster_emp_dir';          /* /users 의 이름→사번 표 캐시(정산표 사원번호) */
   var DEVICE_MEMBER_KEY = 'roster_device_member_id';
   var WELCOME_KEY = 'roster_welcome_name';
-  var SEED_VERSION = '20261214';
+  var SEED_VERSION = '20261223';
 
   /* 공유 데이터(localStorage key → Firebase /roster child) */
   var SHARED_KEYS = {
@@ -1986,8 +1992,18 @@
       }
     }
 
-    var offLimit = parseInt(body.offLimit, 10);
-    if (!isFinite(offLimit)) offLimit = 2;
+    /* v1.6.13 — app.py 와 같은 offLimit 검증: 없으면 2, 비정수·비숫자('abc' 등)는 400 invalid_off_limit */
+    var offLimit;
+    var offLimitRaw = body.offLimit;
+    if (offLimitRaw === undefined) {
+      offLimit = 2;
+    } else if (typeof offLimitRaw === 'number' && isFinite(offLimitRaw) && Math.floor(offLimitRaw) === offLimitRaw) {
+      offLimit = offLimitRaw;
+    } else if (typeof offLimitRaw === 'string' && /^[+-]?\d+$/.test(offLimitRaw.trim())) {
+      offLimit = parseInt(offLimitRaw.trim(), 10);
+    } else {
+      return jsonResponse({ ok: false, error: 'invalid_off_limit', message: 'OFF 최대 개수 설정이 올바르지 않습니다.' }, 400);
+    }
     if (offLimit < 0 || offLimit > 10) {
       return jsonResponse({ ok: false, error: 'invalid_off_limit', message: 'OFF 최대 개수는 0~10 사이여야 합니다.' }, 400);
     }

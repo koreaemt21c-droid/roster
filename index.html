@@ -870,6 +870,18 @@
     min-height: 0;
     overflow-y: auto;
   }
+  /* v1.6.13 — 저작권 고지(2줄) · OFF 한도 초과 표시 · 팀원 삭제 확인 버튼 */
+  .copyright-notice {
+    margin: 10px 0 0; padding: 10px 12px 2px; text-align: center;
+    font-size: 11.5px; line-height: 1.5; color: var(--text-muted);
+    word-break: keep-all; overflow-wrap: anywhere;
+  }
+  .copyright-notice > div + div { margin-top: 2px; }
+  #settingsCopyright { margin-top: 12px; }
+  #mainCopyright { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+  .wanted-sum-off.over-limit { color: #b45309; }
+  @media (prefers-color-scheme: dark) { .wanted-sum-off.over-limit { color: #fbbf24; } }
+  .btn.btn-confirming { background: #7f1d1d; border-color: #7f1d1d; color: #ffffff; }
 </style>
 <script src="offline-shim.js"></script>
 <style id="pwa-ios-style">
@@ -991,6 +1003,10 @@
       </div>
 
       <div id="authMsgBox" class="notice-box hidden" style="margin-top:10px;"></div>
+      <div id="loginCopyright" class="copyright-notice" role="note">
+        <div>© 2026 최명재. All rights reserved.</div>
+        <div>본 앱의 화면 구성·계산 규칙·기능의 무단 복제 및 외부 배포를 금합니다. (서울대학교병원 응급의학과 응급구조사 내부 업무용)</div>
+      </div>
     </div>
   </div>
 </div>
@@ -1167,12 +1183,13 @@
       <div class="stats-month-bar" id="statsMonthBar">
         <div class="stats-month-nav">
           <button class="btn btn-sm" id="statsPrevMonthBtn" aria-label="이전 달">‹ 이전달</button>
-          <span class="stats-month-label" id="statsMonthLabel">2026년 12월</span>
+          <span class="stats-month-label" id="statsMonthLabel">2026-12</span>
           <button class="btn btn-sm" id="statsNextMonthBtn" aria-label="다음 달">다음달 ›</button>
         </div>
         <div class="stats-period" id="statsPeriodLabel"></div>
       </div>
       <div class="stats-summary" id="statsSummary"></div>
+      <div class="card-desc" id="statsColumnNote" style="padding:0 2px 8px;">기준(h) = 이 달 기준 시간(필수) · 인정(h) = 시간외를 뺀 기본 근무 인정 시간 · 시간외(h) = 시간외근무(별도, 인정에 미포함) · 초과 = 인정 − 기준</div>
       <div class="stats-carry-note hidden" id="statsCarryNote"></div>
       <div class="stats-wrap">
         <table class="stats-table" id="statsTable"></table>
@@ -1307,7 +1324,17 @@
           <button class="btn btn-primary btn-sm" id="sendAdminReqBtn">관리자 권한 신청</button>
         </div>
       </div>
+
+      <div id="settingsCopyright" class="copyright-notice" role="note">
+        <div>© 2026 최명재. All rights reserved.</div>
+        <div>본 앱의 화면 구성·계산 규칙·기능의 무단 복제 및 외부 배포를 금합니다. (서울대학교병원 응급의학과 응급구조사 내부 업무용)</div>
+      </div>
     </section>
+
+    <footer id="mainCopyright" class="copyright-notice" role="note">
+      <div>© 2026 최명재. All rights reserved.</div>
+      <div>본 앱의 화면 구성·계산 규칙·기능의 무단 복제 및 외부 배포를 금합니다. (서울대학교병원 응급의학과 응급구조사 내부 업무용)</div>
+    </footer>
   </main>
 
   <div class="bottom-dock" id="bottomDock">
@@ -2495,6 +2522,13 @@
     return { carry: bal.carry, totalN: bal.totalN, usedRio: bal.usedRio, netN, availRio };
   }
 
+  // v1.6.13 — 정산표 열 정의(화면 표 · CSV · 엑셀 2번 시트가 같은 정의를 쓴다)
+  //   기준(h) = 그 달 필수 기준 시간(stdHours) · 인정(h) = 시간외를 뺀 기본 근무 인정 시간 합계
+  //   시간외(h) = 시간외근무 시간(별도 열, 인정(h)에는 포함하지 않음)
+  function statsTableHeaders(stdHours) {
+    return ['이름', '사번', '근무일수', '기준(h)', '시간외(h)', '인정(h)', '통상야근(h)', '법정(h)', '휴일(h)', `초과(${stdHours}h+)`, '이월N', '이번달 리오', '누적N(잔여)', '리오 가능'];
+  }
+
   function renderStatsTable(members, periodDates, shifts, ots, rules, prefs, stdHours) {
     const table = document.getElementById('statsTable');
     if (!table) return;
@@ -2503,7 +2537,8 @@
     /* v1.6.2 — 정산표도 상단 월과 같은 currentYear·currentMonth 기준으로 그린다.
        상단 월 버튼과 정산표 안의 이전달/다음달 버튼이 모두 changeMonth() 를 거쳐
        전체 근무표·개인 달력·상단 요약과 함께 이 표도 같은 달로 다시 계산한다. */
-    const ymLabel = `${currentYear}년 ${currentMonth}월`;
+    // v1.6.13 — 정산 월 라벨을 상단 월 선택기와 같은 YYYY-MM 형식으로 통일
+    const ymLabel = monthKey(currentYear, currentMonth);
     const statsTitleEl = document.getElementById('statsTitle');
     if (statsTitleEl) statsTitleEl.textContent = `팀원별 근무시간 계산표 · ${ymLabel}`;
     const statsMonthEl = document.getElementById('statsMonthLabel');
@@ -2540,9 +2575,15 @@
 
     const thead = document.createElement('thead');
     const hr = document.createElement('tr');
-    const headers = ['이름', '사번', '근무일수', '기본(h)', '시간외(h)', '총합계(h)', '통상야근(h)', '법정(h)', '휴일(h)', `초과(${stdHours}h+)`, '이월N', '이번달 리오', '누적N(잔여)', '리오 가능'];
+    // v1.6.13 — 기본(h)→기준(h)(그 달 기준 시간 stdHours), 총합계(h)→인정(h)(시간외 제외 인정 근무시간)
+    const headers = statsTableHeaders(stdHours);
     headers.forEach(h => {
-      const th = document.createElement('th'); th.textContent = h; hr.appendChild(th);
+      const th = document.createElement('th'); th.textContent = h;
+      if (h === '기준(h)') th.title = `그 달 기준 시간 ${stdHours}h — 인정(h)과 비교하는 기준`;
+      if (h === '시간외(h)') th.title = '시간외근무 시간 — 인정(h)에는 포함하지 않음';
+      if (h === '인정(h)') th.title = '기본 근무 인정 시간 합계 (시간외 제외)';
+      if (h === `초과(${stdHours}h+)`) th.title = '인정(h) − 기준(h)';
+      hr.appendChild(th);
     });
     rules.forEach(r => {
       const th = document.createElement('th'); th.textContent = r.code; hr.appendChild(th);
@@ -2567,7 +2608,7 @@
         m.name,
         '__EMPNO__',
         `${st.workDays}일`,
-        `${st.baseHours}`,
+        `${stdHours}`,
         `${st.otHours}`,
         `${st.totalHours}`,
         `${formatHours2(st.nightHours)}`,
@@ -2726,9 +2767,27 @@
       });
       const delBtn = document.createElement('button');
       delBtn.className = 'btn btn-danger btn-sm'; delBtn.textContent = '삭제'; delBtn.disabled = members.length <= 1;
+      // v1.6.13 — 팀원 삭제는 확인(한 번 더 누름)을 거쳐야 삭제된다(미니앱·APK·PWA 동일)
       delBtn.addEventListener('click', () => {
         if (members.length <= 1) return;
+        if (delBtn.dataset.confirming !== '1') {
+          delBtn.dataset.confirming = '1';
+          delBtn.textContent = '정말 삭제?';
+          delBtn.classList.add('btn-confirming');
+          delBtn.title = `${m.name}님을 명단에서 삭제하려면 한 번 더 눌러 주세요 (근무 기록은 남아요)`;
+          showToast(`${m.name}님을 명단에서 삭제할까요? 한 번 더 누르면 삭제돼요`);
+          setTimeout(() => {
+            if (delBtn.isConnected && delBtn.dataset.confirming === '1') {
+              delBtn.dataset.confirming = '';
+              delBtn.textContent = '삭제';
+              delBtn.classList.remove('btn-confirming');
+              delBtn.title = '';
+            }
+          }, 4000);
+          return;
+        }
         saveMembers(getMembers().filter(x => x.id !== m.id)); removeMemberFromLayouts(m.id); renderAll();
+        showToast(`${m.name}님을 명단에서 삭제했어요`);
       });
       row.append(zInp, nInp, delBtn);
       memList.appendChild(row);
@@ -3038,14 +3097,25 @@
     if (warnMsg) showToast(warnMsg);
   }
 
+  // v1.6.13 — 시간외 입력 검증: 음수·비숫자는 거부(기존 값 유지), 빈값/0 은 삭제
+  function parseOvertimeInput(hours) {
+    const raw = String(hours === null || hours === undefined ? '' : hours).trim();
+    if (raw === '') return { ok: true, cleared: true, hours: 0 };
+    const h = Number(raw);
+    if (!isFinite(h) || h < 0) return { ok: false, message: '시간외 시간은 0 이상의 숫자로 입력해 주세요 (예: 0.25)' };
+    if (h === 0) return { ok: true, cleared: true, hours: 0 };
+    return { ok: true, cleared: false, hours: h };
+  }
   function setCellOvertime(memberId, dateStr, hours, note) {
+    const parsed = parseOvertimeInput(hours);
+    if (!parsed.ok) return parsed;
     const ots = getDateOvertimes();
     const key = `${memberId}_${dateStr}`;
-    const h = parseFloat(hours) || 0;
-    if (h > 0) ots[key] = { hours: h, note: (note || '').trim() };
-    else delete ots[key];
+    if (parsed.cleared) delete ots[key];
+    else ots[key] = { hours: parsed.hours, note: (note || '').trim() };
     saveDateOvertimes(ots);
     renderAll();
+    return parsed;
   }
 
   function openPicker(member, dateStr) {
@@ -3101,9 +3171,15 @@
         }
         const otH = document.getElementById('pickerOtHours').value;
         const otN = document.getElementById('pickerOtNote').value;
+        let otParsed = null;
+        if (String(otH).trim() !== '') {
+          otParsed = parseOvertimeInput(otH);
+          if (!otParsed.ok) { showToast(otParsed.message); return; }   // v1.6.13 — 음수·비숫자는 저장하지 않는다
+        }
         setCellShift(member.id, dateStr, r.code);
-        if (otH !== '') setCellOvertime(member.id, dateStr, otH, otN);
+        if (otParsed) setCellOvertime(member.id, dateStr, otH, otN);
         closePicker();
+        if (otParsed && otParsed.cleared) showToast('시간외를 지웠어요');
       });
       grid.appendChild(btn);
     });
@@ -3693,7 +3769,12 @@
       const sumTd = document.createElement('td'); sumTd.className = 'col-wanted-sum';
       sumTd.dataset.offCount = String(cntSelf.off);
       sumTd.dataset.otherCount = String(cntSelf.other);
-      const offDiv = document.createElement('div'); offDiv.className = 'wanted-sum-off'; offDiv.textContent = `OFF ${cntSelf.off}/${settings.offLimit}`;
+      // v1.6.13 — 관리자가 OFF 한도를 이미 쓴 개수보다 낮추면 '한도 초과' 표시
+      const offOver = cntSelf.off > settings.offLimit;
+      const offDiv = document.createElement('div');
+      offDiv.className = 'wanted-sum-off' + (offOver ? ' over-limit' : '');
+      offDiv.textContent = offOver ? `OFF ${cntSelf.off}/${settings.offLimit} (한도 초과)` : `OFF ${cntSelf.off}/${settings.offLimit}`;
+      if (offOver) offDiv.title = `OFF ${cntSelf.off}개로 한도 ${settings.offLimit}개를 초과했어요`;
       const othDiv = document.createElement('div'); othDiv.className = 'wanted-sum-other'; othDiv.textContent = `연차/기타 ${cntSelf.other}`;
       sumTd.append(offDiv, othDiv);
       tr.append(zTd, nTd, sumTd);
@@ -3749,7 +3830,7 @@
     const offCount = memberWantedCounts(entries, member.id).off;
     const limit = md.settings.offLimit;
     const adminEditNote = (isAdmin && !status.open) ? ` · 🔓 관리자 편집 (${wantedAdminStateLabel(status.state)})` : '';
-    document.getElementById('wantedPickerDesc').textContent = `현재 신청: ${curCode ? curCode : '없음'}${cur && cur.note ? ` · ${curCode === 'OFF' ? '사유' : '메모'}: ${cur.note}` : ''} · 이번 달 OFF ${offCount}/${limit}${adminEditNote}`;
+    document.getElementById('wantedPickerDesc').textContent = `현재 신청: ${curCode ? curCode : '없음'}${cur && cur.note ? ` · ${curCode === 'OFF' ? '사유' : '메모'}: ${cur.note}` : ''} · 이번 달 OFF ${offCount}/${limit}${offCount > limit ? ' (한도 초과)' : ''}${adminEditNote}`;
 
     const noteInput = document.getElementById('wantedNoteInput');
     resetWantedPickerState();
@@ -3772,7 +3853,7 @@
     const offT = document.createElement('span'); offT.textContent = 'OFF';
     const offS = document.createElement('span'); offS.className = 'picker-sub';
     const offUsedForDisplay = curCode === 'OFF' ? offCount : existingOffExcluding;
-    offS.textContent = limit <= 0 ? '최대 0개' : `${offUsedForDisplay}/${limit} 사용`;
+    offS.textContent = limit <= 0 ? '최대 0개' : (offUsedForDisplay > limit ? `${offUsedForDisplay}/${limit} 한도 초과` : `${offUsedForDisplay}/${limit} 사용`);
     offBtn.append(offT, offS);
     offBtn.addEventListener('click', () => attemptWantedPick('OFF'));
     grid.appendChild(offBtn);
@@ -3788,6 +3869,9 @@
       const s = document.createElement('span'); s.className = 'picker-sub';
       s.textContent = (code === '생휴' || code === '무급돌봄' || code === '무급훈련') ? '무급' : ((rr && Number(rr.hours) > 0) ? `${rr.hours}h` : '휴가');
       btn.append(t, s);
+      // v1.6.13 — 이미 신청된 코드도 피커를 열 때 선택 표시(테두리·aria-pressed)를 보여 준다
+      btn.setAttribute('aria-pressed', curCode === code ? 'true' : 'false');
+      if (curCode === code) { btn.dataset.selected = '1'; btn.classList.add('is-selected'); }
       btn.addEventListener('click', () => attemptWantedPick(code));
       grid.appendChild(btn);
     });
@@ -3951,7 +4035,7 @@
     const after = memberWantedCounts(md.entries, member.id);
     renderAll(false);
     closeWantedPicker();
-    if (code === 'OFF') showToast(`OFF 신청 저장 (${after.off}/${md.settings.offLimit}) · 사유가 저장됐어요`);
+    if (code === 'OFF') showToast(`OFF 신청 저장 (${after.off}/${md.settings.offLimit}${after.off > md.settings.offLimit ? ' · 한도 초과' : ''}) · 사유가 저장됐어요`);
     else if (code) showToast(`${code} 신청 저장`);
     else showToast('신청을 지웠어요');
     return true;
@@ -4308,6 +4392,9 @@
     });
     const dock = document.getElementById('bottomDock');
     if (dock) dock.classList.toggle('hidden', hideDock);
+    // v1.6.13 — 전 탭 공통 저작권 고지는 알림·설정 탭에서만 숨긴다(그 탭은 카드 맨 아래 고지를 보여 준다)
+    const mainCopy = document.getElementById('mainCopyright');
+    if (mainCopy) mainCopy.classList.toggle('hidden', activeTab === 'alerts');
     document.body.classList.toggle('dock-hidden', hideDock);
     document.body.classList.toggle('tab-wanted', onWanted);
     const sub = document.getElementById('subSummary');
@@ -4405,7 +4492,7 @@
 
     const header1 = ['구역', '이름'];
     periodDates.forEach(pd => header1.push(`${pd.month}/${pd.day}(${WEEKDAYS[pd.dow]})`));
-    header1.push('근무일수', '기본시간(h)', '시간외근무(h)', '총합계(h)', '통상야근(h)', '법정(h)', '휴일근무(h)', `기준(${stdHours}h)초과(h)`);
+    header1.push('근무일수', '기준(h)', '시간외(h)', '인정(h)', '통상야근(h)', '법정(h)', '휴일(h)', `초과(${stdHours}h+)`);
     const sheet1Rows = [header1];
 
     members.forEach(m => {
@@ -4418,16 +4505,19 @@
         if (ot && Number(ot.hours) > 0) row.push(code ? `${code}(+${ot.hours}h)` : `+${ot.hours}h`);
         else row.push(code);
       });
-      row.push(st.workDays, st.baseHours, st.otHours, st.totalHours, xlFixed2(st.nightHours), xlFixed2(st.statutoryHours), st.weekendHours, st.overtime);
+      row.push(st.workDays, stdHours, st.otHours, st.totalHours, xlFixed2(st.nightHours), xlFixed2(st.statutoryHours), st.weekendHours, st.overtime);
       sheet1Rows.push(row);
     });
 
-    const header2 = ['사번', '이름', '근무일수', '기본시간(h)', '시간외근무(h)', '총합계(h)', '통상야근(h)', '법정(h)', '휴일근무(h)', `기준(${stdHours}h) 초과(h)`, ...rules.map(r => `${r.code}(일)`)];
+    // v1.6.13 — 엑셀 2번 시트 헤더·열 순서를 화면 정산표(statsTableHeaders)와 똑같이 맞춘다
+    const header2 = statsTableHeaders(stdHours).concat(rules.map(r => r.code));
     const sheet2Rows = [header2];
     members.forEach(m => {
       const st = computeMemberStats(m, periodDates, shifts, ots, rules, stdHours);
+      const nr = computeNightRio(m, shifts, periodDates, currentYear, currentMonth, prefs && prefs.cycleFromPrev26);
+      const monthRio = st.counts['리오'] || 0;
       sheet2Rows.push([
-        resolveMemberEmpNo(m), m.name, st.workDays, st.baseHours, st.otHours, st.totalHours, xlFixed2(st.nightHours), xlFixed2(st.statutoryHours), st.weekendHours, st.overtime,
+        m.name, resolveMemberEmpNo(m), st.workDays, stdHours, st.otHours, st.totalHours, xlFixed2(st.nightHours), xlFixed2(st.statutoryHours), st.weekendHours, st.overtime, nr.carry, monthRio, nr.netN, nr.availRio,
         ...rules.map(r => st.counts[r.code] || 0)
       ]);
     });
@@ -4465,13 +4555,16 @@
     const periodDates = getPeriodDates(currentYear, currentMonth, prefs.cycleFromPrev26);
     const stdHours = calcPeriodStandardHours(periodDates, prefs);
 
-    const cols = ['사번', '이름', '근무일수', '기본시간(h)', '시간외(h)', '총합계(h)', '통상야근(h)', '법정(h)', '휴일(h)', `초과(${stdHours}h+)`, ...rules.map(r => r.code)];
+    // v1.6.13 — CSV 헤더·열 순서를 화면 정산표(statsTableHeaders)와 똑같이 맞춘다(이월N·누적N(잔여)·이번달 리오·리오 가능 포함)
+    const cols = statsTableHeaders(stdHours).concat(rules.map(r => r.code));
     const lines = [cols.join(',')];
     members.forEach(m => {
       const st = computeMemberStats(m, periodDates, shifts, ots, rules, stdHours);
+      const nr = computeNightRio(m, shifts, periodDates, currentYear, currentMonth, prefs && prefs.cycleFromPrev26);
+      const monthRio = st.counts['리오'] || 0;
       lines.push([
-        `"${resolveMemberEmpNo(m).replace(/"/g, '""')}"`, `"${m.name.replace(/"/g, '""')}"`,
-        st.workDays, st.baseHours, st.otHours, st.totalHours, formatHours2(st.nightHours), formatHours2(st.statutoryHours), st.weekendHours, st.overtime,
+        `"${(m.name || '').replace(/"/g, '""')}"`, `"${resolveMemberEmpNo(m).replace(/"/g, '""')}"`,
+        st.workDays, stdHours, st.otHours, st.totalHours, formatHours2(st.nightHours), formatHours2(st.statutoryHours), st.weekendHours, st.overtime, nr.carry, monthRio, nr.netN, nr.availRio,
         ...rules.map(r => st.counts[r.code] || 0)
       ].join(','));
     });
@@ -4706,7 +4799,12 @@
     const mk = monthKey(currentYear, currentMonth);
     const changed = commitWantedOffLimitInput(mk);
     renderAll(false);
-    if (changed) showToast(`인당 원티드 OFF 최대 개수를 ${getWantedMonthDataAt(getWantedStore(), mk).settings.offLimit}개로 설정했어요`);
+    if (changed) {
+      const _mdL = getWantedMonthDataAt(getWantedStore(), mk);
+      const _limL = _mdL.settings.offLimit;
+      const _overN = Object.keys(_mdL.entries || {}).filter(id => memberWantedCounts(_mdL.entries, id).off > _limL).length;
+      showToast(`인당 원티드 OFF 최대 개수를 ${_limL}개로 설정했어요` + (_overN > 0 ? ` · 한도를 넘은 팀원 ${_overN}명 (한도 초과 표시)` : ''));
+    }
   });
   document.getElementById('wantedZoneConfirmBtn').addEventListener('click', () => {
     if (!isAdmin) return;
@@ -4786,10 +4884,11 @@
     });
   });
   document.getElementById('saveOtOnlyBtn').addEventListener('click', () => {
-    if (pickerTarget) {
-      setCellOvertime(pickerTarget.memberId, pickerTarget.dateStr, document.getElementById('pickerOtHours').value, document.getElementById('pickerOtNote').value);
-      closePicker(); showToast('시간외근무를 저장했어요');
-    }
+    if (!pickerTarget) return;
+    const res = setCellOvertime(pickerTarget.memberId, pickerTarget.dateStr, document.getElementById('pickerOtHours').value, document.getElementById('pickerOtNote').value);
+    if (!res || res.ok === false) { showToast((res && res.message) || '시간외 시간은 0 이상의 숫자로 입력해 주세요'); return; }
+    closePicker();
+    showToast(res.cleared ? '시간외를 지웠어요' : '시간외근무를 저장했어요');
   });
   function parseCsvText(text) {
     return text.replace(/^\uFEFF/, '').split(/\r?\n/).filter(l => l.trim() !== '').map(line => {
