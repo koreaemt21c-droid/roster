@@ -585,11 +585,18 @@
   .wanted-badge.open { border-color: var(--edit-border); background: var(--edit-bg); color: var(--edit-text); }
   .wanted-badge.locked { border-color: var(--lock-border); background: var(--lock-bg); color: var(--lock-text); }
   .wanted-badge-line1 { font-weight: 800; }
+  .wanted-badge-off { white-space: nowrap; }
   .wanted-badge-line2 { font-size: 11.5px; font-weight: 600; opacity: 0.92; margin-top: 2px; }
   .wanted-admin-box {
     border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px;
     background: var(--surface-alt); margin-bottom: 10px;
   }
+  /* v1.6.11 — 관리자 설정 카드 3단계 흐름 안내 */
+  .wanted-step { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--border); }
+  .wanted-step-first { margin-top: 0; padding-top: 0; border-top: 0; }
+  .wanted-step-title { font-size: 12.5px; font-weight: 800; letter-spacing: -0.01em; color: var(--text); margin-bottom: 7px; }
+  .wanted-step-final { border-top: 1px solid var(--border-strong); }
+  .wanted-confirm-btn { flex: 1 1 100%; min-height: 46px; font-size: 14px; font-weight: 800; border-radius: 10px; box-shadow: 0 4px 14px rgba(37, 99, 235, 0.28); }
   .wanted-date-row { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 8px; }
   .wanted-date-field { display: flex; flex-direction: column; gap: 4px; flex: 1 1 124px; min-width: 0; }
   .wanted-date-field label { font-size: 12px; font-weight: 700; color: var(--text-muted); }
@@ -1071,45 +1078,54 @@
       <div class="wanted-admin-box admin-only hidden" id="wantedAdminCard">
         <div class="card-head" style="margin-bottom:8px;">
           <div>
-            <div class="card-title" style="font-size:14px;">⚙️ 구역 설정 (관리자) · 신청 기간</div>
+            <div class="card-title" style="font-size:14px;">⚙️ 원티드 관리자 설정</div>
             <div class="card-desc" id="wantedAdminDesc"></div>
           </div>
         </div>
-        <div class="wanted-date-row" id="wantedDateRow" role="group" aria-label="원티드 신청 기간 설정">
-          <div class="wanted-date-field">
-            <label for="wantedStartInput">신청 시작일</label>
-            <input class="input" type="date" id="wantedStartInput">
+        <div class="wanted-step wanted-step-first" id="wantedStepPeriod">
+          <div class="wanted-step-title">1) 신청 기간 · 대상 월</div>
+          <div class="wanted-date-row" id="wantedDateRow" role="group" aria-label="원티드 신청 기간 설정">
+            <div class="wanted-date-field">
+              <label for="wantedStartInput">신청 시작일</label>
+              <input class="input" type="date" id="wantedStartInput">
+            </div>
+            <div class="wanted-date-field">
+              <label for="wantedEndInput">신청 차단일</label>
+              <input class="input" type="date" id="wantedEndInput">
+            </div>
+            <button type="button" class="btn btn-primary btn-sm" id="wantedDateSaveBtn">기간·설정 저장</button>
           </div>
-          <div class="wanted-date-field">
-            <label for="wantedEndInput">신청 차단일</label>
-            <input class="input" type="date" id="wantedEndInput">
+          <div class="wanted-date-error hidden" id="wantedDateError" role="alert"></div>
+          <div class="wanted-date-note" id="wantedDateNote"></div>
+          <div class="wanted-target-row">
+            <label for="wantedTargetMonthInput">원티드 대상 월 (기본 진입)</label>
+            <input class="input" type="month" id="wantedTargetMonthInput" value="2027-02">
+            <button type="button" class="btn btn-sm" id="wantedTargetMonthSaveBtn">대상 월 적용</button>
+            <span class="wanted-target-cur" id="wantedTargetMonthCur"></span>
           </div>
-          <button type="button" class="btn btn-primary btn-sm" id="wantedDateSaveBtn">기간·설정 저장</button>
         </div>
-        <div class="wanted-date-error hidden" id="wantedDateError" role="alert"></div>
-        <div class="wanted-date-note" id="wantedDateNote"></div>
-        <div class="wanted-target-row">
-          <label for="wantedTargetMonthInput">원티드 대상 월 (기본 진입)</label>
-          <input class="input" type="month" id="wantedTargetMonthInput" value="2027-02">
-          <button type="button" class="btn btn-sm" id="wantedTargetMonthSaveBtn">대상 월 적용</button>
-          <span class="wanted-target-cur" id="wantedTargetMonthCur"></span>
-        </div>
-        <div class="btn-row" style="margin-top:8px;">
-          <button type="button" class="btn btn-sm" id="wantedZonePanelToggle">구역 설정 열기</button>
-        </div>
-        <div id="wantedZonePanel" class="wanted-zone-panel hidden">
-          <div class="wanted-zone-status" id="wantedZoneStatus"></div>
-          <div class="btn-row" style="margin-bottom:8px;">
-            <button type="button" class="btn btn-sm" id="wantedLoadPrevLayoutBtn">📋 전월(1월) 배치 불러오기</button>
+        <div class="wanted-step" id="wantedStepZone">
+          <div class="wanted-step-title">2) OFF 개수 · 구역 배치</div>
+          <div class="btn-row">
+            <button type="button" class="btn btn-sm" id="wantedZonePanelToggle">구역 설정 열기</button>
           </div>
-          <div class="wanted-offlimit-row">
-            <label for="wantedOffLimitInput">인당 원티드 OFF 최대 개수</label>
-            <input class="input" type="number" id="wantedOffLimitInput" min="0" max="10" step="1" value="2" style="width:76px;">
-            <span>개</span>
+          <div id="wantedZonePanel" class="wanted-zone-panel hidden">
+            <div class="wanted-zone-status" id="wantedZoneStatus"></div>
+            <div class="btn-row" style="margin-bottom:8px;">
+              <button type="button" class="btn btn-sm" id="wantedLoadPrevLayoutBtn">📋 전월(1월) 배치 불러오기</button>
+            </div>
+            <div class="wanted-offlimit-row">
+              <label for="wantedOffLimitInput">인당 원티드 OFF 최대 개수</label>
+              <input class="input" type="number" id="wantedOffLimitInput" min="0" max="10" step="1" value="2" style="width:76px;">
+              <span>개</span>
+            </div>
+            <div id="wantedZoneList" class="wanted-zone-list"></div>
           </div>
-          <div id="wantedZoneList" class="wanted-zone-list"></div>
-          <div class="btn-row" style="margin-top:10px;">
-            <button type="button" class="btn btn-primary btn-sm" id="wantedZoneConfirmBtn">✅ 구역 확정 및 원티드 오픈</button>
+        </div>
+        <div class="wanted-step wanted-step-final" id="wantedStepFinal">
+          <div class="wanted-step-title">3) 최종 원티드 개시</div>
+          <div class="btn-row">
+            <button type="button" class="btn btn-primary btn-sm wanted-confirm-btn" id="wantedZoneConfirmBtn">✅ 구역 확정 및 원티드 오픈</button>
             <button type="button" class="btn btn-sm" id="wantedZoneUnconfirmBtn">↩️ 구역 수정으로 되돌리기</button>
           </div>
         </div>
@@ -3358,7 +3374,10 @@
       badge.innerHTML = '';
       const l1 = document.createElement('div');
       l1.className = 'wanted-badge-line1';
-      l1.textContent = `📅 신청 기간: ${status.windowLabel} · OFF 최대 ${settings.offLimit}개/인`;
+      l1.append(
+        document.createTextNode(`📅 신청 기간: ${status.windowLabel} · `),
+        Object.assign(document.createElement('span'), { className: 'wanted-badge-off', textContent: `인당 OFF 최대 ${settings.offLimit}개` })
+      );
       const l2 = document.createElement('div');
       l2.className = 'wanted-badge-line2';
       l2.textContent = `규칙: ${status.ruleLabel} · 현재: ${status.currentLabel}`;
@@ -4617,8 +4636,8 @@
     const preview = Object.assign({}, md.settings, { startDate: read.startDate, endDate: read.endDate }, { zoneConfirmed: true });
     const y = parseInt(mk.slice(0, 4), 10), m = parseInt(mk.slice(5, 7), 10);
     document.getElementById('wantedZoneConfirmDesc').textContent = already
-      ? `${y}년 ${m}월 원티드는 이미 구역 확정되어 열려 있어요. 바꾼 내용(구역 배치 · OFF 최대 ${limit}개/인 · 신청 기간 ${wantedDateLabel(read.startDate)} ~ ${wantedDateLabel(read.endDate)})을 다시 확정해 반영할까요? (지금 기준: ${getWantedStatus(mk, preview).currentLabel})`
-      : `${y}년 ${m}월 원티드 구역 배치를 확정할까요? 확정하면 신청 기간(${wantedDateLabel(read.startDate)} ~ ${wantedDateLabel(read.endDate)}) 안에 바로 신청이 열려요. (OFF 최대 ${limit}개/인 · 지금 기준: ${getWantedStatus(mk, preview).currentLabel})`;
+      ? `${y}년 ${m}월 원티드는 이미 구역 확정되어 열려 있어요. 바꾼 내용(구역 배치 · 인당 OFF 최대 ${limit}개 · 신청 기간 ${wantedDateLabel(read.startDate)} ~ ${wantedDateLabel(read.endDate)})을 다시 확정해 반영할까요? (지금 기준: ${getWantedStatus(mk, preview).currentLabel})`
+      : `${y}년 ${m}월 원티드 구역 배치를 확정할까요? 확정하면 신청 기간(${wantedDateLabel(read.startDate)} ~ ${wantedDateLabel(read.endDate)}) 안에 바로 신청이 열려요. (인당 OFF 최대 ${limit}개 · 지금 기준: ${getWantedStatus(mk, preview).currentLabel})`;
     document.getElementById('wantedZoneConfirmSheet').classList.add('open');
   });
   document.getElementById('wantedZoneConfirmCancelBtn').addEventListener('click', () => document.getElementById('wantedZoneConfirmSheet').classList.remove('open'));
