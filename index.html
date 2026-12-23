@@ -499,6 +499,15 @@
     .rules-lock-badge.unlocked { background: rgba(245, 158, 11, 0.22); border-color: rgba(245, 158, 11, 0.55); color: #fcd34d; }
   }
   .rules-grid.rules-locked .rule-item { opacity: 0.72; }
+  /* v1.6.14 — 🔒 월별 근무표 잠금 배너·버튼 */
+  .month-lock-banner {
+    display: flex; align-items: center; gap: 6px; margin: 0 0 10px;
+    padding: 9px 12px; border-radius: 10px;
+    border: 1px solid var(--lock-border); background: var(--lock-bg); color: var(--lock-text);
+    font-size: 13px; font-weight: 800; line-height: 1.4;
+  }
+  .month-lock-banner.hidden { display: none; }
+  #toggleMonthLockBtn.is-locked { border-color: var(--lock-border); background: var(--lock-bg); color: var(--lock-text); }
   .rule-item input:disabled, .field-box input:disabled, .field-box select:disabled {
     background: var(--surface-alt); color: var(--text-muted); cursor: not-allowed; opacity: 0.85;
   }
@@ -1062,6 +1071,7 @@
           <div class="card-desc" id="rosterHint">칸을 누르면 근무와 시간외근무(+h)를 함께 입력할 수 있어요.</div>
         </div>
         <div class="btn-row">
+          <button class="btn btn-sm admin-only hidden" id="toggleMonthLockBtn" aria-pressed="false">🔓 이 달 잠금</button>
           <button class="btn btn-sm admin-only hidden" id="uploadExcelBtn">📤 엑셀 업로드</button>
           <input type="file" id="excelUploadInput" accept=".xlsx,.csv" class="hidden">
           <button class="btn btn-sm" id="toggleCycleBtn">1일~말일</button>
@@ -1071,6 +1081,8 @@
       </div>
 
       <div id="excelImportWarn" class="notice-box hidden" style="margin:0 0 10px;border-color:#f59e0b;background:#fffbeb;color:#92400e;"></div>
+
+      <div class="month-lock-banner hidden" id="monthLockBanner" role="status"></div>
 
       <div id="brushBar" class="brush-bar hidden"></div>
 
@@ -1394,6 +1406,20 @@
   </div>
 </div>
 
+<div class="sheet-backdrop" id="monthLockConfirmSheet">
+  <div class="sheet" role="dialog" aria-modal="true">
+    <div class="sheet-head">
+      <div class="sheet-title" id="monthLockConfirmTitle">🔒 이 달 근무표 잠금</div>
+      <button class="btn btn-sm" id="monthLockCancelX">닫기</button>
+    </div>
+    <p id="monthLockConfirmDesc" style="margin:8px 0 16px;font-size:13.5px;line-height:1.5;color:var(--text-muted);"></p>
+    <div style="display:flex;justify-content:flex-end;gap:8px;">
+      <button class="btn btn-sm" id="monthLockCancelBtn">취소</button>
+      <button class="btn btn-primary btn-sm" id="monthLockConfirmBtn">🔒 잠그기</button>
+    </div>
+  </div>
+</div>
+
 <div class="sheet-backdrop" id="pwResetDoneSheet">
   <div class="sheet" role="dialog" aria-modal="true">
     <div class="sheet-head">
@@ -1673,6 +1699,8 @@
 
   /* 그 달의 스냅샷에 한 사람의 구역을 반영한다(없으면 지금 보이는 순서를 복사해 만든다). 다른 달은 건드리지 않는다 */
   function updateZoneForMonth(y, m, memberId, zone) {
+    const lockMk = monthKey(y, m);
+    if (isMonthLocked(lockMk)) return false;
     const layout = getLayoutByMonth();
     const key = monthKey(y, m);
     let snap = (Array.isArray(layout[key]) && layout[key].length) ? layout[key] : null;
@@ -1710,6 +1738,81 @@
   function saveDateShifts(v) { saveJson('roster_v2_shifts', v); }
   function getDateOvertimes() { return loadJson('roster_v2_ots', {}); }
   function saveDateOvertimes(v) { saveJson('roster_v2_ots', v); }
+
+  // v1.6.14 — 🔒 월별 근무표 잠금(roster_v2_locks → /roster/roster_locks). 기본값 {} = 모든 달 잠금 없음.
+  //   locks[YYYY-MM] = { locked, updatedAt, updatedBy } — 대표·지정 관리자만 잠금/해제할 수 있다.
+  //   시간 계산 규칙 잠금(rulesLocked)과는 완전히 별개다.
+  const MONTH_LOCKS_KEY = 'roster_v2_locks';
+  function getMonthLocks() {
+    const raw = loadJson(MONTH_LOCKS_KEY, {});
+    return (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : {};
+  }
+  function saveMonthLocks(v) { saveJson(MONTH_LOCKS_KEY, v); }
+  function isMonthLocked(ym) {
+    if (!ym) return false;
+    const e = getMonthLocks()[String(ym)];
+    return !!(e && e.locked === true);
+  }
+  function monthLockMessage(ym) {
+    return `🔒 ${ym} 근무표는 잠겨 있어요. 관리자가 잠금을 해제하면 수정할 수 있어요.`;
+  }
+  function monthLockActorName() {
+    if (currentAuthUser && currentAuthUser.name) return currentAuthUser.name;
+    return isOwner ? '대표 관리자' : '관리자';
+  }
+  function setMonthLock(ym, locked) {
+    if (!isAdmin) { showToast('지정된 관리자만 근무표 잠금을 바꿀 수 있어요'); return false; }
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(String(ym || ''))) return false;
+    const locks = getMonthLocks();
+    locks[ym] = { locked: !!locked, updatedAt: new Date().toISOString(), updatedBy: monthLockActorName() };
+    saveMonthLocks(locks);
+    renderAll();
+    return true;
+  }
+  function renderMonthLockBar() {
+    const mk = monthKey(currentYear, currentMonth);
+    const locked = isMonthLocked(mk);
+    const banner = document.getElementById('monthLockBanner');
+    if (banner) {
+      banner.textContent = `🔒 ${mk} 근무표가 잠겨 있어요 (수정 불가)`;
+      banner.classList.toggle('hidden', !locked);
+    }
+    const btn = document.getElementById('toggleMonthLockBtn');
+    if (btn) {
+      btn.textContent = locked ? '🔒 잠금 해제' : '🔓 이 달 잠금';
+      btn.dataset.month = mk;
+      btn.setAttribute('aria-pressed', locked ? 'true' : 'false');
+      btn.classList.toggle('is-locked', locked);
+    }
+  }
+  let monthLockPending = null; // { ym, locked }
+  function openMonthLockConfirm() {
+    if (!isAdmin) return;
+    const mk = monthKey(currentYear, currentMonth);
+    const next = !isMonthLocked(mk);
+    monthLockPending = { ym: mk, locked: next };
+    document.getElementById('monthLockConfirmTitle').textContent = next ? `🔒 ${mk} 근무표 잠금` : `🔓 ${mk} 근무표 잠금 해제`;
+    document.getElementById('monthLockConfirmDesc').textContent = next
+      ? `${mk} 근무표를 잠그면 이 달의 근무·시간외 입력, 엑셀 업로드(덮어쓰기), 구역 수정이 막혀요. 다른 달과 조회·정산·다운로드는 그대로 쓸 수 있어요.`
+      : `${mk} 근무표 잠금을 해제하면 관리자가 다시 근무·시간외를 수정할 수 있어요.`;
+    const okBtn = document.getElementById('monthLockConfirmBtn');
+    okBtn.textContent = next ? '🔒 잠그기' : '🔓 잠금 해제';
+    okBtn.classList.toggle('btn-danger', next);
+    okBtn.classList.toggle('btn-primary', !next);
+    document.getElementById('monthLockConfirmSheet').classList.add('open');
+  }
+  function closeMonthLockConfirm() {
+    monthLockPending = null;
+    document.getElementById('monthLockConfirmSheet').classList.remove('open');
+  }
+  function confirmMonthLockAction() {
+    if (!isAdmin || !monthLockPending) { closeMonthLockConfirm(); return; }
+    const pending = monthLockPending;
+    closeMonthLockConfirm();
+    if (setMonthLock(pending.ym, pending.locked)) {
+      showToast(pending.locked ? `🔒 ${pending.ym} 근무표를 잠갔어요` : `🔓 ${pending.ym} 근무표 잠금을 해제했어요`);
+    }
+  }
 
   function daysInMonth(y, m) { return new Date(y, m, 0).getDate(); }
   function toDateStr(dt) {
@@ -2199,6 +2302,8 @@
         }
 
         td.addEventListener('click', () => {
+          const cellMk = pd.dateStr.slice(0, 7);
+          if (isMonthLocked(cellMk)) { showToast(monthLockMessage(cellMk)); return; }
           if (!isAdmin) {
             showToast('지정된 관리자만 근무를 입력·수정할 수 있어요');
             return;
@@ -2751,6 +2856,8 @@
       const row = document.createElement('div'); row.className = 'member-row';
       const zInp = document.createElement('input'); zInp.className = 'input'; zInp.value = m.zone || ''; zInp.placeholder = '구역';
       zInp.addEventListener('change', () => {
+        const lockMk = monthKey(currentYear, currentMonth);
+        if (isMonthLocked(lockMk)) { showToast(monthLockMessage(lockMk)); renderAll(); return; }
         const z = zInp.value.trim();
         const next = getMembers();
         const target = next.find(x => x.id === m.id);
@@ -3064,6 +3171,8 @@
   }
 
   function setCellShift(memberId, dateStr, code) {
+    const cellMk = String(dateStr || '').slice(0, 7);
+    if (isMonthLocked(cellMk)) { showToast(monthLockMessage(cellMk)); return; }
     code = code ? normalizeShiftCode(code) : '';
     const shifts = getDateShifts();
     const key = `${memberId}_${dateStr}`;
@@ -3107,6 +3216,8 @@
     return { ok: true, cleared: false, hours: h };
   }
   function setCellOvertime(memberId, dateStr, hours, note) {
+    const cellMk = String(dateStr || '').slice(0, 7);
+    if (isMonthLocked(cellMk)) return { ok: false, message: monthLockMessage(cellMk) };
     const parsed = parseOvertimeInput(hours);
     if (!parsed.ok) return parsed;
     const ots = getDateOvertimes();
@@ -3119,6 +3230,8 @@
   }
 
   function openPicker(member, dateStr) {
+    const cellMk = String(dateStr || '').slice(0, 7);
+    if (isMonthLocked(cellMk)) { showToast(monthLockMessage(cellMk)); return; }
     pickerTarget = { memberId: member.id, dateStr };
     const rules = getRules();
     const ots = getDateOvertimes();
@@ -4356,6 +4469,7 @@
     const stdHours = calcPeriodStandardHours(periodDates, prefs);
 
     document.getElementById('monthLabel').textContent = monthKey(currentYear, currentMonth);
+    renderMonthLockBar();
     document.getElementById('toggleCycleBtn').textContent = prefs.cycleFromPrev26 ? '주기: 전월26일~말일' : '주기: 1일~말일';
     stdSubSummaryText = isAdmin
       ? `${members.length}명 · 평일기준 ${stdHours}h (${stdHours / 8}일×8h)`
@@ -4640,6 +4754,12 @@
     currentMonth = m;
     renderAll();
   }
+  // v1.6.14 — 월별 근무표 잠금/해제 버튼 + 1단계 확인 시트
+  document.getElementById('toggleMonthLockBtn').addEventListener('click', openMonthLockConfirm);
+  document.getElementById('monthLockConfirmSheet').addEventListener('click', e => { if (e.target.id === 'monthLockConfirmSheet') closeMonthLockConfirm(); });
+  document.getElementById('monthLockCancelX').addEventListener('click', closeMonthLockConfirm);
+  document.getElementById('monthLockCancelBtn').addEventListener('click', closeMonthLockConfirm);
+  document.getElementById('monthLockConfirmBtn').addEventListener('click', confirmMonthLockAction);
   document.getElementById('prevMonthBtn').addEventListener('click', () => changeMonth(-1));
   document.getElementById('nextMonthBtn').addEventListener('click', () => changeMonth(1));
   document.getElementById('statsPrevMonthBtn').addEventListener('click', () => changeMonth(-1));
@@ -4871,6 +4991,8 @@
   });
   document.getElementById('clearCellBtn').addEventListener('click', () => {
     if (pickerTarget) {
+      const cellMk = String(pickerTarget.dateStr || '').slice(0, 7);
+      if (isMonthLocked(cellMk)) { showToast(monthLockMessage(cellMk)); closePicker(); return; }
       setCellShift(pickerTarget.memberId, pickerTarget.dateStr, '');
       setCellOvertime(pickerTarget.memberId, pickerTarget.dateStr, 0, '');
       closePicker();
@@ -5012,6 +5134,15 @@
       const dateStr = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
       dayColDates.push({ cIdx: item.cIdx, dateStr });
     });
+
+    // v1.6.14 — 덮어쓰려는 달 중 하나라도 잠겨 있으면 업로드 전체를 막는다(다른 달은 그대로).
+    const uploadMonths = new Set(dayColDates.map(d => d.dateStr.slice(0, 7)));
+    uploadMonths.add(monthKey(currentYear, currentMonth));   // 이 달의 구역·행 순서 스냅샷도 함께 덮어쓴다
+    const lockedUploadMk = Array.from(uploadMonths).find(mk => isMonthLocked(mk));
+    if (lockedUploadMk) {
+      showToast(monthLockMessage(lockedUploadMk));
+      return;
+    }
 
     const oldMembers = getMembers();
     /* 지금 보고 있는 달의 기존 구역(스냅샷 폴백 포함) — 구역 칸이 없는 엑셀에서 빠진 구역을 채울 때 쓴다 */
@@ -5189,6 +5320,8 @@
       showToast('지정된 관리자만 근무를 지울 수 있어요');
       return;
     }
+    const lockMk = monthKey(currentYear, currentMonth);
+    if (isMonthLocked(lockMk)) { showToast(monthLockMessage(lockMk)); return; }
     const prefs = getPrefs();
     const label = prefs.cycleFromPrev26 ? '전월 26일~당월 말일' : '1일~말일';
     document.getElementById('clearConfirmDesc').textContent =
@@ -5208,6 +5341,8 @@
       closeClearSheet();
       return;
     }
+    const lockMk = monthKey(currentYear, currentMonth);
+    if (isMonthLocked(lockMk)) { showToast(monthLockMessage(lockMk)); closeClearSheet(); return; }
     const members = getMembers();
     const prefs = getPrefs();
     const periodDates = getPeriodDates(currentYear, currentMonth, prefs.cycleFromPrev26);

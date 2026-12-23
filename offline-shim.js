@@ -1,6 +1,12 @@
 /*!
- * 서울대학교병원 응급구조사 근무표 — 안드로이드 클라우드 동기화 어댑터 (offline-shim.js) v1.6.13
+ * 서울대학교병원 응급구조사 근무표 — 안드로이드 클라우드 동기화 어댑터 (offline-shim.js) v1.6.14
  * ---------------------------------------------------------------------------
+ * [v1.6.14] 🔒 월별 근무표 잠금 — roster_v2_locks → Firebase /roster/roster_locks
+ *   · locks[YYYY-MM] = { locked, updatedAt, updatedBy } · 기본 {} → 모든 달 잠금 없음.
+ *   · (index.html) 대표·지정 관리자만 전체 근무표 탭에서 이 달을 잠그고/해제(1단계 확인 시트).
+ *     잠긴 달은 칸 클릭·근무/시간외 저장·비우기·엑셀 업로드·구역 수정·근무 전체 비우기를 막고,
+ *     다른 달·조회·월 이동·개인 달력·정산·CSV/엑셀 다운로드·원티드 신청·시간 계산 규칙 잠금은 그대로다.
+ *   · /roster .write(승인된 관리자 전용) 규칙을 그대로 쓰므로 Firebase 콘솔 규칙 수정은 필요 없다.
  * [v1.6.13] 정산표 열 재정의 · 저작권 고지 · 내장 시드 최신 배치 · OFF 한도 검증 · 알람 기본값
  *   · 내장 시드(SEED) members 순서·구역과 shifts 를 최신 미니앱 state 스냅샷(2026-11~2027-01)에 맞췄다(오프라인 첫 화면 배치 일치).
  *   · `api/wanted/save` 의 offLimit 검증을 app.py 와 맞췄다 — 비정수·비숫자('abc' 등)는 400 invalid_off_limit.
@@ -101,7 +107,7 @@
 (function () {
   'use strict';
 
-  var APP_VERSION = '1.6.13';
+  var APP_VERSION = '1.6.14';
   var registerInFlight = {};   /* 가입 요청이 진행 중인 uid — 중복 클릭으로 두 번째 요청이 끼어들지 못하게 막는다(v1.6.6) */
   var CLOUD_BASE = 'https://snuh-ems-roster-default-rtdb.asia-southeast1.firebasedatabase.app';
   var PROJECT_ID = 'snuh-ems-roster';
@@ -136,7 +142,8 @@
     'roster_v2_ots': 'ots',
     'roster_v2_prefs': 'sharedPrefs',
     'roster_v2_layout': 'layout',  /* v1.6.3 — 월별 구역·행 순서 스냅샷 */
-    'roster_v2_wanted': 'wanted'   /* v1.6.9 — 🗓️ 원티드 신청 (월별) */
+    'roster_v2_wanted': 'wanted',  /* v1.6.9 — 🗓️ 원티드 신청 (월별) */
+    'roster_v2_locks': 'roster_locks'  /* v1.6.14 — 🔒 월별 근무표 잠금 */
   };
   /* prefs 안에서 팀이 함께 쓰는 값 (나머지는 기기 개인 설정) */
   var SHARED_PREF_FIELDS = ['stdMode', 'standardHours', 'cycleFromPrev26'];
@@ -763,6 +770,7 @@
     if (keys.sharedPrefs) { patch.sharedPrefs = pickSharedPrefs(localShared('prefs')); any = true; }
     if (keys.layout) { patch.layout = localShared('layout'); any = true; }
     if (keys.wanted) { patch.wanted = localShared('wanted'); any = true; }
+    if (keys.roster_locks) { patch.roster_locks = localShared('locks'); any = true; }
     if (!any) return null;
     patch.meta = {
       rev: newRev(),
@@ -930,6 +938,10 @@
       var wtx = JSON.stringify(remote.wanted);
       if (lsGet(DATA_PREFIX + 'wanted') !== wtx) { lsSet(DATA_PREFIX + 'wanted', wtx); changed.push('wanted'); }
     }
+    if (remote.roster_locks !== undefined && remote.roster_locks !== null && typeof remote.roster_locks === 'object') {
+      var lktxt = JSON.stringify(remote.roster_locks);
+      if (lsGet(DATA_PREFIX + 'locks') !== lktxt) { lsSet(DATA_PREFIX + 'locks', lktxt); changed.push('locks'); }
+    }
     return changed;
   }
 
@@ -941,11 +953,12 @@
       cloudRequest('GET', 'roster/ots').catch(function () { return undefined; }),
       cloudRequest('GET', 'roster/sharedPrefs').catch(function () { return undefined; }),
       cloudRequest('GET', 'roster/layout').catch(function () { return undefined; }),
-      cloudRequest('GET', 'roster/wanted').catch(function () { return undefined; })
+      cloudRequest('GET', 'roster/wanted').catch(function () { return undefined; }),
+      cloudRequest('GET', 'roster/roster_locks').catch(function () { return undefined; })
     ]).then(function (arr) {
-      var remote = { members: arr[0], shifts: arr[1], rules: arr[2], ots: arr[3], sharedPrefs: arr[4], layout: arr[5], wanted: arr[6] };
+      var remote = { members: arr[0], shifts: arr[1], rules: arr[2], ots: arr[3], sharedPrefs: arr[4], layout: arr[5], wanted: arr[6], roster_locks: arr[7] };
       var changed = [];   /* members·rules 가 서버에 없으면 local 유지 */
-      if (remote.shifts || remote.members || remote.rules || remote.ots || remote.sharedPrefs || remote.layout || remote.wanted) {
+      if (remote.shifts || remote.members || remote.rules || remote.ots || remote.sharedPrefs || remote.layout || remote.wanted || remote.roster_locks) {
         changed = applyRemote(remote);
       }
       state.lastRev = (meta && meta.rev) || '';
@@ -968,7 +981,7 @@
   }
 
   function seedCloud() {
-    var patch = buildPushPayload({ members: 1, shifts: 1, rules: 1, ots: 1, sharedPrefs: 1, layout: 1, wanted: 1 });
+    var patch = buildPushPayload({ members: 1, shifts: 1, rules: 1, ots: 1, sharedPrefs: 1, layout: 1, wanted: 1, roster_locks: 1 });
     if (!patch) return Promise.resolve({});
     patch.meta.seeded = true;
     patch.meta.seeded_at = nowIso();
