@@ -35,6 +35,12 @@
     --sun-bg: #fef2f2;
     --sun-text: #dc2626;
     --today-ring: #2563eb;
+    --lock-bg: #fef3c7;
+    --lock-text: #92400e;
+    --lock-border: #f59e0b;
+    --edit-bg: #dcfce7;
+    --edit-text: #166534;
+    --edit-border: #22c55e;
     --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
     --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.12);
     --font-sans: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', sans-serif;
@@ -60,6 +66,12 @@
       --sun-bg: rgba(248, 113, 113, 0.12);
       --sun-text: #f87171;
       --today-ring: #60a5fa;
+      --lock-bg: rgba(245, 158, 11, 0.18);
+      --lock-text: #fcd34d;
+      --lock-border: rgba(245, 158, 11, 0.6);
+      --edit-bg: rgba(34, 197, 94, 0.18);
+      --edit-text: #86efac;
+      --edit-border: rgba(34, 197, 94, 0.6);
       --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
       --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.45);
     }
@@ -564,6 +576,75 @@
   }
   .picker-sub { font-size: 10px; font-weight: 500; opacity: 0.85; }
 
+  /* 🗓️ 원티드 신청 */
+  .wanted-badge {
+    border-radius: 12px; padding: 10px 12px; margin: 4px 0 10px;
+    font-size: 12.5px; line-height: 1.5; font-weight: 600;
+    border: 1px solid var(--border); background: var(--surface-alt); color: var(--text);
+  }
+  .wanted-badge.open { border-color: var(--edit-border); background: var(--edit-bg); color: var(--edit-text); }
+  .wanted-badge.locked { border-color: var(--lock-border); background: var(--lock-bg); color: var(--lock-text); }
+  .wanted-badge-line1 { font-weight: 800; }
+  .wanted-badge-line2 { font-size: 11.5px; font-weight: 600; opacity: 0.92; margin-top: 2px; }
+  .wanted-admin-box {
+    border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px;
+    background: var(--surface-alt); margin-bottom: 10px;
+  }
+  .wanted-date-row { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 8px; }
+  .wanted-date-field { display: flex; flex-direction: column; gap: 4px; flex: 1 1 124px; min-width: 0; }
+  .wanted-date-field label { font-size: 12px; font-weight: 700; color: var(--text-muted); }
+  .wanted-date-field .input { width: 100%; min-width: 0; }
+  .wanted-date-row .btn { flex: 0 0 auto; min-height: 38px; }
+  .wanted-date-note { margin-top: 6px; font-size: 11.5px; line-height: 1.5; color: var(--text-muted); }
+  .wanted-date-error { color: var(--danger); font-size: 12px; font-weight: 700; margin-top: 5px; }
+  .wanted-target-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 8px; font-size: 12px; }
+  .wanted-target-row label { font-weight: 700; color: var(--text-muted); }
+  .wanted-target-row .input { width: auto; min-width: 132px; }
+  .wanted-target-cur { font-size: 11.5px; color: var(--text-muted); }
+  .wanted-zone-panel { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
+  .wanted-zone-status { font-size: 12px; font-weight: 700; padding: 7px 9px; border-radius: 8px; margin-bottom: 8px; background: var(--lock-bg); color: var(--lock-text); }
+  .wanted-zone-status.confirmed { background: var(--edit-bg); color: var(--edit-text); }
+  .wanted-offlimit-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; font-weight: 700; margin-bottom: 8px; }
+  .wanted-zone-list { display: flex; flex-direction: column; gap: 5px; }
+  .wanted-zone-row { display: flex; align-items: center; gap: 5px; }
+  .wanted-zone-idx { flex: 0 0 18px; font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); text-align: right; }
+  .wanted-zone-name { flex: 0 0 56px; font-size: 12.5px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wanted-zone-select { flex: 1 1 84px; }
+  .wanted-zone-custom { flex: 1 1 56px; }
+  .wanted-zone-row .input { padding: 6px 7px; font-size: 12px; min-width: 0; height: 34px; }
+  .wanted-zone-move { flex: 0 0 40px; padding: 4px 0; min-width: 40px; height: 36px; }
+  .wanted-table .col-zone { min-width: 50px; max-width: 50px; width: 50px; }
+  .wanted-table .col-name { left: 50px; min-width: 72px; max-width: 72px; width: 72px; }
+  .wanted-table .col-wanted-sum {
+    position: sticky; left: 122px; z-index: 10; background: var(--surface);
+    min-width: 80px; max-width: 84px; width: 80px; padding: 4px 3px !important;
+    box-shadow: 2px 0 4px rgba(15, 23, 42, 0.06);
+    font-family: var(--font-mono); font-size: 10px; line-height: 1.35; font-weight: 700; text-align: center !important;
+  }
+  .wanted-table thead .col-zone { z-index: 16; background: var(--surface-alt); }
+  .wanted-table thead .col-name { z-index: 16; background: var(--surface-alt); text-align: center !important; }
+  .wanted-table thead .col-wanted-sum { z-index: 16; background: var(--surface-alt); }
+  .wanted-sum-off { font-size: 11px; font-weight: 800; }
+  .wanted-sum-other { font-size: 10px; color: var(--text-muted); }
+  .wanted-day-th { min-width: 44px; height: 68px; padding: 3px 1px !important; }
+  .wanted-hdr-tot, .wanted-hdr-off { display: block; font-family: var(--font-mono); font-size: 9px; line-height: 1.25; font-weight: 700; }
+  .wanted-hdr-tot { color: var(--text-muted); }
+  .wanted-hdr-off { color: var(--text-muted); }
+  .wanted-hdr-off.has { color: var(--danger); font-weight: 800; }
+  .wanted-td { width: 46px; height: 46px; }
+  .wanted-td.editable { cursor: pointer; }
+  .wanted-table .wanted-cell { font-size: 11.5px; }
+  .wanted-td .wanted-cell.shift-empty { font-size: 11px; }
+  .wanted-note-dot {
+    position: absolute; bottom: 2px; left: 5px; font-size: 14px; line-height: 1;
+    color: var(--accent); pointer-events: none; font-weight: 900;
+  }
+  .wanted-legend { margin-top: 8px; line-height: 1.55; }
+  .wanted-reason-error { color: var(--danger); font-size: 12px; font-weight: 700; margin-top: 5px; }
+  .input.input-error { border-color: var(--danger) !important; outline: 2px solid rgba(220, 38, 38, 0.25); }
+  .wanted-reason-label { font-size: 12.5px; font-weight: 700; margin-bottom: 6px; display: block; }
+  .wanted-pick-btn { min-height: 44px; }
+
   .bottom-dock {
     position: fixed;
     left: 0; right: 0; bottom: 0;
@@ -574,6 +655,8 @@
     box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.06);
   }
   .bottom-inner { max-width: 1360px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  /* 하단 고정 바를 숨기는 탭(원티드 신청·알림·설정)에서는 아래 여백도 줄인다 */
+  body.dock-hidden .app-shell { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
 
   .notice-box {
     background: var(--accent-soft);
@@ -922,6 +1005,7 @@
     <nav class="tabs-wrap" aria-label="화면 전환">
       <button class="tab-btn active" data-tab="calendar">개인 달력</button>
       <button class="tab-btn" data-tab="roster">전체 근무표</button>
+      <button class="tab-btn" data-tab="wanted">원티드 신청</button>
       <button class="tab-btn admin-only hidden" data-tab="stats">시간 계산 · 정산</button>
       <button class="tab-btn" data-tab="alerts">알림 · 설정</button>
     </nav>
@@ -968,6 +1052,70 @@
       <div class="matrix-wrap">
         <table class="roster-table" id="rosterTable"></table>
       </div>
+    </section>
+
+    <section id="tab-wanted" class="card hidden">
+      <div class="card-head">
+        <div>
+          <div class="card-title">🗓️ 원티드 신청 · <span id="wantedMonthTitle">2027년 2월</span></div>
+          <div class="card-desc" id="wantedHint">칸을 눌러 OFF 또는 근무 인정 코드를 신청할 수 있어요.</div>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-emerald btn-sm admin-only hidden" id="wantedExportXlsxBtn">📊 엑셀(.xlsx) 다운로드</button>
+          <button class="btn btn-sm admin-only hidden" id="wantedExportCsvBtn">CSV</button>
+        </div>
+      </div>
+      <div class="wanted-badge" id="wantedStatusBadge" data-state="before" data-open="0" role="status"></div>
+      <div class="wanted-admin-box admin-only hidden" id="wantedAdminCard">
+        <div class="card-head" style="margin-bottom:8px;">
+          <div>
+            <div class="card-title" style="font-size:14px;">⚙️ 구역 설정 (관리자) · 신청 기간</div>
+            <div class="card-desc" id="wantedAdminDesc"></div>
+          </div>
+        </div>
+        <div class="wanted-date-row" id="wantedDateRow" role="group" aria-label="원티드 신청 기간 설정">
+          <div class="wanted-date-field">
+            <label for="wantedStartInput">신청 시작일</label>
+            <input class="input" type="date" id="wantedStartInput">
+          </div>
+          <div class="wanted-date-field">
+            <label for="wantedEndInput">신청 차단일</label>
+            <input class="input" type="date" id="wantedEndInput">
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" id="wantedDateSaveBtn">기간·설정 저장</button>
+        </div>
+        <div class="wanted-date-error hidden" id="wantedDateError" role="alert"></div>
+        <div class="wanted-date-note" id="wantedDateNote"></div>
+        <div class="wanted-target-row">
+          <label for="wantedTargetMonthInput">원티드 대상 월 (기본 진입)</label>
+          <input class="input" type="month" id="wantedTargetMonthInput" value="2027-02">
+          <button type="button" class="btn btn-sm" id="wantedTargetMonthSaveBtn">대상 월 적용</button>
+          <span class="wanted-target-cur" id="wantedTargetMonthCur"></span>
+        </div>
+        <div class="btn-row" style="margin-top:8px;">
+          <button type="button" class="btn btn-sm" id="wantedZonePanelToggle">구역 설정 열기</button>
+        </div>
+        <div id="wantedZonePanel" class="wanted-zone-panel hidden">
+          <div class="wanted-zone-status" id="wantedZoneStatus"></div>
+          <div class="btn-row" style="margin-bottom:8px;">
+            <button type="button" class="btn btn-sm" id="wantedLoadPrevLayoutBtn">📋 전월(1월) 배치 불러오기</button>
+          </div>
+          <div class="wanted-offlimit-row">
+            <label for="wantedOffLimitInput">인당 원티드 OFF 최대 개수</label>
+            <input class="input" type="number" id="wantedOffLimitInput" min="0" max="10" step="1" value="2" style="width:76px;">
+            <span>개</span>
+          </div>
+          <div id="wantedZoneList" class="wanted-zone-list"></div>
+          <div class="btn-row" style="margin-top:10px;">
+            <button type="button" class="btn btn-primary btn-sm" id="wantedZoneConfirmBtn">✅ 구역 확정 및 원티드 오픈</button>
+            <button type="button" class="btn btn-sm" id="wantedZoneUnconfirmBtn">↩️ 구역 수정으로 되돌리기</button>
+          </div>
+        </div>
+      </div>
+      <div class="matrix-wrap">
+        <table class="roster-table wanted-table" id="wantedTable"></table>
+      </div>
+      <div class="card-desc wanted-legend" id="wantedLegend"></div>
     </section>
 
     <section id="tab-calendar" class="card">
@@ -1144,7 +1292,7 @@
     </section>
   </main>
 
-  <div class="bottom-dock">
+  <div class="bottom-dock" id="bottomDock">
     <div class="bottom-inner">
       <div style="font-size:12px;color:var(--text-muted);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" id="dockStatus">
         저장됨
@@ -1227,6 +1375,39 @@
   </div>
 </div>
 
+<div class="sheet-backdrop" id="wantedPickerSheet">
+  <div class="sheet" role="dialog" aria-modal="true">
+    <div class="sheet-head">
+      <div class="sheet-title" id="wantedPickerTitle">원티드 신청</div>
+      <button class="btn btn-sm" id="closeWantedPickerBtn">닫기</button>
+    </div>
+    <div class="card-desc" id="wantedPickerDesc" style="margin-bottom:8px;"></div>
+    <div class="picker-grid" id="wantedPickerGrid"></div>
+    <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);">
+      <label class="wanted-reason-label" id="wantedReasonLabel" for="wantedNoteInput">📝 사유/메모 (OFF 선택 시 필수 · 그 외 선택)</label>
+      <input class="input" type="text" id="wantedNoteInput" maxlength="120" placeholder="OFF 신청 사유 (필수) 또는 메모 (선택)">
+      <div class="wanted-reason-error hidden" id="wantedReasonError" role="alert"></div>
+    </div>
+    <div style="margin-top:12px;display:flex;justify-content:space-between;gap:8px;">
+      <button class="btn btn-danger btn-sm" id="wantedClearBtn">지우기</button>
+      <button class="btn btn-sm" id="wantedSaveNoteBtn">메모만 저장</button>
+    </div>
+  </div>
+</div>
+
+<div class="sheet-backdrop" id="wantedZoneConfirmSheet">
+  <div class="sheet" role="dialog" aria-modal="true">
+    <div class="sheet-head">
+      <div class="sheet-title">✅ 구역 확정 및 원티드 오픈</div>
+      <button class="btn btn-sm" id="wantedZoneConfirmCancelX">닫기</button>
+    </div>
+    <p id="wantedZoneConfirmDesc" style="margin:8px 0 16px;font-size:13.5px;line-height:1.5;color:var(--text-muted);"></p>
+    <div style="display:flex;justify-content:flex-end;gap:8px;">
+      <button class="btn btn-sm" id="wantedZoneConfirmCancelBtn">취소</button>
+      <button class="btn btn-primary btn-sm" id="wantedZoneConfirmOkBtn">✅ 확정하고 원티드 오픈</button>
+    </div>
+  </div>
+</div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -1260,7 +1441,9 @@
     { code: '학회', label: '학회', hours: 8, nightHours: 0, start: '09:00', end: '18:00', bg: '#e0f2fe', fg: '#0369a1', darkBg: 'rgba(14,165,233,0.25)', darkFg: '#7dd3fc' },
     { code: '방보', label: '방보', hours: 8, nightHours: 0, start: '09:00', end: '18:00', bg: '#ede9fe', fg: '#5b21b6', darkBg: 'rgba(139,92,246,0.25)', darkFg: '#c4b5fd' },
     { code: '방훈', label: '방훈', hours: 8, nightHours: 0, start: '09:00', end: '18:00', bg: '#fce7f3', fg: '#9d174d', darkBg: 'rgba(236,72,153,0.25)', darkFg: '#f9a8d4' },
-    { code: '병가', label: '병가', hours: 8, nightHours: 0, start: '09:00', end: '18:00', bg: '#fef08a', fg: '#854d0e', darkBg: 'rgba(234,179,8,0.25)', darkFg: '#fde047' }
+    { code: '병가', label: '병가', hours: 8, nightHours: 0, start: '09:00', end: '18:00', bg: '#fef08a', fg: '#854d0e', darkBg: 'rgba(234,179,8,0.25)', darkFg: '#fde047' },
+    { code: '청가', label: '청가(청원휴가)', hours: 8, nightHours: 0, start: '09:00', end: '18:00', bg: '#fef08a', fg: '#854d0e', darkBg: 'rgba(234,179,8,0.25)', darkFg: '#fde047' },
+    { code: '병가OFF', label: '병가(휴무·무급)', hours: 0, nightHours: 0, start: '', end: '', bg: '#f1f5f9', fg: '#64748b', darkBg: 'rgba(100,116,139,0.22)', darkFg: '#94a3b8' }
   ];
 
   const KR_HOLIDAYS = {
@@ -1325,7 +1508,9 @@
   const now = new Date();
   let currentYear = now.getFullYear();
   let currentMonth = now.getMonth() + 1;
+  let viewerModeDetected = false;   /* APK·PWA 는 보기 전용 링크 모드가 없다(항상 false) */
   let activeTab = 'calendar';
+  let stdSubSummaryText = '';
   let currentAuthUser = null;
   let carryEditMode = false;
   let empNoEditMode = false;
@@ -1372,6 +1557,9 @@
   }
 
   function monthKey(y, m) { return `${y}-${String(m).padStart(2, '0')}`; }
+  // 이름·사번 정규화 — v1.6.9 원티드 본인 행 판별(사번 또는 이름 일치)에 쓴다.
+  function normMemberName(s) { return String(s == null ? '' : s).replace(/\s+/g, ''); }
+  function normEmpNo(s) { return String(s == null ? '' : s).replace(/\s+/g, '').toUpperCase(); }
   function getMembers() { return loadJson('roster_v2_members', DEFAULT_MEMBERS); }
   function saveMembers(v) { saveJson('roster_v2_members', v); }
 
@@ -2823,11 +3011,871 @@
     pickerTarget = null;
   }
 
+  // ---------- 🗓️ 원티드 신청 (월별) ----------
+  const WANTED_KEY = 'roster_v2_wanted';
+  const WANTED_DEFAULT_TARGET = '2027-02';
+  // 최종 화이트리스트: OFF + 한글 근무조건 전부(리오·병가·병가OFF·청가 제외) + 연수. 단독 무급·D·E·N·9·10·11·12·9A·10A·11A·12P·리오·병가·병가OFF·청가 등은 미노출·서버 400.
+  const WANTED_CODES = ['연차', '돌봄', '무급돌봄', '생휴', '교육', '필교', '교연', '연수', '훈련', '무급훈련', '예비군', '출장', '검진', '헌혈', '응보', '학회', '방보', '방훈'];
+  let wantedPickerTarget = null; // { memberId, dateStr, mk }
+  let wantedZonePanelOpen = false;
+  let wantedDatesDirty = false; // 관리자가 날짜 입력칸을 고치는 중이면 render 가 덮어쓰지 않게 보관
+  let wantedDatesDirtyMonth = '';
+  let monthBeforeWanted = null;
+
+  function wantedPad2(n) { return String(n).padStart(2, '0'); }
+  function wantedValidMonthKey(mk) { return /^\d{4}-(0[1-9]|1[0-2])$/.test(String(mk || '')); }
+  function wantedPrevMonthKey(mk) {
+    let y = parseInt(mk.slice(0, 4), 10);
+    let m = parseInt(mk.slice(5, 7), 10) - 1;
+    if (m < 1) { m = 12; y -= 1; }
+    return `${y}-${wantedPad2(m)}`;
+  }
+  function wantedDefaultStart(mk) { return `${wantedPrevMonthKey(mk)}-01`; }
+  function wantedDefaultEnd(mk) { return `${wantedPrevMonthKey(mk)}-15`; }
+  function wantedDateValid(s) { return /^\d{4}-\d{2}-\d{2}$/.test(String(s || '')); }
+  function wantedDateLabel(s) {
+    const str = String(s || '');
+    if (!wantedDateValid(str)) return str;
+    return `${parseInt(str.slice(5, 7), 10)}월 ${parseInt(str.slice(8, 10), 10)}일`;
+  }
+  function wantedNowDate() {
+    try {
+      if (typeof window !== 'undefined' && window.__ROSTER_WANTED_NOW__) {
+        const d = new Date(window.__ROSTER_WANTED_NOW__);
+        if (!isNaN(d.getTime())) return d;
+      }
+    } catch (e) {}
+    return new Date();
+  }
+  // Asia/Seoul(UTC+9) 기준 날짜 문자열 YYYY-MM-DD
+  function wantedKstDateStr(dt) {
+    return new Date(dt.getTime() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+  }
+  function wantedKstDateTimeStr(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return String(iso);
+    const k = new Date(d.getTime() + 9 * 3600 * 1000);
+    return `${k.getUTCFullYear()}-${wantedPad2(k.getUTCMonth() + 1)}-${wantedPad2(k.getUTCDate())} ${wantedPad2(k.getUTCHours())}:${wantedPad2(k.getUTCMinutes())}`;
+  }
+
+  function getWantedStore() {
+    const raw = loadJson(WANTED_KEY, {});
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+    return raw;
+  }
+  function saveWantedStore(store) { saveJson(WANTED_KEY, store); }
+  // Asia/Seoul 기준 오늘의 다음 달 키 YYYY-MM (매월 1일 원티드 대상 월 자동 전환용)
+  function nextMonthFromToday() {
+    const today = wantedKstDateStr(wantedNowDate());
+    let y = parseInt(today.slice(0, 4), 10);
+    let m = parseInt(today.slice(5, 7), 10) + 1;
+    if (m > 12) { m = 1; y += 1; }
+    return `${y}-${wantedPad2(m)}`;
+  }
+  function getWantedTargetMonth(store) {
+    const s = store || getWantedStore();
+    const autoMonth = nextMonthFromToday();
+    const configured = (s && s._meta && wantedValidMonthKey(s._meta.targetMonth)) ? s._meta.targetMonth : WANTED_DEFAULT_TARGET;
+    return (configured > autoMonth) ? configured : autoMonth;
+  }
+  function normalizeWantedSettings(mk, raw) {
+    const s = raw && typeof raw === 'object' ? raw : {};
+    let offLimit = parseInt(s.offLimit, 10);
+    if (!isFinite(offLimit)) offLimit = 2;
+    offLimit = Math.max(0, Math.min(10, offLimit));
+    // 신청 기간: 관리자가 지정한 시작일·차단일. 없으면 기본값 = 전월 1일 ~ 전월 15일
+    // 예전 데이터 호환: endDate 가 없으면 예전 deadlineDate(마감일)를 차단일로 읽는다.
+    const startDate = wantedDateValid(s.startDate) ? String(s.startDate) : wantedDefaultStart(mk);
+    const legacyEnd = wantedDateValid(s.deadlineDate) ? String(s.deadlineDate) : '';
+    const endDate = wantedDateValid(s.endDate) ? String(s.endDate) : (legacyEnd || wantedDefaultEnd(mk));
+    return {
+      targetMonth: mk,
+      startDate,
+      endDate,
+      deadlineDate: endDate,
+      zoneConfirmed: s.zoneConfirmed === true,
+      zoneConfirmedAt: typeof s.zoneConfirmedAt === 'string' ? s.zoneConfirmedAt : '',
+      zoneConfirmedBy: typeof s.zoneConfirmedBy === 'string' ? s.zoneConfirmedBy : '',
+      offLimit
+    };
+  }
+  function getWantedMonthDataAt(store, mk) {
+    const raw = store && store[mk] && typeof store[mk] === 'object' ? store[mk] : {};
+    const entries = (raw.entries && typeof raw.entries === 'object' && !Array.isArray(raw.entries)) ? raw.entries : {};
+    const layout = (raw.layout && typeof raw.layout === 'object' && Array.isArray(raw.layout.order)) ? raw.layout : null;
+    return { entries, settings: normalizeWantedSettings(mk, raw.settings), layout };
+  }
+  function writeWantedMonthData(store, mk, md) {
+    const next = Object.assign({}, store[mk] && typeof store[mk] === 'object' ? store[mk] : {});
+    next.entries = md.entries || {};
+    next.settings = md.settings || normalizeWantedSettings(mk, null);
+    if (md.layout) next.layout = md.layout; else delete next.layout;
+    store[mk] = next;
+  }
+
+  // 신청 가능 여부 판정: 대상 월 M, 신청 기간은 관리자가 정한 startDate(시작일) ~ endDate(차단일), 오늘은 Asia/Seoul 날짜
+  //  오늘 < startDate        → 신청 시작 전 잠금
+  //  startDate <= 오늘 <= endDate → 구역 확정(zoneConfirmed)이면 신청 가능, 아니면 구역 확정 대기 잠금
+  //  오늘 > endDate          → 신청 마감 잠금 (차단일 당일 23:59까지는 신청 가능)
+  function getWantedStatus(mk, settings) {
+    const pmk = wantedPrevMonthKey(mk);
+    const mNum = parseInt(mk.slice(5, 7), 10);
+    const startStr = wantedDateValid(settings.startDate) ? String(settings.startDate) : wantedDefaultStart(mk);
+    const endStr = wantedDateValid(settings.endDate) ? String(settings.endDate) : wantedDefaultEnd(mk);
+    const today = wantedKstDateStr(wantedNowDate());
+    const startLabel = wantedDateLabel(startStr);
+    const endLabel = wantedDateLabel(endStr);
+    const sameMonth = startStr.slice(0, 7) === endStr.slice(0, 7);
+    const rangeLabel = sameMonth
+      ? `${parseInt(startStr.slice(5, 7), 10)}월 ${parseInt(startStr.slice(8, 10), 10)}일~${parseInt(endStr.slice(8, 10), 10)}일`
+      : `${startLabel}~${endLabel}`;
+    const windowLabel = `${rangeLabel} (${mNum}월 원티드)`;
+    const ruleLabel = `${startLabel} ~ ${endLabel} 구역 확정 후 신청 가능`;
+    const base = { mk, pmk, startDate: startStr, endDate: endStr, deadlineDate: endStr, today, startLabel, endLabel,
+                   windowLabel, ruleLabel, offLimit: settings.offLimit, zoneConfirmed: !!settings.zoneConfirmed };
+    if (today < startStr) {
+      return Object.assign({}, base, { open: false, state: 'before', currentLabel: `신청 시작 전 · ${startLabel} 오픈`, lockMsg: `신청 시작 전이에요 · ${startLabel} 오픈` });
+    }
+    if (today > endStr) {
+      return Object.assign({}, base, { open: false, state: 'closed', currentLabel: `신청 마감됨 · ${endLabel} 차단`, lockMsg: `신청 마감이에요 · ${endLabel} 차단` });
+    }
+    if (!settings.zoneConfirmed) {
+      return Object.assign({}, base, { open: false, state: 'awaiting_zone', currentLabel: '관리자 구역 확정 대기 중', lockMsg: '관리자 구역 확정 대기 중이에요' });
+    }
+    return Object.assign({}, base, { open: true, state: 'open', currentLabel: `${startLabel} ~ ${endLabel} 신청 중`, lockMsg: '' });
+  }
+
+  // 원티드 화면 행 순서·구역: layout 있으면 그대로, 없으면 전월 스냅샷(2027-02→2027-01→2026-12) 순서
+  function getWantedLayoutMembers(mk) {
+    const all = getMembers();
+    const byId = new Map(all.map(m => [m.id, m]));
+    const store = getWantedStore();
+    const md = getWantedMonthDataAt(store, mk);
+    let order = [], zones = {};
+    if (md.layout) {
+      order = md.layout.order.slice();
+      zones = Object.assign({}, md.layout.zones || {});
+    } else {
+      const pmk = wantedPrevMonthKey(mk);
+      const py = parseInt(pmk.slice(0, 4), 10), pm = parseInt(pmk.slice(5, 7), 10);
+      const prev = getMembersForMonth(py, pm);
+      prev.forEach(m => { order.push(m.id); zones[m.id] = m.zone || ''; });
+    }
+    const out = [], used = new Set();
+    order.forEach(id => {
+      const base = byId.get(id);
+      if (!base || used.has(id)) return;
+      used.add(id);
+      const z = Object.prototype.hasOwnProperty.call(zones, id) ? zones[id] : (base.zone || '');
+      out.push(Object.assign({}, base, { zone: z }));
+    });
+    all.forEach(m => { if (!used.has(m.id)) out.push(Object.assign({}, m)); });
+    return out;
+  }
+  function getWantedLayoutForEdit(mk) {
+    const members = getWantedLayoutMembers(mk);
+    const order = members.map(m => m.id);
+    const zones = {};
+    members.forEach(m => { zones[m.id] = m.zone || ''; });
+    return { order, zones };
+  }
+  function mutateWantedLayout(mk, updater) {
+    if (!isAdmin) return false;
+    const store = getWantedStore();
+    const md = getWantedMonthDataAt(store, mk);
+    // 관리자는 구역 확정 후(신청 중)에도 배치를 바로 고칠 수 있다.
+    const cur = getWantedLayoutForEdit(mk);
+    updater(cur);
+    md.layout = cur;
+    writeWantedMonthData(store, mk, md);
+    saveWantedStore(store);
+    renderAll(false);
+    return true;
+  }
+
+  function memberWantedCounts(entries, memberId) {
+    const e = (entries && entries[memberId]) || {};
+    let off = 0, other = 0;
+    Object.keys(e).forEach(d => {
+      const en = e[d];
+      if (!en || !en.code) return;
+      if (en.code === 'OFF') off++; else other++;
+    });
+    return { off, other, total: off + other };
+  }
+  function dateWantedCounts(entries, dateStr, memberIds) {
+    let total = 0, off = 0;
+    (memberIds || Object.keys(entries || {})).forEach(mid => {
+      const en = entries && entries[mid] && entries[mid][dateStr];
+      if (en && en.code) { total++; if (en.code === 'OFF') off++; }
+    });
+    return { total, off };
+  }
+  function countOffExcluding(entries, memberId, dateStr) {
+    const e = (entries && entries[memberId]) || {};
+    let n = 0;
+    Object.keys(e).forEach(d => { if (d !== dateStr && e[d] && e[d].code === 'OFF') n++; });
+    return n;
+  }
+  function wantedCodeRule(rules, code) {
+    const found = (rules || []).find(r => r.code === code);
+    if (found) return found;
+    return { code, label: code, hours: 0, nightHours: 0, start: '', end: '', bg: '#fef9c3', fg: '#713f12', darkBg: 'rgba(234,179,8,0.25)', darkFg: '#fef08a' };
+  }
+
+  function resolveWantedAuthMember(members) {
+    if (!currentAuthUser) return null;
+    const emp = normEmpNo(currentAuthUser.emp_no);
+    if (emp) {
+      const byEmp = members.find(m => normEmpNo(m.empNo) === emp);
+      if (byEmp) return byEmp;
+    }
+    const nm = normMemberName(currentAuthUser.name);
+    if (!nm) return null;
+    const hits = members.filter(m => normMemberName(m.name) === nm);
+    return hits.length === 1 ? hits[0] : null;
+  }
+  function canEditWantedRow(memberId) {
+    if (viewerModeDetected) return false;
+    if (isAdmin) return true;
+    if (!currentAuthUser) return false;
+    const me = resolveWantedAuthMember(getMembers());
+    return !!(me && me.id === memberId);
+  }
+  function getWantedActorName() {
+    if (currentAuthUser && currentAuthUser.name) return currentAuthUser.name;
+    if (isOwner) return '대표 관리자';
+    if (isAdmin) return '관리자';
+    return '';
+  }
+
+  function clearWantedDateError() {
+    const err = document.getElementById('wantedDateError');
+    if (err) { err.textContent = ''; err.classList.add('hidden'); }
+  }
+  function showWantedDateError(msg) {
+    const err = document.getElementById('wantedDateError');
+    if (err) { err.textContent = msg; err.classList.remove('hidden'); }
+    showToast(msg);
+  }
+  function readWantedDateInputs() {
+    const s = String((document.getElementById('wantedStartInput') || {}).value || '').trim();
+    const e = String((document.getElementById('wantedEndInput') || {}).value || '').trim();
+    if (!wantedDateValid(s)) return { ok: false, error: '신청 시작일을 날짜로 선택해 주세요.' };
+    if (!wantedDateValid(e)) return { ok: false, error: '신청 차단일을 날짜로 선택해 주세요.' };
+    if (s > e) return { ok: false, error: '차단일은 시작일 이후 날짜로 선택해 주세요.' };
+    return { ok: true, startDate: s, endDate: e };
+  }
+  function markWantedDatesDirty() {
+    wantedDatesDirty = true;
+    wantedDatesDirtyMonth = monthKey(currentYear, currentMonth);
+    clearWantedDateError();
+  }
+  function saveWantedDatesFromInputs() {
+    if (!isAdmin) { showToast('지정된 관리자만 신청 기간을 바꿀 수 있어요'); return false; }
+    const mk = monthKey(currentYear, currentMonth);
+    const read = readWantedDateInputs();
+    if (!read.ok) { showWantedDateError(read.error); return false; }
+    clearWantedDateError();
+    const store = getWantedStore();
+    const md = getWantedMonthDataAt(store, mk);
+    md.settings.startDate = read.startDate;
+    md.settings.endDate = read.endDate;
+    md.settings.deadlineDate = read.endDate;
+    writeWantedMonthData(store, mk, md);
+    saveWantedStore(store);
+    wantedDatesDirty = false;
+    wantedDatesDirtyMonth = '';
+    renderAll(false);
+    const st = getWantedStatus(mk, md.settings);
+    showToast(`신청 기간을 ${st.startLabel} ~ ${st.endLabel}로 저장했어요 · ${st.currentLabel}`);
+    return true;
+  }
+
+  function renderWantedSection() {
+    const mk = monthKey(currentYear, currentMonth);
+    const y = parseInt(mk.slice(0, 4), 10), m = parseInt(mk.slice(5, 7), 10);
+    const store = getWantedStore();
+    const md = getWantedMonthDataAt(store, mk);
+    const settings = md.settings;
+    const status = getWantedStatus(mk, settings);
+    const rules = getRules();
+    const members = getWantedLayoutMembers(mk);
+    const entries = md.entries || {};
+
+    const titleEl = document.getElementById('wantedMonthTitle');
+    if (titleEl) titleEl.textContent = `${y}년 ${m}월`;
+    const badge = document.getElementById('wantedStatusBadge');
+    if (badge) {
+      badge.dataset.state = status.state;
+      badge.dataset.open = status.open ? '1' : '0';
+      badge.dataset.offLimit = String(settings.offLimit);
+      badge.dataset.start = settings.startDate;
+      badge.dataset.end = settings.endDate;
+      badge.dataset.deadline = settings.endDate;
+      badge.classList.toggle('open', !!status.open);
+      badge.classList.toggle('locked', !status.open);
+      badge.dataset.admin = isAdmin ? '1' : '0';
+      badge.dataset.adminEdit = isAdmin ? (status.open ? 'open' : 'bypass') : '0';
+      badge.innerHTML = '';
+      const l1 = document.createElement('div');
+      l1.className = 'wanted-badge-line1';
+      l1.textContent = `📅 신청 기간: ${status.windowLabel} · OFF 최대 ${settings.offLimit}개/인`;
+      const l2 = document.createElement('div');
+      l2.className = 'wanted-badge-line2';
+      l2.textContent = `규칙: ${status.ruleLabel} · 현재: ${status.currentLabel}`;
+      badge.append(l1, l2);
+      if (isAdmin) {
+        const l3 = document.createElement('div');
+        l3.className = 'wanted-badge-line2 wanted-badge-admin';
+        l3.textContent = status.open
+          ? '🔓 관리자 편집 가능 (신청 중) · 모든 팀원 행 수정·관리 가능'
+          : `🔓 관리자 편집 가능 (${wantedAdminStateLabel(status.state)}) · 팀원에게는 잠금`;
+        badge.appendChild(l3);
+      }
+    }
+    const hint = document.getElementById('wantedHint');
+    if (hint) {
+      let msg;
+      if (viewerModeDetected) msg = '🔒 보기 전용 화면이에요. 신청은 본인 로그인 후 본인 행에서만 할 수 있어요.';
+      else if (isAdmin) msg = '모든 팀원 행을 대리 수정할 수 있어요. 칸을 눌러 OFF·근무 인정 코드·사유를 입력하세요.';
+      else if (currentAuthUser) msg = '본인 행만 신청할 수 있어요. 칸을 눌러 OFF 또는 근무 인정 코드를 선택하세요.';
+      else msg = '로그인 후 본인 행만 신청할 수 있어요.';
+      let suffix = '';
+      if (isAdmin && !status.open) suffix = ` (관리자 편집 가능: ${wantedAdminStateLabel(status.state)})`;
+      else if (!isAdmin && !status.open) suffix = ` (지금은 신청 잠금: ${status.currentLabel})`;
+      hint.textContent = msg + suffix;
+    }
+    const legend = document.getElementById('wantedLegend');
+    if (legend) {
+      legend.textContent = `OFF는 1인당 월 최대 ${settings.offLimit}개까지 신청 가능하며 사유 입력이 필수예요. 그 외 원티드 코드: ${WANTED_CODES.join(', ')} · OFF* = 사유 입력됨 · 신청 차단일 ${settings.endDate} 23:59(KST)`;
+    }
+
+    renderWantedAdminPanel(mk, store, md, status, members);
+    renderWantedTable(mk, members, entries, rules, settings, status);
+    updateWantedTabVisibility();
+  }
+
+  function renderWantedAdminPanel(mk, store, md, status, members) {
+    if (!isAdmin) return;
+    // 원티드 탭이 아닐 때(월 이동 등으로 다른 달을 숨김 렌더할 때)는 입력칸을 건드리지 않는다
+    if (activeTab !== 'wanted') return;
+    const settings = md.settings;
+    const adminDesc = document.getElementById('wantedAdminDesc');
+    if (adminDesc) adminDesc.textContent = `신청 시작일·차단일을 직접 지정합니다(기본값: 전월 1일~15일). 현재 ${mk}: ${status.currentLabel} · 구역 ${settings.zoneConfirmed ? '확정됨' : '미확정'}`;
+    const targetInput = document.getElementById('wantedTargetMonthInput');
+    const curTarget = getWantedTargetMonth(store);
+    // 상단 월 선택기로 지금 보고 있는 달(mk)과 하단 대상 월 입력칸을 즉시 양방향 연동한다.
+    // 전 팀원 기본 진입 저장값(curTarget = _meta.targetMonth)은 아래 안내 문구에만 따로 표시한다.
+    if (targetInput) targetInput.value = mk;
+    const curEl = document.getElementById('wantedTargetMonthCur');
+    if (curEl) curEl.textContent = `현재 기본 진입 대상 월: ${curTarget} (매월 1일 다음 달 자동 전환)`;
+    const panel = document.getElementById('wantedZonePanel');
+    const toggleBtn = document.getElementById('wantedZonePanelToggle');
+    if (toggleBtn) toggleBtn.textContent = wantedZonePanelOpen ? '구역 설정 접기' : '구역 설정 열기';
+    if (panel) panel.classList.toggle('hidden', !wantedZonePanelOpen);
+    const offInput = document.getElementById('wantedOffLimitInput');
+    if (offInput) offInput.value = String(settings.offLimit);
+    const startInput = document.getElementById('wantedStartInput');
+    const endInput = document.getElementById('wantedEndInput');
+    const keepDraft = wantedDatesDirty && wantedDatesDirtyMonth === mk;
+    if (startInput && !keepDraft) startInput.value = settings.startDate;
+    if (endInput && !keepDraft) endInput.value = settings.endDate;
+    if (!keepDraft) clearWantedDateError();
+    const dateNote = document.getElementById('wantedDateNote');
+    if (dateNote) dateNote.textContent = `기본값: 전월 1일 ~ 15일 (${wantedDefaultStart(mk)} ~ ${wantedDefaultEnd(mk)}) · 차단일 당일 23:59(KST)까지 신청 가능`;
+    if (!wantedZonePanelOpen) return;
+
+    const pmk = wantedPrevMonthKey(mk);
+    const pmNum = parseInt(pmk.slice(5, 7), 10);
+    const prevLabel = document.getElementById('wantedLoadPrevLayoutBtn');
+    if (prevLabel) prevLabel.textContent = `📋 전월(${pmNum}월) 배치 불러오기`;
+    const zs = document.getElementById('wantedZoneStatus');
+    if (zs) {
+      zs.textContent = settings.zoneConfirmed
+        ? `✅ 구역 확정됨 · ${settings.zoneConfirmedBy || '관리자'} · ${wantedKstDateTimeStr(settings.zoneConfirmedAt)} (신청 기간 ${status.startLabel} ~ ${status.endLabel})`
+        : `⚠️ 구역 미확정 — 신청 기간(${status.startLabel} ~ ${status.endLabel}) 안에 구역을 확정해야 신청이 열려요`;
+      zs.classList.toggle('confirmed', settings.zoneConfirmed);
+    }
+    const confirmBtn = document.getElementById('wantedZoneConfirmBtn');
+    const unconfirmBtn = document.getElementById('wantedZoneUnconfirmBtn');
+    const loadPrevBtn = document.getElementById('wantedLoadPrevLayoutBtn');
+    if (confirmBtn) confirmBtn.disabled = settings.zoneConfirmed;
+    if (unconfirmBtn) unconfirmBtn.disabled = !settings.zoneConfirmed;
+    if (loadPrevBtn) loadPrevBtn.disabled = false;
+
+    const list = document.getElementById('wantedZoneList');
+    if (!list) return;
+    list.innerHTML = '';
+    const zoneSet = new Set(['총괄', 'A구역', 'B구역', 'C구역', '슬기']);
+    getMembers().forEach(x => { if (x.zone) zoneSet.add(x.zone); });
+    try {
+      const layouts = getLayoutByMonth();   /* APK: roster_v2_layout[YYYY-MM] = [{ id, zone }...] */
+      Object.keys(layouts || {}).forEach(k => { const arr = layouts[k]; if (Array.isArray(arr)) arr.forEach(e => { if (e && e.zone) zoneSet.add(e.zone); }); });
+    } catch (e) {}
+    members.forEach(x => { if (x.zone) zoneSet.add(x.zone); });
+    const zoneOptions = Array.from(zoneSet);
+    members.forEach((mem, idx) => {
+      const row = document.createElement('div');
+      row.className = 'wanted-zone-row';
+      row.dataset.memberId = mem.id;
+      const idxEl = document.createElement('span'); idxEl.className = 'wanted-zone-idx'; idxEl.textContent = String(idx + 1);
+      const nameEl = document.createElement('span'); nameEl.className = 'wanted-zone-name'; nameEl.textContent = mem.name;
+      const sel = document.createElement('select');
+      sel.className = 'input wanted-zone-select';
+      sel.dataset.memberId = mem.id;
+      // 관리자는 구역 확정 후에도 구역 배치를 바로 수정할 수 있다(신청 중 배치 변경 허용).
+      sel.disabled = false;
+      const curZone = mem.zone || '';
+      const opts = zoneOptions.slice();
+      if (curZone && !opts.includes(curZone)) opts.unshift(curZone);
+      opts.forEach(z => { const o = document.createElement('option'); o.value = z; o.textContent = z; sel.appendChild(o); });
+      const customOpt = document.createElement('option'); customOpt.value = '__custom__'; customOpt.textContent = '직접 입력…'; sel.appendChild(customOpt);
+      sel.value = opts.includes(curZone) ? curZone : '__custom__';
+      const custom = document.createElement('input');
+      custom.className = 'input wanted-zone-custom' + (sel.value === '__custom__' ? '' : ' hidden');
+      custom.placeholder = '구역 직접 입력';
+      custom.value = curZone;
+      custom.dataset.memberId = mem.id;
+      custom.disabled = false;
+      sel.addEventListener('change', () => {
+        if (sel.value === '__custom__') { custom.classList.remove('hidden'); try { custom.focus(); } catch (e) {} return; }
+        custom.classList.add('hidden');
+        if (mutateWantedLayout(mk, cur => { cur.zones[mem.id] = sel.value; })) showToast(`${mem.name} · ${sel.value}로 구역을 바꿨어요`);
+      });
+      custom.addEventListener('change', () => {
+        const v = custom.value.trim();
+        if (!v) { showToast('구역 이름을 입력해 주세요'); return; }
+        if (mutateWantedLayout(mk, cur => { cur.zones[mem.id] = v; })) showToast(`${mem.name} · ${v}로 구역을 바꿨어요`);
+      });
+      const up = document.createElement('button'); up.type = 'button'; up.className = 'btn btn-sm wanted-zone-move wanted-zone-up'; up.textContent = '↑'; up.setAttribute('aria-label', `${mem.name} 위로 이동`); up.disabled = idx === 0;
+      const down = document.createElement('button'); down.type = 'button'; down.className = 'btn btn-sm wanted-zone-move wanted-zone-down'; down.textContent = '↓'; down.setAttribute('aria-label', `${mem.name} 아래로 이동`); down.disabled = idx === members.length - 1;
+      up.addEventListener('click', () => {
+        if (idx === 0) return;
+        mutateWantedLayout(mk, cur => { const i = cur.order.indexOf(mem.id); if (i > 0) { const t = cur.order[i - 1]; cur.order[i - 1] = cur.order[i]; cur.order[i] = t; } });
+      });
+      down.addEventListener('click', () => {
+        if (idx === members.length - 1) return;
+        mutateWantedLayout(mk, cur => { const i = cur.order.indexOf(mem.id); if (i >= 0 && i < cur.order.length - 1) { const t = cur.order[i + 1]; cur.order[i + 1] = cur.order[i]; cur.order[i] = t; } });
+      });
+      row.append(idxEl, nameEl, sel, custom, up, down);
+      list.appendChild(row);
+    });
+  }
+
+  // 관리자(대표·지정)가 잠금 상태(오픈 전·구역 미확정·마감 후)에서도 편집 가능함을 안내하는 라벨
+  function wantedAdminStateLabel(state) {
+    if (state === 'before') return '오픈 전';
+    if (state === 'awaiting_zone') return '구역 미확정';
+    if (state === 'closed') return '마감 후';
+    return '신청 중';
+  }
+
+  function handleWantedCellClick(mem, dateStr, mk) {
+    const store = getWantedStore();
+    const md = getWantedMonthDataAt(store, mk);
+    const status = getWantedStatus(mk, md.settings);
+    if (viewerModeDetected) { showToast('보기 전용 링크에서는 신청할 수 없어요'); return; }
+    if (!isAdmin && !currentAuthUser) { showToast('로그인 후 본인 행만 신청할 수 있어요'); return; }
+    if (!canEditWantedRow(mem.id)) { showToast('본인 행만 신청할 수 있어요'); return; }
+    // 관리자(대표·지정)는 오픈 전·구역 미확정·마감 후에도 편집 가능. 일반 팀원은 오픈 중에만.
+    if (!status.open && !isAdmin) { showToast(`지금은 신청할 수 없어요 · ${status.lockMsg || status.currentLabel}`); return; }
+    openWantedPicker(mem, dateStr, mk);
+  }
+
+  function renderWantedTable(mk, members, entries, rules, settings, status) {
+    const table = document.getElementById('wantedTable');
+    if (!table) return;
+    table.innerHTML = '';
+    const y = parseInt(mk.slice(0, 4), 10), m = parseInt(mk.slice(5, 7), 10);
+    const days = daysInMonth(y, m);
+    const todayStr = toDateStr(new Date());
+    const memberIds = members.map(x => x.id);
+    const authMe = currentAuthUser ? resolveWantedAuthMember(getMembers()) : null;
+
+    const thead = document.createElement('thead');
+    const headRow = document.createElement('tr');
+    const zTh = document.createElement('th'); zTh.className = 'col-zone'; zTh.textContent = '구역';
+    const nTh = document.createElement('th'); nTh.className = 'col-name'; nTh.textContent = '이름';
+    const sTh = document.createElement('th'); sTh.className = 'col-wanted-sum'; sTh.textContent = 'OFF/요약';
+    headRow.append(zTh, nTh, sTh);
+    for (let d = 1; d <= days; d++) {
+      const dt = new Date(y, m - 1, d);
+      const dateStr = toDateStr(dt);
+      const dow = dt.getDay();
+      const isHol = isHolidayDate(dateStr);
+      const th = document.createElement('th');
+      th.className = 'day-th wanted-day-th' + ((dow === 0 || isHol) ? ' sun' : dow === 6 ? ' sat' : '') + (dateStr === todayStr ? ' today' : '');
+      th.dataset.date = dateStr;
+      const nSpan = document.createElement('span'); nSpan.className = 'day-num'; nSpan.textContent = String(d);
+      const wSpan = document.createElement('span'); wSpan.className = 'day-wk'; wSpan.textContent = isHol ? '공휴' : WEEKDAYS[dow];
+      const cnt = dateWantedCounts(entries, dateStr, memberIds);
+      const cTot = document.createElement('span'); cTot.className = 'wanted-hdr-tot'; cTot.textContent = `총 ${cnt.total}`;
+      const cOff = document.createElement('span'); cOff.className = 'wanted-hdr-off' + (cnt.off > 0 ? ' has' : ''); cOff.textContent = `OFF ${cnt.off}`;
+      th.append(nSpan, wSpan, cTot, cOff);
+      headRow.appendChild(th);
+    }
+    thead.appendChild(headRow);
+    table.appendChild(thead);
+
+    const tbody = document.createElement('tbody');
+    members.forEach(mem => {
+      const tr = document.createElement('tr');
+      tr.dataset.memberId = mem.id;
+      const zTd = document.createElement('td'); zTd.className = 'col-zone'; zTd.textContent = mem.zone || '-';
+      const nTd = document.createElement('td'); nTd.className = 'col-name';
+      const inner = document.createElement('div'); inner.className = 'name-cell-inner';
+      const nText = document.createElement('span'); nText.className = 'name-text'; nText.textContent = mem.name;
+      inner.appendChild(nText);
+      if (authMe && authMe.id === mem.id) { const b = document.createElement('span'); b.className = 'me-badge'; b.textContent = '나'; inner.appendChild(b); }
+      nTd.appendChild(inner);
+      const cntSelf = memberWantedCounts(entries, mem.id);
+      const sumTd = document.createElement('td'); sumTd.className = 'col-wanted-sum';
+      sumTd.dataset.offCount = String(cntSelf.off);
+      sumTd.dataset.otherCount = String(cntSelf.other);
+      const offDiv = document.createElement('div'); offDiv.className = 'wanted-sum-off'; offDiv.textContent = `OFF ${cntSelf.off}/${settings.offLimit}`;
+      const othDiv = document.createElement('div'); othDiv.className = 'wanted-sum-other'; othDiv.textContent = `연차/기타 ${cntSelf.other}`;
+      sumTd.append(offDiv, othDiv);
+      tr.append(zTd, nTd, sumTd);
+
+      const meEntries = entries[mem.id] || {};
+      const rowEditable = canEditWantedRow(mem.id);
+      for (let d = 1; d <= days; d++) {
+        const dt = new Date(y, m - 1, d);
+        const dateStr = toDateStr(dt);
+        const dow = dt.getDay();
+        const isHol = isHolidayDate(dateStr);
+        const td = document.createElement('td');
+        td.className = 'shift-td wanted-td' + ((dow === 0 || isHol) ? ' sun' : dow === 6 ? ' sat' : '') + (rowEditable ? ' editable' : '');
+        td.dataset.memberId = mem.id;
+        td.dataset.date = dateStr;
+        const entry = meEntries[dateStr];
+        const code = entry && entry.code ? entry.code : '';
+        const chip = document.createElement('div');
+        chip.className = 'shift-cell wanted-cell' + (code ? '' : ' shift-empty');
+        if (code) {
+          chip.textContent = code === 'OFF' ? (entry.note ? 'OFF*' : 'OFF') : code;
+          applyChipStyle(chip, wantedCodeRule(rules, code));
+          if ((isAdmin || (authMe && authMe.id === mem.id)) && entry.note) chip.title = entry.note;
+        } else {
+          chip.textContent = (rowEditable && (status.open || isAdmin)) ? '+' : '';
+        }
+        td.appendChild(chip);
+        if (entry && entry.note) {
+          const dot = document.createElement('span'); dot.className = 'wanted-note-dot'; dot.textContent = '•';
+          td.appendChild(dot);
+        }
+        td.addEventListener('click', () => handleWantedCellClick(mem, dateStr, mk));
+        tr.appendChild(td);
+      }
+      tbody.appendChild(tr);
+    });
+    table.appendChild(tbody);
+  }
+
+  function openWantedPicker(member, dateStr, mk) {
+    if (!canEditWantedRow(member.id)) { showToast('본인 행만 신청할 수 있어요'); return; }
+    const store = getWantedStore();
+    const md = getWantedMonthDataAt(store, mk);
+    const status = getWantedStatus(mk, md.settings);
+    if (!status.open && !isAdmin) { showToast(`지금은 신청할 수 없어요 · ${status.lockMsg || status.currentLabel}`); return; }
+    wantedPickerTarget = { memberId: member.id, dateStr, mk };
+    const entries = md.entries || {};
+    const cur = (entries[member.id] && entries[member.id][dateStr]) || null;
+    const curCode = cur && cur.code ? cur.code : '';
+    const parts = dateStr.split('-');
+    const dt = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+    document.getElementById('wantedPickerTitle').textContent = `[${member.zone || '-'}] ${member.name} · ${parseInt(parts[1], 10)}/${parseInt(parts[2], 10)}(${WEEKDAYS[dt.getDay()]})`;
+    const offCount = memberWantedCounts(entries, member.id).off;
+    const limit = md.settings.offLimit;
+    const adminEditNote = (isAdmin && !status.open) ? ` · 🔓 관리자 편집 (${wantedAdminStateLabel(status.state)})` : '';
+    document.getElementById('wantedPickerDesc').textContent = `현재 신청: ${curCode ? curCode : '없음'}${cur && cur.note ? ` · ${curCode === 'OFF' ? '사유' : '메모'}: ${cur.note}` : ''} · 이번 달 OFF ${offCount}/${limit}${adminEditNote}`;
+
+    const noteInput = document.getElementById('wantedNoteInput');
+    noteInput.value = cur && cur.note ? cur.note : '';
+    clearWantedReasonError();
+    markWantedReasonRequired(curCode === 'OFF');
+
+    const grid = document.getElementById('wantedPickerGrid');
+    grid.innerHTML = '';
+    const rules = getRules();
+    const existingOffExcluding = countOffExcluding(entries, member.id, dateStr);
+    const offBtn = document.createElement('button');
+    offBtn.type = 'button';
+    offBtn.className = 'picker-btn wanted-pick-btn wanted-pick-off';
+    offBtn.dataset.code = 'OFF';
+    applyChipStyle(offBtn, ruleByCode(rules, 'OFF') || wantedCodeRule(rules, 'OFF'));
+    const offBlocked = curCode !== 'OFF' && existingOffExcluding >= limit;
+    if (offBlocked) offBtn.style.opacity = '0.45';
+    const offT = document.createElement('span'); offT.textContent = 'OFF';
+    const offS = document.createElement('span'); offS.className = 'picker-sub';
+    const offUsedForDisplay = curCode === 'OFF' ? offCount : existingOffExcluding;
+    offS.textContent = limit <= 0 ? '최대 0개' : `${offUsedForDisplay}/${limit} 사용`;
+    offBtn.append(offT, offS);
+    offBtn.addEventListener('click', () => attemptWantedPick('OFF'));
+    grid.appendChild(offBtn);
+
+    WANTED_CODES.forEach(code => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'picker-btn wanted-pick-btn';
+      btn.dataset.code = code;
+      const rr = wantedCodeRule(rules, code);
+      applyChipStyle(btn, rr);
+      const t = document.createElement('span'); t.textContent = code;
+      const s = document.createElement('span'); s.className = 'picker-sub';
+      s.textContent = (code === '생휴' || code === '무급돌봄' || code === '무급훈련') ? '무급' : ((rr && Number(rr.hours) > 0) ? `${rr.hours}h` : '휴가');
+      btn.append(t, s);
+      btn.addEventListener('click', () => attemptWantedPick(code));
+      grid.appendChild(btn);
+    });
+    document.getElementById('wantedPickerSheet').classList.add('open');
+  }
+
+  function markWantedReasonRequired(required) {
+    const input = document.getElementById('wantedNoteInput');
+    const label = document.getElementById('wantedReasonLabel');
+    if (input) input.required = !!required;
+    if (label) label.textContent = required ? '📝 OFF 신청 사유 (필수)' : '📝 사유/메모 (OFF 선택 시 필수 · 그 외 선택)';
+  }
+  function clearWantedReasonError() {
+    const err = document.getElementById('wantedReasonError');
+    const input = document.getElementById('wantedNoteInput');
+    if (err) { err.textContent = ''; err.classList.add('hidden'); }
+    if (input) input.classList.remove('input-error');
+  }
+  function showWantedReasonError(msg) {
+    const err = document.getElementById('wantedReasonError');
+    const input = document.getElementById('wantedNoteInput');
+    if (err) { err.textContent = msg; err.classList.remove('hidden'); }
+    if (input) input.classList.add('input-error');
+  }
+  function closeWantedPicker() {
+    document.getElementById('wantedPickerSheet').classList.remove('open');
+    wantedPickerTarget = null;
+  }
+  function getWantedTargetMember(memberId) {
+    return getMembers().find(x => x.id === memberId) || getWantedLayoutMembers(monthKey(currentYear, currentMonth)).find(x => x.id === memberId) || null;
+  }
+
+  function attemptWantedPick(code) {
+    if (!wantedPickerTarget) return;
+    const { memberId, dateStr, mk } = wantedPickerTarget;
+    if (code !== 'OFF' && !WANTED_CODES.includes(code)) { showToast('원티드로 신청할 수 없는 코드예요'); return; }
+    const store = getWantedStore();
+    const md = getWantedMonthDataAt(store, mk);
+    const member = getWantedTargetMember(memberId);
+    if (!member) return;
+    const cur = (md.entries[memberId] && md.entries[memberId][dateStr]) || null;
+    const curCode = cur && cur.code ? cur.code : '';
+    const limit = md.settings.offLimit;
+    const note = (document.getElementById('wantedNoteInput').value || '').trim();
+    if (code === 'OFF') {
+      const offExcl = countOffExcluding(md.entries, memberId, dateStr);
+      if (curCode !== 'OFF' && offExcl >= limit) {
+        showToast(`OFF는 한 달에 최대 ${limit}개까지 신청할 수 있어요 (현재 ${offExcl}/${limit})`);
+        return;
+      }
+      if (!note) {
+        markWantedReasonRequired(true);
+        showWantedReasonError('OFF 신청 사유를 입력해 주세요.');
+        showToast('OFF 신청 사유를 입력해 주세요.');
+        const inp = document.getElementById('wantedNoteInput');
+        if (inp) { try { inp.focus(); } catch (e) {} }
+        return;
+      }
+    }
+    submitWantedEntry(member, dateStr, mk, code, note);
+  }
+
+  async function submitWantedEntry(member, dateStr, mk, code, note) {
+    const storeBefore = getWantedStore();
+    const mdBefore = getWantedMonthDataAt(storeBefore, mk);
+    const curBefore = (mdBefore.entries[member.id] && mdBefore.entries[member.id][dateStr]) || null;
+    const existingCode = curBefore && curBefore.code ? curBefore.code : '';
+    const existingOffCount = countOffExcluding(mdBefore.entries, member.id, dateStr);
+    const payload = {
+      action: code ? 'set' : 'delete',
+      month: mk,
+      memberId: member.id,
+      memberEmpNo: member.empNo || '',
+      memberName: member.name || '',
+      dateStr,
+      code: code || '',
+      note: note || '',
+      existingCode,
+      existingOffCount,
+      offLimit: mdBefore.settings.offLimit,
+      startDate: mdBefore.settings.startDate,
+      endDate: mdBefore.settings.endDate,
+      deadlineDate: mdBefore.settings.endDate,
+      zoneConfirmed: mdBefore.settings.zoneConfirmed === true
+    };
+    let res = null;
+    try {
+      const r = await fetch('api/wanted/save', {
+        method: 'POST',
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify(payload)
+      });
+      try { res = await r.json(); } catch (e) { res = { ok: false, message: '응답을 읽지 못했어요' }; }
+    } catch (e) {
+      res = { ok: false, message: '저장 권한을 확인하지 못했어요 (백엔드 연결 실패)' };
+    }
+    if (!res || !res.ok) {
+      showToast((res && res.message) || '신청을 저장하지 못했어요');
+      return false;
+    }
+    const store = getWantedStore();
+    const md = getWantedMonthDataAt(store, mk);
+    if (!md.entries[member.id]) md.entries[member.id] = {};
+    if (code) {
+      md.entries[member.id][dateStr] = {
+        code,
+        note: note || '',
+        updatedAt: new Date().toISOString(),
+        updatedBy: getWantedActorName()
+      };
+    } else {
+      delete md.entries[member.id][dateStr];
+      if (Object.keys(md.entries[member.id]).length === 0) delete md.entries[member.id];
+    }
+    writeWantedMonthData(store, mk, md);
+    saveWantedStore(store);
+    const after = memberWantedCounts(md.entries, member.id);
+    renderAll(false);
+    closeWantedPicker();
+    if (code === 'OFF') showToast(`OFF 신청 저장 (${after.off}/${md.settings.offLimit}) · 사유가 저장됐어요`);
+    else if (code) showToast(`${code} 신청 저장`);
+    else showToast('신청을 지웠어요');
+    return true;
+  }
+
+  function submitWantedNoteOnly() {
+    if (!wantedPickerTarget) return;
+    const { memberId, dateStr, mk } = wantedPickerTarget;
+    const store = getWantedStore();
+    const md = getWantedMonthDataAt(store, mk);
+    const cur = (md.entries[memberId] && md.entries[memberId][dateStr]) || null;
+    if (!cur || !cur.code) { showToast('먼저 신청할 코드를 선택해 주세요'); return; }
+    const member = getWantedTargetMember(memberId);
+    if (!member) return;
+    const note = (document.getElementById('wantedNoteInput').value || '').trim();
+    if (cur.code === 'OFF' && !note) {
+      markWantedReasonRequired(true);
+      showWantedReasonError('OFF 신청 사유를 입력해 주세요.');
+      showToast('OFF 신청 사유를 입력해 주세요.');
+      return;
+    }
+    submitWantedEntry(member, dateStr, mk, cur.code, note);
+  }
+
+  function clearWantedEntryFromPicker() {
+    if (!wantedPickerTarget) return;
+    const { memberId, dateStr, mk } = wantedPickerTarget;
+    const member = getWantedTargetMember(memberId);
+    if (!member) return;
+    submitWantedEntry(member, dateStr, mk, '', '');
+  }
+
+  function wantedExportMatrix(mk) {
+    const y = parseInt(mk.slice(0, 4), 10), m = parseInt(mk.slice(5, 7), 10);
+    const members = getWantedLayoutMembers(mk);
+    const store = getWantedStore();
+    const md = getWantedMonthDataAt(store, mk);
+    const entries = md.entries || {};
+    const days = daysInMonth(y, m);
+    const dates = [];
+    for (let d = 1; d <= days; d++) {
+      const dt = new Date(y, m - 1, d);
+      dates.push({ d, dateStr: toDateStr(dt), dow: dt.getDay() });
+    }
+    const header = ['구역', '이름'];
+    dates.forEach(x => header.push(`${x.d}(${WEEKDAYS[x.dow]})`));
+    header.push('OFF', '연차/기타', '합계', '사유');
+    const rows = [header];
+    members.forEach(mem => {
+      const me = entries[mem.id] || {};
+      const row = [mem.zone || '', mem.name];
+      const notes = [];
+      dates.forEach(x => {
+        const en = me[x.dateStr];
+        row.push(en && en.code ? en.code : '');
+        if (en && en.code && en.note) notes.push(`${x.d}일 ${en.note}`);
+      });
+      const c = memberWantedCounts(entries, mem.id);
+      row.push(c.off, c.other, c.total, notes.join(' / '));
+      rows.push(row);
+    });
+    rows.push([]);
+    const offRow = ['OFF 신청 합계', ''];
+    const totRow = ['원티드 총원', ''];
+    const memberIds = members.map(x => x.id);
+    dates.forEach(x => { const c = dateWantedCounts(entries, x.dateStr, memberIds); offRow.push(c.off); totRow.push(c.total); });
+    offRow.push('', '', '', '');
+    totRow.push('', '', '', '');
+    rows.push(offRow, totRow);
+    return { y, m, mk, members, entries, dates, rows };
+  }
+  function wantedCsvCell(v) {
+    const s = String(v == null ? '' : v);
+    return '"' + s.replace(/"/g, '""') + '"';
+  }
+  function exportWantedCsv() {
+    if (!isAdmin) { showToast('지정된 관리자만 다운로드할 수 있어요'); return; }
+    const mk = monthKey(currentYear, currentMonth);
+    const lines = wantedExportMatrix(mk).rows.map(r => r.map(wantedCsvCell).join(','));
+    const bom = new Uint8Array([0xEF, 0xBB, 0xBF]);
+    const enc = new TextEncoder().encode(lines.join('\r\n'));
+    triggerDownload(new Blob([bom, enc], { type: 'text/csv;charset=utf-8' }), `원티드_신청_${mk}.csv`);
+    showToast('원티드 CSV 파일을 내려받았어요');
+  }
+  function exportWantedXlsx() {
+    if (!isAdmin) { showToast('지정된 관리자만 다운로드할 수 있어요'); return; }
+    const mk = monthKey(currentYear, currentMonth);
+    const { members, entries, dates, rows } = wantedExportMatrix(mk);
+    const detailRows = [['날짜', '구역', '이름', '코드', '사유', '수정시각', '수정자']];
+    members.forEach(mem => {
+      const me = entries[mem.id] || {};
+      dates.forEach(x => {
+        const en = me[x.dateStr];
+        if (en && en.code) detailRows.push([x.dateStr, mem.zone || '', mem.name, en.code, en.note || '', en.updatedAt || '', en.updatedBy || '']);
+      });
+    });
+    const files = [
+      { name: '[Content_Types].xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>' },
+      { name: '_rels/.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>' },
+      { name: 'xl/workbook.xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="원티드_신청" sheetId="1" r:id="rId1"/><sheet name="원티드_상세" sheetId="2" r:id="rId2"/></sheets></workbook>' },
+      { name: 'xl/_rels/workbook.xml.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>' },
+      { name: 'xl/styles.xml', data: XLSX_STYLES_XML },
+      { name: 'xl/worksheets/sheet1.xml', data: buildSheetXml(rows) },
+      { name: 'xl/worksheets/sheet2.xml', data: buildSheetXml(detailRows) }
+    ];
+    triggerDownload(buildZip(files), `원티드_신청_${mk}.xlsx`);
+    showToast('원티드 엑셀(.xlsx) 파일을 내려받았어요');
+  }
+
   function switchTab(tab) {
+    let needRender = false;
+    if (tab === 'wanted' && activeTab !== 'wanted') {
+      monthBeforeWanted = { y: currentYear, m: currentMonth };
+      const tm = getWantedTargetMonth(getWantedStore());
+      const ty = parseInt(tm.slice(0, 4), 10), tmMon = parseInt(tm.slice(5, 7), 10);
+      if (ty !== currentYear || tmMon !== currentMonth) { currentYear = ty; currentMonth = tmMon; }
+      needRender = true;
+    } else if (tab !== 'wanted' && activeTab === 'wanted' && monthBeforeWanted) {
+      if (monthBeforeWanted.y !== currentYear || monthBeforeWanted.m !== currentMonth) {
+        currentYear = monthBeforeWanted.y; currentMonth = monthBeforeWanted.m;
+      }
+      monthBeforeWanted = null;
+      needRender = true;
+    }
     activeTab = tab;
     document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
-    ['roster', 'calendar', 'stats', 'alerts'].forEach(t => {
+    ['roster', 'calendar', 'stats', 'alerts', 'wanted'].forEach(t => {
       const el = document.getElementById('tab-' + t);
+      if (!el) return;
       if (t === tab) {
         el.classList.remove('hidden');
         if (t === 'alerts') el.style.display = 'flex';
@@ -2835,8 +3883,27 @@
         el.classList.add('hidden');
       }
     });
+    if (needRender) renderAll(false);
+    applyTabChrome();
     /* 한 화면 보기는 개인 달력 탭에서만 화면을 고정한다 */
     applyCalFitMode();
+  }
+
+  // 원티드 신청 탭 버튼 노출 규칙: 관리자(대표·지정 관리자)는 항상 표시,
+  // 그 외(일반 팀원·보기 전용)는 기본 대상 월이 실제 오픈(기간 내 + 구역 확정)일 때만 표시한다.
+  function isWantedTabVisible() {
+    if (isAdmin) return true;
+    const store = getWantedStore();
+    const tm = getWantedTargetMonth(store);
+    const md = getWantedMonthDataAt(store, tm);
+    return getWantedStatus(tm, md.settings).open === true;
+  }
+  function updateWantedTabVisibility() {
+    const btn = document.querySelector('.tab-btn[data-tab="wanted"]');
+    const visible = isWantedTabVisible();
+    if (btn) btn.classList.toggle('hidden', !visible);
+    if (!visible && activeTab === 'wanted') switchTab('roster');
+    return visible;
   }
 
   function applyAdminVisibility() {
@@ -2852,6 +3919,7 @@
       el.classList.toggle('hidden', isOwner);
     });
     if (!isAdmin && activeTab === 'stats') switchTab('roster');
+    updateWantedTabVisibility();
     const descEl = document.getElementById('adminRequestDesc');
     const formEl = document.getElementById('adminRequestForm');
     if (descEl && formEl) {
@@ -2985,9 +4053,10 @@
 
     document.getElementById('monthLabel').textContent = monthKey(currentYear, currentMonth);
     document.getElementById('toggleCycleBtn').textContent = prefs.cycleFromPrev26 ? '주기: 전월26일~말일' : '주기: 1일~말일';
-    document.getElementById('subSummary').textContent = isAdmin
+    stdSubSummaryText = isAdmin
       ? `${members.length}명 · 평일기준 ${stdHours}h (${stdHours / 8}일×8h)`
       : `${members.length}명 · 팀 근무표`;
+    document.getElementById('subSummary').textContent = stdSubSummaryText;
     document.getElementById('dockStatus').textContent = `${monthKey(currentYear, currentMonth)} · 팀원 ${members.length}명`;
 
     renderKpis(members, periodDates, shifts, ots, rules, prefs, stdHours);
@@ -2995,9 +4064,37 @@
     renderBrushBar(rules);
     renderRosterTable(members, periodDates, shifts, ots, rules, prefs, stdHours);
     renderPersonalCalendar(members, shifts, ots, rules, prefs);
+    renderWantedSection();
     if (isAdmin) renderStatsTable(members, periodDates, shifts, ots, rules, prefs, stdHours);
     if (rebuildSettings) renderAlertsAndSettings(members, shifts, ots, rules, prefs);
+    applyTabChrome();
     scheduleWidgetPush();   /* 홈 화면 1칸 위젯에 오늘 근무 반영 */
+  }
+
+  // 탭별 화면 영역 노출 규칙 — 개인 달력만 공통 영역을 모두 보여 주고, 나머지 탭은 각 탭에 필요한 것만 보여 준다.
+  // - 개인 달력: KPI 4칸·오늘/내일 명단·개인 월간 달력·하단 바 표시
+  // - 전체 근무표: KPI 4칸·오늘/내일 명단 숨김 (하단 엑셀 다운 바는 유지)
+  // - 원티드 신청: KPI 4칸·오늘/내일 명단·하단 바 숨김 (원티드 관련 항목만)
+  // - 시간 계산 · 정산: KPI 4칸·오늘/내일 명단 숨김 (하단 바 유지)
+  // - 알림 · 설정: KPI 4칸·오늘/내일 명단·하단 바 숨김
+  // - 헤더(#logoutBtn·월 선택기·탭 바)는 항상 유지한다.
+  function applyTabChrome() {
+    const onWanted = activeTab === 'wanted';
+    const onCalendar = activeTab === 'calendar';
+    const hideDock = onWanted || activeTab === 'alerts';
+    ['kpiStrip', 'todayBoardCard'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.classList.toggle('hidden', !onCalendar);
+    });
+    const dock = document.getElementById('bottomDock');
+    if (dock) dock.classList.toggle('hidden', hideDock);
+    document.body.classList.toggle('dock-hidden', hideDock);
+    document.body.classList.toggle('tab-wanted', onWanted);
+    const sub = document.getElementById('subSummary');
+    if (sub) {
+      sub.textContent = onWanted ? `원티드 신청 · ${monthKey(currentYear, currentMonth)}` : stdSubSummaryText;
+    }
+    updateWantedTabVisibility();
   }
 
   // ---------- Pure JS .xlsx Builder ----------
@@ -3312,6 +4409,138 @@
   });
   document.getElementById('closePickerBtn').addEventListener('click', closePicker);
   document.getElementById('pickerSheet').addEventListener('click', e => { if (e.target.id === 'pickerSheet') closePicker(); });
+
+  // ---------- 🗓️ 원티드 신청 이벤트 ----------
+  document.getElementById('closeWantedPickerBtn').addEventListener('click', closeWantedPicker);
+  document.getElementById('wantedPickerSheet').addEventListener('click', e => { if (e.target.id === 'wantedPickerSheet') closeWantedPicker(); });
+  document.getElementById('wantedNoteInput').addEventListener('input', () => {
+    if ((document.getElementById('wantedNoteInput').value || '').trim()) clearWantedReasonError();
+  });
+  document.getElementById('wantedSaveNoteBtn').addEventListener('click', submitWantedNoteOnly);
+  document.getElementById('wantedClearBtn').addEventListener('click', clearWantedEntryFromPicker);
+  document.getElementById('wantedExportCsvBtn').addEventListener('click', exportWantedCsv);
+  document.getElementById('wantedExportXlsxBtn').addEventListener('click', exportWantedXlsx);
+  document.getElementById('wantedStartInput').addEventListener('input', markWantedDatesDirty);
+  document.getElementById('wantedStartInput').addEventListener('change', markWantedDatesDirty);
+  document.getElementById('wantedEndInput').addEventListener('input', markWantedDatesDirty);
+  document.getElementById('wantedEndInput').addEventListener('change', markWantedDatesDirty);
+  document.getElementById('wantedDateSaveBtn').addEventListener('click', saveWantedDatesFromInputs);
+  document.getElementById('wantedTargetMonthInput').addEventListener('change', e => {
+    if (!isAdmin) return;
+    const inp = document.getElementById('wantedTargetMonthInput');
+    const val = String((e && e.target ? e.target.value : (inp ? inp.value : '')) || '').trim();
+    if (!wantedValidMonthKey(val)) return;
+    // 대상 월을 고르면 '대상 월 적용'을 누르기 전이라도 상단 월 선택기·제목·부제·격자표를 그 달로 즉시 전환.
+    // _meta.targetMonth(전 팀원 기본 진입)는 여기서 저장하지 않고 '대상 월 적용' 버튼에서만 저장한다.
+    const y = parseInt(val.slice(0, 4), 10), m = parseInt(val.slice(5, 7), 10);
+    if (y === currentYear && m === currentMonth) return;
+    currentYear = y;
+    currentMonth = m;
+    wantedDatesDirty = false;
+    wantedDatesDirtyMonth = '';
+    renderAll(false);
+  });
+  document.getElementById('wantedTargetMonthSaveBtn').addEventListener('click', () => {
+    if (!isAdmin) return;
+    const inp = document.getElementById('wantedTargetMonthInput');
+    const val = String(inp.value || '').trim();
+    if (!wantedValidMonthKey(val)) { showToast('대상 월은 YYYY-MM 형식으로 선택해 주세요'); return; }
+    const store = getWantedStore();
+    store._meta = Object.assign({}, store._meta || {}, { targetMonth: val });
+    saveWantedStore(store);
+    // 상단 월 표시·부제·제목·격자표도 새 대상 월로 즉시 함께 전환
+    currentYear = parseInt(val.slice(0, 4), 10);
+    currentMonth = parseInt(val.slice(5, 7), 10);
+    renderAll(false);
+    showToast(`원티드 기본 대상 월을 ${val}로 설정했어요`);
+  });
+  document.getElementById('wantedZonePanelToggle').addEventListener('click', () => {
+    wantedZonePanelOpen = !wantedZonePanelOpen;
+    renderAll(false);
+  });
+  document.getElementById('wantedLoadPrevLayoutBtn').addEventListener('click', () => {
+    if (!isAdmin) return;
+    const mk = monthKey(currentYear, currentMonth);
+    const pmk = wantedPrevMonthKey(mk);
+    const py = parseInt(pmk.slice(0, 4), 10), pm = parseInt(pmk.slice(5, 7), 10);
+    const prevMembers = getMembersForMonth(py, pm);
+    const order = prevMembers.map(x => x.id);
+    const zones = {};
+    prevMembers.forEach(x => { zones[x.id] = x.zone || ''; });
+    if (mutateWantedLayout(mk, cur => { cur.order = order; cur.zones = zones; })) showToast(`${pm}월 배치를 불러왔어요`);
+  });
+  document.getElementById('wantedOffLimitInput').addEventListener('change', e => {
+    if (!isAdmin) return;
+    let v = parseInt(e.target.value, 10);
+    if (!isFinite(v)) v = 2;
+    v = Math.max(0, Math.min(10, v));
+    const mk = monthKey(currentYear, currentMonth);
+    const store = getWantedStore();
+    const md = getWantedMonthDataAt(store, mk);
+    md.settings.offLimit = v;
+    writeWantedMonthData(store, mk, md);
+    saveWantedStore(store);
+    renderAll(false);
+    showToast(`인당 원티드 OFF 최대 개수를 ${v}개로 설정했어요`);
+  });
+  document.getElementById('wantedZoneConfirmBtn').addEventListener('click', () => {
+    if (!isAdmin) return;
+    const mk = monthKey(currentYear, currentMonth);
+    const store = getWantedStore();
+    const md = getWantedMonthDataAt(store, mk);
+    if (md.settings.zoneConfirmed) { showToast('이미 구역이 확정되어 있어요'); return; }
+    const read = readWantedDateInputs();
+    if (!read.ok) { showWantedDateError(read.error); return; }
+    const inpVal = parseInt(document.getElementById('wantedOffLimitInput').value, 10);
+    const limit = isFinite(inpVal) ? Math.max(0, Math.min(10, inpVal)) : md.settings.offLimit;
+    const preview = Object.assign({}, md.settings, { startDate: read.startDate, endDate: read.endDate }, { zoneConfirmed: true });
+    const y = parseInt(mk.slice(0, 4), 10), m = parseInt(mk.slice(5, 7), 10);
+    document.getElementById('wantedZoneConfirmDesc').textContent = `${y}년 ${m}월 원티드 구역 배치를 확정할까요? 확정하면 신청 기간(${wantedDateLabel(read.startDate)} ~ ${wantedDateLabel(read.endDate)}) 안에 바로 신청이 열려요. (OFF 최대 ${limit}개/인 · 지금 기준: ${getWantedStatus(mk, preview).currentLabel})`;
+    document.getElementById('wantedZoneConfirmSheet').classList.add('open');
+  });
+  document.getElementById('wantedZoneConfirmCancelBtn').addEventListener('click', () => document.getElementById('wantedZoneConfirmSheet').classList.remove('open'));
+  document.getElementById('wantedZoneConfirmCancelX').addEventListener('click', () => document.getElementById('wantedZoneConfirmSheet').classList.remove('open'));
+  document.getElementById('wantedZoneConfirmSheet').addEventListener('click', e => { if (e.target.id === 'wantedZoneConfirmSheet') e.target.classList.remove('open'); });
+  document.getElementById('wantedZoneConfirmOkBtn').addEventListener('click', () => {
+    if (!isAdmin) return;
+    document.getElementById('wantedZoneConfirmSheet').classList.remove('open');
+    const mk = monthKey(currentYear, currentMonth);
+    const read = readWantedDateInputs();
+    if (!read.ok) { showWantedDateError(read.error); return; }
+    const store = getWantedStore();
+    const md = getWantedMonthDataAt(store, mk);
+    const inpVal = parseInt(document.getElementById('wantedOffLimitInput').value, 10);
+    if (isFinite(inpVal)) md.settings.offLimit = Math.max(0, Math.min(10, inpVal));
+    md.settings.startDate = read.startDate;
+    md.settings.endDate = read.endDate;
+    md.settings.deadlineDate = read.endDate;
+    if (!md.layout) md.layout = getWantedLayoutForEdit(mk);
+    md.settings.zoneConfirmed = true;
+    md.settings.zoneConfirmedAt = new Date().toISOString();
+    md.settings.zoneConfirmedBy = getWantedActorName() || '관리자';
+    writeWantedMonthData(store, mk, md);
+    saveWantedStore(store);
+    wantedDatesDirty = false;
+    wantedDatesDirtyMonth = '';
+    clearWantedDateError();
+    renderAll(false);
+    const stNow = getWantedStatus(mk, md.settings);
+    showToast(`✅ 구역 확정 완료 · ${stNow.currentLabel}`);
+  });
+  document.getElementById('wantedZoneUnconfirmBtn').addEventListener('click', () => {
+    if (!isAdmin) return;
+    const mk = monthKey(currentYear, currentMonth);
+    const store = getWantedStore();
+    const md = getWantedMonthDataAt(store, mk);
+    if (!md.settings.zoneConfirmed) { showToast('구역이 아직 확정되지 않았어요'); return; }
+    md.settings.zoneConfirmed = false;
+    md.settings.zoneConfirmedAt = '';
+    md.settings.zoneConfirmedBy = '';
+    writeWantedMonthData(store, mk, md);
+    saveWantedStore(store);
+    renderAll(false);
+    showToast('구역 확정을 해제했어요. 구역을 다시 수정할 수 있어요');
+  });
   document.getElementById('clearCellBtn').addEventListener('click', () => {
     if (pickerTarget) {
       setCellShift(pickerTarget.memberId, pickerTarget.dateStr, '');

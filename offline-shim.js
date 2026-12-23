@@ -1,6 +1,11 @@
 /*!
- * 서울대학교병원 응급구조사 근무표 — 안드로이드 클라우드 동기화 어댑터 (offline-shim.js) v1.6.8
+ * 서울대학교병원 응급구조사 근무표 — 안드로이드 클라우드 동기화 어댑터 (offline-shim.js) v1.6.9
  * ---------------------------------------------------------------------------
+ * [v1.6.9] 🗓️ 원티드 신청 탭 · 탭별 화면 정리 · `청가`/`병가OFF` 근무조건 29종 · 관리자 전 상태 편집
+ *   · 미니앱 `roster_v2_wanted` 를 Firebase `/roster/wanted` 로 동기화한다(읽기는 승인된 전원, 쓰기는 관리자).
+ *   · `POST api/wanted/save` 가 app.py 와 같은 검증(권한·본인행·화이트리스트·OFF 사유/한도·날짜 형식)을 한다.
+ *   · 일반 팀원 신청은 `/roster/wanted` 로 바로 저장을 시도하고, RTDB 규칙이 막으면 403 안내를 돌려준다.
+ *   · roster_v2_wanted 가 비어 있으면 2027-02 기본값(2027-01-01 ~ 2027-01-15 · OFF 2 · zoneConfirmed=false)으로 시작.
  * [v1.6.8] 월 넘김·로그아웃 버튼 분리 — 상단 헤더에서 로그아웃 버튼을 브랜드 줄 오른쪽 끝으로
  *   옮기고, ‹ 월 › 넘김은 별도 줄(.month-row)에 단독 배치해 오터치를 막는다(index.html, CSS·마크업만 변경).
  *   동작·ID·hidden 토글·클릭 이벤트는 그대로다. 로그인 화면 비밀번호 분실 안내(#pwResetHelpDesc)에는
@@ -74,7 +79,7 @@
 (function () {
   'use strict';
 
-  var APP_VERSION = '1.6.8';
+  var APP_VERSION = '1.6.9';
   var registerInFlight = {};   /* 가입 요청이 진행 중인 uid — 중복 클릭으로 두 번째 요청이 끼어들지 못하게 막는다(v1.6.6) */
   var CLOUD_BASE = 'https://snuh-ems-roster-default-rtdb.asia-southeast1.firebasedatabase.app';
   var PROJECT_ID = 'snuh-ems-roster';
@@ -108,10 +113,29 @@
     'roster_v2_rules': 'rules',
     'roster_v2_ots': 'ots',
     'roster_v2_prefs': 'sharedPrefs',
-    'roster_v2_layout': 'layout'   /* v1.6.3 — 월별 구역·행 순서 스냅샷 */
+    'roster_v2_layout': 'layout',  /* v1.6.3 — 월별 구역·행 순서 스냅샷 */
+    'roster_v2_wanted': 'wanted'   /* v1.6.9 — 🗓️ 원티드 신청 (월별) */
   };
   /* prefs 안에서 팀이 함께 쓰는 값 (나머지는 기기 개인 설정) */
   var SHARED_PREF_FIELDS = ['stdMode', 'standardHours', 'cycleFromPrev26'];
+
+  /* v1.6.9 — 미니앱과 같은 근무조건 29종 통일:
+     기존 규칙 목록(27종)에 없는 청가(8h)·병가OFF(0h)를 보충한다(다른 규칙·값은 그대로 둔다). */
+  var WANTED_EXTRA_RULES = [
+    {"code":"청가","label":"청가(청원휴가)","hours":8,"nightHours":0,"start":"09:00","end":"18:00","bg":"#fef08a","fg":"#854d0e","darkBg":"rgba(234,179,8,0.25)","darkFg":"#fde047"},
+    {"code":"병가OFF","label":"병가(휴무·무급)","hours":0,"nightHours":0,"start":"","end":"","bg":"#f1f5f9","fg":"#64748b","darkBg":"rgba(100,116,139,0.22)","darkFg":"#94a3b8"}
+  ];
+  function ensureRuleCodes(rules) {
+    if (!rules || !rules.length) return rules;
+    var out = rules.slice();
+    for (var i = 0; i < WANTED_EXTRA_RULES.length; i++) {
+      var extra = WANTED_EXTRA_RULES[i];
+      var found = false;
+      for (var j = 0; j < out.length; j++) if (out[j] && out[j].code === extra.code) { found = true; break; }
+      if (!found) out.push(JSON.parse(JSON.stringify(extra)));
+    }
+    return out;
+  }
 
   /* =====================================================================
    * 0. 내장 시드 데이터 — 미니앱 state(roster_v2_*)의 최종 값 그대로
@@ -569,6 +593,11 @@
     var s = state.session;
     return !!(s && s.status === 'approved' && s.is_admin && s.idToken);
   }
+  /* v1.6.9 — 승인된 로그인 사용자(관리자 포함)는 원티드 신청을 할 수 있다. 실제 RTDB 저장은 규칙이 허용할 때만 된다. */
+  function hasWantedWriteRight() {
+    var s = state.session;
+    return !!(s && s.status === 'approved' && s.idToken);
+  }
   function isOwnerNow() {
     var s = state.session;
     return !!(s && s.status === 'approved' && s.is_owner && s.idToken);
@@ -705,6 +734,7 @@
     if (keys.ots) { patch.ots = localShared('ots'); any = true; }
     if (keys.sharedPrefs) { patch.sharedPrefs = pickSharedPrefs(localShared('prefs')); any = true; }
     if (keys.layout) { patch.layout = localShared('layout'); any = true; }
+    if (keys.wanted) { patch.wanted = localShared('wanted'); any = true; }
     if (!any) return null;
     patch.meta = {
       rev: newRev(),
@@ -771,7 +801,9 @@
             return protoSetItem.call(this, key, value);
           }
           if (typeof key === 'string' && Object.prototype.hasOwnProperty.call(SHARED_KEYS, key)) {
-            if (!hasWriteRight()) {
+            var wantedKey = (key === 'roster_v2_wanted');
+            var canWriteWanted = wantedKey && hasWantedWriteRight();
+            if (!hasWriteRight() && !canWriteWanted) {
               if (key === 'roster_v2_prefs') {
                 /* 개인 설정만 저장하고 팀 공유 값은 서버 값으로 되돌린다 */
                 value = JSON.stringify(mergePrefsKeepingShared(value));
@@ -781,6 +813,7 @@
               }
             }
             protoSetItem.call(this, key, value);
+            /* v1.6.9 — 팀원(비관리자)의 원티드는 api/wanted/save 가 이미 /roster/wanted 로 저장했다. 여기서 또 올리지 않는다. */
             if (hasWriteRight()) afterLocalWrite(key, value);
             /* 내 근무가 바뀌면 다음 알람을 다시 계산해 네이티브에 넘긴다 */
             if (key === 'roster_v2_shifts' || key === 'roster_v2_prefs' || key === 'roster_v2_members' || key === 'roster_v2_rules') {
@@ -833,6 +866,7 @@
     if (remote.rules !== undefined && remote.rules !== null) {
       var rules = toArray(remote.rules);
       if (rules.length) {
+        rules = ensureRuleCodes(rules);   /* v1.6.9 — 청가·병가OFF 보충(29종 통일) */
         var rtxt = JSON.stringify(rules);
         if (lsGet(DATA_PREFIX + 'rules') !== rtxt) { lsSet(DATA_PREFIX + 'rules', rtxt); changed.push('rules'); }
       }
@@ -864,6 +898,10 @@
       var lytxt = JSON.stringify(remote.layout);
       if (lsGet(DATA_PREFIX + 'layout') !== lytxt) { lsSet(DATA_PREFIX + 'layout', lytxt); changed.push('layout'); }
     }
+    if (remote.wanted !== undefined && remote.wanted !== null && typeof remote.wanted === 'object') {
+      var wtx = JSON.stringify(remote.wanted);
+      if (lsGet(DATA_PREFIX + 'wanted') !== wtx) { lsSet(DATA_PREFIX + 'wanted', wtx); changed.push('wanted'); }
+    }
     return changed;
   }
 
@@ -874,11 +912,12 @@
       cloudRequest('GET', 'roster/rules').catch(function () { return undefined; }),
       cloudRequest('GET', 'roster/ots').catch(function () { return undefined; }),
       cloudRequest('GET', 'roster/sharedPrefs').catch(function () { return undefined; }),
-      cloudRequest('GET', 'roster/layout').catch(function () { return undefined; })
+      cloudRequest('GET', 'roster/layout').catch(function () { return undefined; }),
+      cloudRequest('GET', 'roster/wanted').catch(function () { return undefined; })
     ]).then(function (arr) {
-      var remote = { members: arr[0], shifts: arr[1], rules: arr[2], ots: arr[3], sharedPrefs: arr[4], layout: arr[5] };
+      var remote = { members: arr[0], shifts: arr[1], rules: arr[2], ots: arr[3], sharedPrefs: arr[4], layout: arr[5], wanted: arr[6] };
       var changed = [];   /* members·rules 가 서버에 없으면 local 유지 */
-      if (remote.shifts || remote.members || remote.rules || remote.ots || remote.sharedPrefs || remote.layout) {
+      if (remote.shifts || remote.members || remote.rules || remote.ots || remote.sharedPrefs || remote.layout || remote.wanted) {
         changed = applyRemote(remote);
       }
       state.lastRev = (meta && meta.rev) || '';
@@ -901,7 +940,7 @@
   }
 
   function seedCloud() {
-    var patch = buildPushPayload({ members: 1, shifts: 1, rules: 1, ots: 1, sharedPrefs: 1, layout: 1 });
+    var patch = buildPushPayload({ members: 1, shifts: 1, rules: 1, ots: 1, sharedPrefs: 1, layout: 1, wanted: 1 });
     if (!patch) return Promise.resolve({});
     patch.meta.seeded = true;
     patch.meta.seeded_at = nowIso();
@@ -938,7 +977,7 @@
       if (meta.rev && meta.rev === state.lastRev) {
         if (meta.splash_rev && meta.splash_rev !== lsGet(SPLASH_REV_KEY)) fetchSplash();
         setSyncState('ok');
-        return { unchanged: true };
+        return pullWantedOnly();   /* v1.6.9 — 팀원 원티드 저장은 rev 를 올리지 않으므로 wanted 만 가볍게 확인 */
       }
       return pullAll(meta);
     }).catch(function (e) {
@@ -949,6 +988,18 @@
     state.syncing = p;
     p.then(function () { state.syncing = null; }, function () { state.syncing = null; });
     return p;
+  }
+
+  /* v1.6.9 — /roster/wanted 만 따로 확인(팀원이 저장한 원티드가 rev 변화 없이도 모두에게 반영되게) */
+  function pullWantedOnly() {
+    return cloudRequest('GET', 'roster/wanted').catch(function () { return undefined; }).then(function (w) {
+      if (w === undefined || w === null || typeof w !== 'object') return { unchanged: true };
+      var t = JSON.stringify(w);
+      if (lsGet(DATA_PREFIX + 'wanted') === t) return { unchanged: true };
+      lsSet(DATA_PREFIX + 'wanted', t);
+      rerender();
+      return { changed: ['wanted'] };
+    });
   }
 
   var syncDebounce = null;
@@ -1835,6 +1886,184 @@
     });
   }
 
+
+  /* =====================================================================
+   * 9-B. 🗓️ 원티드 신청 저장 검증 (v1.6.9) — 미니앱 app.py POST /api/wanted/save 와 같은 규칙
+   *  - 관리자(대표·지정): 모든 행 대리 수정 + 오픈 전·구역 확정 전·마감 후에도 기간/구역확정 게이트를
+   *    우회해 저장 가능(코드·OFF 사유·OFF 한도 검증은 그대로 유지)
+   *  - 승인된 일반 팀원: 본인 행(사번 또는 이름 일치)만, 기간 내·구역 확정 시에만. 저장은 이 핸들러가
+   *    /roster/wanted 로 직접 PATCH 한다(RTDB 규칙이 허용할 때만 성공, 아니면 403 안내)
+   *  - 미로그인·미승인: 403
+   * =================================================================== */
+  var WANTED_CODES = ['연차', '돌봄', '무급돌봄', '생휴', '교육', '필교', '교연', '연수', '훈련', '무급훈련', '예비군', '출장', '검진', '헌혈', '응보', '학회', '방보', '방훈'];
+  var WANTED_EXCLUDED_CODES = ['병가', '병가OFF', '리오', '청가', '무급', 'D', 'E', 'N', '9', '10', '11', '12', '9A', '10A', '11A', '12P'];
+
+  function wantedKstToday() {
+    try {
+      if (typeof window !== 'undefined' && window.__ROSTER_WANTED_NOW__) {
+        var d0 = new Date(window.__ROSTER_WANTED_NOW__);
+        if (!isNaN(d0.getTime())) return new Date(d0.getTime() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+      }
+    } catch (e) {}
+    return new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+  }
+  function wantedPrevMonthOf(mk) {
+    var y = parseInt(mk.slice(0, 4), 10), m = parseInt(mk.slice(5, 7), 10) - 1;
+    if (m < 1) { m = 12; y -= 1; }
+    return String(y) + '-' + (m < 10 ? '0' + m : m);
+  }
+  function wantedDateLabelOf(s) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(s || ''))) return String(s || '');
+    return parseInt(s.slice(5, 7), 10) + '월 ' + parseInt(s.slice(8, 10), 10) + '일';
+  }
+
+  function handleWantedSave(init) {
+    var body = parseJsonText((init && init.body) || '{}', {});
+    var month = String(body.month || '').trim();
+    var dateStr = String(body.dateStr || '').trim();
+    var memberId = String(body.memberId || '').trim().slice(0, 60);
+    var code = String(body.code || '').trim();
+    var note = String(body.note || '').trim().slice(0, 200);
+    var existingCode = String(body.existingCode || '').trim();
+    var zoneConfirmed = body.zoneConfirmed === true;
+
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
+      return jsonResponse({ ok: false, error: 'invalid_month', message: '대상 월 형식이 올바르지 않습니다.' }, 400);
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr) || dateStr.indexOf(month + '-') !== 0) {
+      return jsonResponse({ ok: false, error: 'invalid_date', message: '신청 날짜가 대상 월과 맞지 않습니다.' }, 400);
+    }
+    if (!memberId) {
+      return jsonResponse({ ok: false, error: 'invalid_member', message: '신청할 팀원이 지정되지 않았습니다.' }, 400);
+    }
+
+    /* ① 권한: 관리자(대표/지정) 또는 승인된 일반 팀원 본인 행만 */
+    var s = state.session;
+    var isAdminNow = !!(s && s.status === 'approved' && s.is_admin && s.idToken);
+    var loggedIn = !!(s && s.idToken && s.status === 'approved');
+    if (!isAdminNow) {
+      if (!loggedIn) {
+        return jsonResponse({ ok: false, error: 'login_required', message: '승인된 로그인 후 본인 행만 신청할 수 있어요.' }, 403);
+      }
+      var memberEmp = String(body.memberEmpNo || '').replace(/\s+/g, '').toUpperCase();
+      var memberName = String(body.memberName || '').replace(/\s+/g, '');
+      var empOk = !!memberEmp && String(s.emp_no || '').replace(/\s+/g, '').toUpperCase() === memberEmp;
+      var nameOk = !!memberName && normName(s.name) === memberName;
+      if (!(empOk || nameOk)) {
+        return jsonResponse({ ok: false, error: 'own_row_only', message: '본인 행만 신청할 수 있어요.' }, 403);
+      }
+    }
+
+    /* ② 코드 화이트리스트 */
+    if (code) {
+      if (WANTED_EXCLUDED_CODES.indexOf(code) >= 0) {
+        return jsonResponse({ ok: false, error: 'code_not_allowed', message: code + '는 원티드 신청 코드로 사용할 수 없어요.' }, 400);
+      }
+      if (code !== 'OFF' && WANTED_CODES.indexOf(code) < 0) {
+        return jsonResponse({ ok: false, error: 'code_not_allowed', message: '원티드로 신청할 수 없는 코드예요.' }, 400);
+      }
+    }
+
+    var offLimit = parseInt(body.offLimit, 10);
+    if (!isFinite(offLimit)) offLimit = 2;
+    if (offLimit < 0 || offLimit > 10) {
+      return jsonResponse({ ok: false, error: 'invalid_off_limit', message: 'OFF 최대 개수는 0~10 사이여야 합니다.' }, 400);
+    }
+
+    /* ③ OFF: 사유 필수 + 월별 offLimit 준수 */
+    if (code === 'OFF') {
+      if (!note) {
+        return jsonResponse({ ok: false, error: 'reason_required', message: 'OFF 신청 사유를 입력해 주세요.' }, 400);
+      }
+      var existingOff = parseInt(body.existingOffCount, 10);
+      if (!isFinite(existingOff)) existingOff = 10;
+      if (existingCode !== 'OFF' && existingOff >= offLimit) {
+        return jsonResponse({ ok: false, error: 'off_limit_exceeded', message: 'OFF는 한 달에 최대 ' + offLimit + '개까지 신청할 수 있어요 (현재 ' + existingOff + '/' + offLimit + ').' }, 409);
+      }
+    }
+
+    /* ④ 신청 기간 검증 (시작일·차단일) */
+    var pmk = wantedPrevMonthOf(month);
+    var start = String(body.startDate || '').trim() || (pmk + '-01');
+    var end = String(body.endDate || '').trim() || String(body.deadlineDate || '').trim() || (pmk + '-15');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(start)) {
+      return jsonResponse({ ok: false, error: 'invalid_start_date', message: '신청 시작일 형식이 올바르지 않습니다.' }, 400);
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(end)) {
+      return jsonResponse({ ok: false, error: 'invalid_end_date', message: '신청 차단일 형식이 올바르지 않습니다.' }, 400);
+    }
+    if (start > end) {
+      return jsonResponse({ ok: false, error: 'invalid_date_range', message: '차단일은 시작일 이후 날짜로 선택해 주세요.' }, 400);
+    }
+
+    /* ⑤ 기간·구역 확정 게이트 — 관리자(대표·승인된 지정 관리자)는 우회, 비관리자는 409 */
+    var today = wantedKstToday();
+    var adminBypass = false;
+    if (isAdminNow) {
+      adminBypass = (today < start) || (today > end) || (!zoneConfirmed);
+    } else {
+      if (today < start) {
+        return jsonResponse({ ok: false, error: 'not_open', message: '신청 시작 전이에요 · ' + wantedDateLabelOf(start) + ' 오픈' }, 409);
+      }
+      if (today > end) {
+        return jsonResponse({ ok: false, error: 'deadline_passed', message: '신청 마감이에요 · ' + wantedDateLabelOf(end) + ' 차단' }, 409);
+      }
+      if (!zoneConfirmed) {
+        return jsonResponse({ ok: false, error: 'zone_unconfirmed', message: '관리자 구역 확정 대기 중이에요.' }, 409);
+      }
+      return saveWantedEntryAsMember(body, month, dateStr, memberId, code, note, offLimit, start, end);
+    }
+
+    return jsonResponse({
+      ok: true, allowed: true, month: month, memberId: memberId, dateStr: dateStr, code: code, note: note,
+      offLimit: offLimit, startDate: start, endDate: end, deadlineDate: end,
+      adminBypass: adminBypass, actor: (s && s.name) || '관리자'
+    });
+  }
+
+  /* 일반 팀원의 신청: 검증을 통과했으면 이 핸들러가 /roster/wanted 로 직접 저장한다.
+     RTDB 규칙이 /roster/wanted 팀원 쓰기를 허용하지 않으면 403 + 안내 문구를 돌려준다. */
+  function saveWantedEntryAsMember(body, month, dateStr, memberId, code, note, offLimit, start, end) {
+    var store = readJson(DATA_PREFIX + 'wanted', {});
+    if (!store || typeof store !== 'object' || Array.isArray(store)) store = {};
+    var cur = (store[month] && typeof store[month] === 'object' && !Array.isArray(store[month])) ? store[month] : {};
+    var entries = (cur.entries && typeof cur.entries === 'object' && !Array.isArray(cur.entries)) ? cur.entries : {};
+    var mine = (entries[memberId] && typeof entries[memberId] === 'object') ? Object.assign({}, entries[memberId]) : {};
+    if (code) {
+      mine[dateStr] = { code: code, note: note || '', updatedAt: nowIso(), updatedBy: (state.session && state.session.name) || '' };
+    } else {
+      delete mine[dateStr];
+    }
+    if (Object.keys(mine).length === 0) delete entries[memberId];
+    else entries[memberId] = mine;
+    cur.entries = entries;
+    if (!cur.settings || typeof cur.settings !== 'object') {
+      cur.settings = { targetMonth: month, startDate: start, endDate: end, deadlineDate: end,
+                       zoneConfirmed: body.zoneConfirmed === true, offLimit: offLimit };
+    }
+    store[month] = cur;
+
+    return cloudRequest('PATCH', 'roster/wanted', store).then(function () {
+      lsSet(DATA_PREFIX + 'wanted', JSON.stringify(store));
+      state.lastSyncAt = Date.now();
+      setSyncState('ok');
+      return jsonResponse({
+        ok: true, allowed: true, month: month, memberId: memberId, dateStr: dateStr, code: code, note: note,
+        offLimit: offLimit, startDate: start, endDate: end, deadlineDate: end,
+        adminBypass: false, actor: (state.session && state.session.name) || ''
+      });
+    }, function (e) {
+      var denied = !!(e && (e.status === 401 || e.status === 403));
+      if (denied) {
+        return jsonResponse({
+          ok: false, error: 'permission_denied',
+          message: '팀원 원티드 신청을 서버에 저장하지 못했어요. 대표 관리자에게 Firebase 규칙(/roster/wanted) 확인을 요청해 주세요.'
+        }, 403);
+      }
+      return jsonResponse({ ok: false, error: 'network', message: '서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.' }, 503);
+    });
+  }
+
   /* =====================================================================
    * 10. api/... 가로채기
    * =================================================================== */
@@ -1879,6 +2108,8 @@
     }
     if (path === 'api/auth/users') return handleAuthUsers();
     if (path === 'api/auth/decide') return handleAuthDecide(init).then(function (res) { refreshEmpDirectory(); return res; });
+
+    if (path === 'api/wanted/save') return handleWantedSave(init);
 
     if (path === 'api/admin/list') return handleAdminList();
     if (path === 'api/admin/request') return handleAdminRequest(init);
@@ -2723,6 +2954,18 @@
     return out;
   }
 
+  /* v1.6.9 — roster_v2_wanted 초기 기본값(2027-02 · 2027-01-01~2027-01-15 · OFF 2 · 구역 미확정) */
+  function wantedSeedDefault() {
+    return {
+      _meta: { targetMonth: '2027-02' },
+      '2027-02': {
+        entries: {},
+        settings: { targetMonth: '2027-02', zoneConfirmed: false, zoneConfirmedAt: '', zoneConfirmedBy: '',
+                    offLimit: 2, startDate: '2027-01-01', endDate: '2027-01-15', deadlineDate: '2027-01-15' }
+      }
+    };
+  }
+
   function seedLocalIfNeeded() {
     try {
       var hasMembers = !!lsGet(DATA_PREFIX + 'members');
@@ -2732,12 +2975,13 @@
         lay['2026-12'] = seedLayout2026_12();
         lsSet(DATA_PREFIX + 'layout', JSON.stringify(lay));
       }
+      if (!lsGet(DATA_PREFIX + 'wanted')) lsSet(DATA_PREFIX + 'wanted', JSON.stringify(wantedSeedDefault()));
       if (hasMembers && hasShifts) {
         if (!lsGet('roster_seed_version')) lsSet('roster_seed_version', SEED_VERSION);
         return;
       }
       if (!hasMembers) lsSet(DATA_PREFIX + 'members', JSON.stringify(SEED.members));
-      if (!lsGet(DATA_PREFIX + 'rules')) lsSet(DATA_PREFIX + 'rules', JSON.stringify(SEED.rules));
+      if (!lsGet(DATA_PREFIX + 'rules')) lsSet(DATA_PREFIX + 'rules', JSON.stringify(ensureRuleCodes(SEED.rules)));
       if (!lsGet(DATA_PREFIX + 'prefs')) lsSet(DATA_PREFIX + 'prefs', JSON.stringify(SEED.prefs));
       if (!hasShifts) lsSet(DATA_PREFIX + 'shifts', JSON.stringify(SEED.shifts));
       if (!lsGet(DATA_PREFIX + 'ots')) lsSet(DATA_PREFIX + 'ots', JSON.stringify(SEED.ots));
