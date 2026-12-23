@@ -1,6 +1,13 @@
 /*!
- * 서울대학교병원 응급구조사 근무표 — 안드로이드 클라우드 동기화 어댑터 (offline-shim.js) v1.6.11
+ * 서울대학교병원 응급구조사 근무표 — 안드로이드 클라우드 동기화 어댑터 (offline-shim.js) v1.6.12
  * ---------------------------------------------------------------------------
+ * [v1.6.12] 법령·단협 확정 7항목 반영 (index.html 로직 · shim 규칙 보충)
+ *   · `결근`(0h)·`연수`(8h)·`민방위`(8h)·`장기재직`(8h)·`임신동행`(8h) 정식 코드 추가(34종) · 미등록 한글 코드는 0h 처리.
+ *   · 공휴일 4일 추가(2026-07-17·2027-05-03·2027-07-17·2027-07-19) · 5/1 라벨 `노동절` · DEFAULT_RULES E 통상야근 1h·N 7h.
+ *   · 리오 누적 N 20일당 1일(응급의학과 구조 3교대 특례) · 시간외 0.25h(15분) 입력.
+ *   · 연간/월간 한도: 생휴 월 1회 · 돌봄 연 3일(3일째 경고) · 돌봄+무급돌봄 연 10일 · 연차 연 25일 (교연 3·헌혈 1 유지).
+ *   · ensureRuleCodes 가 결근·연수·민방위·장기재직·임신동행까지 보충(기본 27종 → 34종).
+ *   · 원티드 화이트리스트에 민방위·장기재직·임신동행 추가(18→21종, 병가·병가OFF·청가·리오 제외 유지).
  * [v1.6.11] 원티드 관리자 설정 3단계 흐름 안내 · 모바일 상단 배지 줄바꿈 정리 (index.html CSS·마크업·문구만 변경)
  *   · 관리자 카드 안에 `1) 신청 기간 · 대상 월` → `2) OFF 개수 · 구역 배치` → `3) 최종 원티드 개시` 단계 안내를 넣고
  *     맨 아래 주 액션 버튼(`구역 확정 및 원티드 오픈` / `구역 확정됨 · 변경 재확정`)을 강조했다(id·이벤트·동작 그대로).
@@ -88,7 +95,7 @@
 (function () {
   'use strict';
 
-  var APP_VERSION = '1.6.11';
+  var APP_VERSION = '1.6.12';
   var registerInFlight = {};   /* 가입 요청이 진행 중인 uid — 중복 클릭으로 두 번째 요청이 끼어들지 못하게 막는다(v1.6.6) */
   var CLOUD_BASE = 'https://snuh-ems-roster-default-rtdb.asia-southeast1.firebasedatabase.app';
   var PROJECT_ID = 'snuh-ems-roster';
@@ -128,11 +135,17 @@
   /* prefs 안에서 팀이 함께 쓰는 값 (나머지는 기기 개인 설정) */
   var SHARED_PREF_FIELDS = ['stdMode', 'standardHours', 'cycleFromPrev26'];
 
-  /* v1.6.9 — 미니앱과 같은 근무조건 29종 통일:
-     기존 규칙 목록(27종)에 없는 청가(8h)·병가OFF(0h)를 보충한다(다른 규칙·값은 그대로 둔다). */
+  /* v1.6.12 — 미니앱과 같은 근무조건 34종 통일:
+     기존 규칙 목록(27종)에 없는 청가·병가OFF(v1.6.9) 와 결근·연수·민방위·장기재직·임신동행(v1.6.12)을 보충한다
+     (다른 규칙·값은 그대로 둔다). */
   var WANTED_EXTRA_RULES = [
     {"code":"청가","label":"청가(청원휴가)","hours":8,"nightHours":0,"start":"09:00","end":"18:00","bg":"#fef08a","fg":"#854d0e","darkBg":"rgba(234,179,8,0.25)","darkFg":"#fde047"},
-    {"code":"병가OFF","label":"병가(휴무·무급)","hours":0,"nightHours":0,"start":"","end":"","bg":"#f1f5f9","fg":"#64748b","darkBg":"rgba(100,116,139,0.22)","darkFg":"#94a3b8"}
+    {"code":"병가OFF","label":"병가(휴무·무급)","hours":0,"nightHours":0,"start":"","end":"","bg":"#f1f5f9","fg":"#64748b","darkBg":"rgba(100,116,139,0.22)","darkFg":"#94a3b8"},
+    {"code":"결근","label":"무단결근","hours":0,"nightHours":0,"start":"","end":"","bg":"#f1f5f9","fg":"#64748b","darkBg":"rgba(100,116,139,0.22)","darkFg":"#94a3b8"},
+    {"code":"연수","label":"연수","hours":8,"nightHours":0,"start":"09:00","end":"18:00","bg":"#e0f2fe","fg":"#0369a1","darkBg":"rgba(14,165,233,0.25)","darkFg":"#7dd3fc"},
+    {"code":"민방위","label":"민방위(공가)","hours":8,"nightHours":0,"start":"09:00","end":"17:00","bg":"#d1fae5","fg":"#065f46","darkBg":"rgba(16,185,129,0.25)","darkFg":"#6ee7b7"},
+    {"code":"장기재직","label":"장기재직자휴가","hours":8,"nightHours":0,"start":"09:00","end":"18:00","bg":"#fef08a","fg":"#854d0e","darkBg":"rgba(234,179,8,0.28)","darkFg":"#fde047"},
+    {"code":"임신동행","label":"임신검진 동행휴가","hours":8,"nightHours":0,"start":"09:00","end":"18:00","bg":"#fce7f3","fg":"#9d174d","darkBg":"rgba(236,72,153,0.25)","darkFg":"#f9a8d4"}
   ];
   function ensureRuleCodes(rules) {
     if (!rules || !rules.length) return rules;
@@ -875,7 +888,7 @@
     if (remote.rules !== undefined && remote.rules !== null) {
       var rules = toArray(remote.rules);
       if (rules.length) {
-        rules = ensureRuleCodes(rules);   /* v1.6.9 — 청가·병가OFF 보충(29종 통일) */
+        rules = ensureRuleCodes(rules);   /* v1.6.12 — 청가·병가OFF·결근·연수·민방위·장기재직·임신동행 보충(34종 통일) */
         var rtxt = JSON.stringify(rules);
         if (lsGet(DATA_PREFIX + 'rules') !== rtxt) { lsSet(DATA_PREFIX + 'rules', rtxt); changed.push('rules'); }
       }
@@ -1904,7 +1917,7 @@
    *    /roster/wanted 로 직접 PATCH 한다(RTDB 규칙이 허용할 때만 성공, 아니면 403 안내)
    *  - 미로그인·미승인: 403
    * =================================================================== */
-  var WANTED_CODES = ['연차', '돌봄', '무급돌봄', '생휴', '교육', '필교', '교연', '연수', '훈련', '무급훈련', '예비군', '출장', '검진', '헌혈', '응보', '학회', '방보', '방훈'];
+  var WANTED_CODES = ['연차', '돌봄', '무급돌봄', '생휴', '교육', '필교', '교연', '연수', '훈련', '무급훈련', '예비군', '출장', '검진', '헌혈', '응보', '학회', '방보', '방훈', '민방위', '장기재직', '임신동행'];
   var WANTED_EXCLUDED_CODES = ['병가', '병가OFF', '리오', '청가', '무급', 'D', 'E', 'N', '9', '10', '11', '12', '9A', '10A', '11A', '12P'];
 
   function wantedKstToday() {

@@ -1334,6 +1334,7 @@
       <div style="font-size:12.5px;font-weight:700;margin-bottom:8px;">⏱️ 시간외근무(연장) 표시</div>
       <div class="btn-row" style="margin-bottom:8px;">
         <button class="btn btn-sm ot-quick" data-ot="0">없음</button>
+        <button class="btn btn-sm ot-quick" data-ot="0.25">+0.25h</button>
         <button class="btn btn-sm ot-quick" data-ot="0.5">+0.5h</button>
         <button class="btn btn-sm ot-quick" data-ot="1">+1h</button>
         <button class="btn btn-sm ot-quick" data-ot="2">+2h</button>
@@ -1341,7 +1342,7 @@
         <button class="btn btn-sm ot-quick" data-ot="4">+4h</button>
       </div>
       <div style="display:grid;grid-template-columns:100px 1fr;gap:8px;">
-        <input class="input" type="number" id="pickerOtHours" min="0" step="0.5" placeholder="시간(h)">
+        <input class="input" type="number" id="pickerOtHours" min="0" step="0.25" placeholder="시간(h·0.25)">
         <input class="input" type="text" id="pickerOtNote" placeholder="사유/메모 (선택, 예: 응급이송)">
       </div>
     </div>
@@ -1435,8 +1436,8 @@
 
   const DEFAULT_RULES = [
     { code: 'D', label: '주간(D)', hours: 8, nightHours: 0, start: '07:00', end: '15:00', bg: '#dbeafe', fg: '#1e40af', darkBg: 'rgba(37,99,235,0.28)', darkFg: '#93c5fd' },
-    { code: 'E', label: '초번(E)', hours: 8, nightHours: 0, start: '15:00', end: '22:30', bg: '#ffedd5', fg: '#9a3412', darkBg: 'rgba(234,88,12,0.28)', darkFg: '#fdba74' },
-    { code: 'N', label: '야간(N)', hours: 8, nightHours: 8, start: '22:30', end: '07:00', bg: '#e0e7ff', fg: '#3730a3', darkBg: 'rgba(99,102,241,0.32)', darkFg: '#a5b4fc' },
+    { code: 'E', label: '초번(E)', hours: 8, nightHours: 1, start: '15:00', end: '22:30', bg: '#ffedd5', fg: '#9a3412', darkBg: 'rgba(234,88,12,0.28)', darkFg: '#fdba74' },
+    { code: 'N', label: '야간(N)', hours: 8, nightHours: 7, start: '22:30', end: '07:00', bg: '#e0e7ff', fg: '#3730a3', darkBg: 'rgba(99,102,241,0.32)', darkFg: '#a5b4fc' },
     { code: '9A', label: '9A', hours: 8, nightHours: 0, start: '09:00', end: '18:00', bg: '#ccfbf1', fg: '#115e59', darkBg: 'rgba(20,184,166,0.28)', darkFg: '#5eead4' },
     { code: '10A', label: '10A', hours: 8, nightHours: 0, start: '10:00', end: '19:00', bg: '#cffafe', fg: '#155e75', darkBg: 'rgba(6,182,212,0.28)', darkFg: '#67e8f9' },
     { code: '11A', label: '11A', hours: 8, nightHours: 0, start: '11:00', end: '20:00', bg: '#e0f2fe', fg: '#075985', darkBg: 'rgba(14,165,233,0.28)', darkFg: '#7dd3fc' },
@@ -1462,15 +1463,21 @@
     { code: '방훈', label: '방훈', hours: 8, nightHours: 0, start: '09:00', end: '18:00', bg: '#fce7f3', fg: '#9d174d', darkBg: 'rgba(236,72,153,0.25)', darkFg: '#f9a8d4' },
     { code: '병가', label: '병가', hours: 8, nightHours: 0, start: '09:00', end: '18:00', bg: '#fef08a', fg: '#854d0e', darkBg: 'rgba(234,179,8,0.25)', darkFg: '#fde047' },
     { code: '청가', label: '청가(청원휴가)', hours: 8, nightHours: 0, start: '09:00', end: '18:00', bg: '#fef08a', fg: '#854d0e', darkBg: 'rgba(234,179,8,0.25)', darkFg: '#fde047' },
-    { code: '병가OFF', label: '병가(휴무·무급)', hours: 0, nightHours: 0, start: '', end: '', bg: '#f1f5f9', fg: '#64748b', darkBg: 'rgba(100,116,139,0.22)', darkFg: '#94a3b8' }
+    { code: '병가OFF', label: '병가(휴무·무급)', hours: 0, nightHours: 0, start: '', end: '', bg: '#f1f5f9', fg: '#64748b', darkBg: 'rgba(100,116,139,0.22)', darkFg: '#94a3b8' },
+    { code: '결근', label: '무단결근', hours: 0, nightHours: 0, start: '', end: '', bg: '#f1f5f9', fg: '#64748b', darkBg: 'rgba(100,116,139,0.22)', darkFg: '#94a3b8' },
+    { code: '연수', label: '연수', hours: 8, nightHours: 0, start: '09:00', end: '18:00', bg: '#e0f2fe', fg: '#0369a1', darkBg: 'rgba(14,165,233,0.25)', darkFg: '#7dd3fc' },
+    { code: '민방위', label: '민방위(공가)', hours: 8, nightHours: 0, start: '09:00', end: '17:00', bg: '#d1fae5', fg: '#065f46', darkBg: 'rgba(16,185,129,0.25)', darkFg: '#6ee7b7' },
+    { code: '장기재직', label: '장기재직자휴가', hours: 8, nightHours: 0, start: '09:00', end: '18:00', bg: '#fef08a', fg: '#854d0e', darkBg: 'rgba(234,179,8,0.28)', darkFg: '#fde047' },
+    { code: '임신동행', label: '임신검진 동행휴가', hours: 8, nightHours: 0, start: '09:00', end: '18:00', bg: '#fce7f3', fg: '#9d174d', darkBg: 'rgba(236,72,153,0.25)', darkFg: '#f9a8d4' }
   ];
 
   const KR_HOLIDAYS = {
     '2026-01-01': '신정',
     '2026-02-16': '설날', '2026-02-17': '설날', '2026-02-18': '설날',
     '2026-03-01': '삼일절', '2026-03-02': '대체공휴일',
-    '2026-05-01': '근로자의날', '2026-05-05': '어린이날', '2026-05-24': '부처님오신날', '2026-05-25': '대체공휴일',
+    '2026-05-01': '노동절', '2026-05-05': '어린이날', '2026-05-24': '부처님오신날', '2026-05-25': '대체공휴일',
     '2026-06-03': '지방선거', '2026-06-06': '현충일',
+    '2026-07-17': '제헌절',
     '2026-08-15': '광복절', '2026-08-17': '대체공휴일',
     '2026-09-24': '추석', '2026-09-25': '추석', '2026-09-26': '추석',
     '2026-10-03': '개천절', '2026-10-05': '대체공휴일',
@@ -1479,8 +1486,9 @@
     '2027-01-01': '신정',
     '2027-02-06': '설날', '2027-02-07': '설날', '2027-02-08': '설날', '2027-02-09': '대체공휴일',
     '2027-03-01': '삼일절',
-    '2027-05-01': '근로자의날', '2027-05-05': '어린이날', '2027-05-13': '부처님오신날',
+    '2027-05-01': '노동절', '2027-05-03': '대체공휴일', '2027-05-05': '어린이날', '2027-05-13': '부처님오신날',
     '2027-06-06': '현충일',
+    '2027-07-17': '제헌절', '2027-07-19': '대체공휴일',
     '2027-08-15': '광복절', '2027-08-16': '대체공휴일',
     '2027-09-14': '추석', '2027-09-15': '추석', '2027-09-16': '추석',
     '2027-10-03': '개천절', '2027-10-04': '대체공휴일',
@@ -1707,8 +1715,9 @@
   function ruleByCode(rules, code) {
     const found = rules.find(r => r.code === code);
     if (found) return found;
+    // 미등록 한글 코드는 근무로 인정하지 않는다(0h · 회색). 예전에는 8h 로 새어 나가 결근이 근무시간에 잡혔다.
     if (code && /[가-힣]/.test(code)) {
-      return { code, label: code, hours: 8, nightHours: 0, start: '09:00', end: '18:00', bg: '#fef08a', fg: '#854d0e', darkBg: 'rgba(234,179,8,0.25)', darkFg: '#fde047' };
+      return { code, label: code, hours: 0, nightHours: 0, start: '', end: '', bg: '#f1f5f9', fg: '#64748b', darkBg: 'rgba(100,116,139,0.22)', darkFg: '#94a3b8' };
     }
     return null;
   }
@@ -2426,10 +2435,11 @@
   }
 
   /* v1.6.2 — 이월N 자동 이월.
-     · 2026-12(초기 시드 월)은 기존 그대로: 누적N = 수동 이월N(member.carryNight) + 그 달 N − 리오×15,
+     · 2026-12(초기 시드 월)은 기존 그대로: 누적N = 수동 이월N(member.carryNight) + 그 달 N − 리오×20,
        수동 이월N 입력(✏️ 이월N 입력)은 2026-12에서만 동작한다.
      · 2027-01 부터는 수동 이월N을 다시 더하지 않고, 2026-12 말 누적N 부터 이어 온 직전 월 말 누적N을
-       읽기 전용 이월N으로 자동 이월한다. 당월 누적N = 이월N + 당월 N − 당월 리오×15. */
+       읽기 전용 이월N으로 자동 이월한다. 당월 누적N = 이월N + 당월 N − 당월 리오×20.
+     · 응급의학과 구조 3교대 특례(단협 제32조 2-2): 누적 N 20일당 리오 1일. */
   function isSeedCarryMonth(y, m) { return y === 2026 && m === 12; }
   function isAutoCarryMonth(y, m) { return (y > 2027) || (y === 2027 && m >= 1); }
   function countMonthNightRio(member, shifts, periodDates) {
@@ -2457,16 +2467,16 @@
     const target = y * 12 + (m - 1);
     const manualCarry = Number(member.carryNight) || 0;
     if (target <= anchor) {
-      /* 2026-12 및 그 이전 월: 기존과 같이 수동 이월N + 그 달 N − 리오×15 */
+      /* 2026-12 및 그 이전 월: 기존과 같이 수동 이월N + 그 달 N − 리오×20 */
       const c = countMonthNightRio(member, shifts, getPeriodDates(y, m, cycleFromPrev26));
-      return { carry: manualCarry, totalN: c.totalN, usedRio: c.usedRio, netN: manualCarry + c.totalN - c.usedRio * 15 };
+      return { carry: manualCarry, totalN: c.totalN, usedRio: c.usedRio, netN: manualCarry + c.totalN - c.usedRio * 20 };
     }
     /* 2027-01 부터: 2026-12 말 누적N 부터 매월 말 누적N 을 이어 계산해 직전 월 말 값을 이월N 으로 준다 */
     let carry = manualCarry;
     let yy = 2026, mm = 12;
     while (true) {
       const c = countMonthNightRio(member, shifts, getPeriodDates(yy, mm, cycleFromPrev26));
-      const net = carry + c.totalN - c.usedRio * 15;
+      const net = carry + c.totalN - c.usedRio * 20;
       if (yy * 12 + (mm - 1) === target) {
         return { carry: carry, totalN: c.totalN, usedRio: c.usedRio, netN: net };
       }
@@ -2481,7 +2491,7 @@
     const cyc = (cycleFromPrev26 === undefined) ? false : cycleFromPrev26;
     const bal = computeNightBalance(member, shifts, yy, mm, cyc);
     const netN = bal.netN;
-    const availRio = Math.floor(Math.max(0, netN) / 15);
+    const availRio = Math.floor(Math.max(0, netN) / 20);
     return { carry: bal.carry, totalN: bal.totalN, usedRio: bal.usedRio, netN, availRio };
   }
 
@@ -2882,16 +2892,88 @@
     return box;
   }
 
-  const YEARLY_LIMITS = { '교연': 3, '헌혈': 1 };
+  // 연간/월간 한도 — 교연 3·헌혈 1(기존) · 연차 25일 · 돌봄 3일 · 생휴 월 1회 · 돌봄+무급돌봄 연 10일
+  const YEARLY_LIMITS = { '교연': 3, '헌혈': 1, '연차': 25, '돌봄': 3 };
+  const MONTHLY_LIMITS = { '생휴': 1 };
+  const CARE_COMBINED_CODES = ['돌봄', '무급돌봄'];
+  const CARE_COMBINED_LIMIT = 10;
 
-  function computeYearlyLimit(member, shifts, year, code) {
-    const limit = YEARLY_LIMITS[code] || 0;
-    const prefix = `${member.id}_${year}-`;
+  function codeParticle(code, withParticle, withoutParticle) {
+    const s = String(code || '');
+    const n = s.charCodeAt(s.length - 1);
+    const hasBatchim = (n >= 0xAC00 && n <= 0xD7A3) && ((n - 0xAC00) % 28) !== 0;
+    return hasBatchim ? withParticle : withoutParticle;
+  }
+  function countCodesInRange(shifts, prefix, codes, excludeKey) {
     let used = 0;
     Object.keys(shifts).forEach(k => {
-      if (k.startsWith(prefix) && shifts[k] === code) used++;
+      if (k.startsWith(prefix) && k !== excludeKey && codes.indexOf(shifts[k]) >= 0) used++;
     });
+    return used;
+  }
+  function computeYearlyLimit(member, shifts, year, code, excludeDate) {
+    const limit = YEARLY_LIMITS[code] || 0;
+    const prefix = `${member.id}_${year}-`;
+    const excludeKey = excludeDate ? `${member.id}_${excludeDate}` : '';
+    const used = countCodesInRange(shifts, prefix, [code], excludeKey);
     return { used, limit, remaining: Math.max(0, limit - used) };
+  }
+  function computeMonthlyLimit(member, shifts, dateStr, code) {
+    const limit = MONTHLY_LIMITS[code] || 0;
+    const ym = String(dateStr || '').slice(0, 7);
+    const prefix = `${member.id}_${ym}-`;
+    const used = countCodesInRange(shifts, prefix, [code], `${member.id}_${dateStr}`);
+    return { used, limit, remaining: Math.max(0, limit - used), ym };
+  }
+  function computeCareCombinedLimit(member, shifts, year, excludeDate) {
+    const prefix = `${member.id}_${year}-`;
+    const excludeKey = excludeDate ? `${member.id}_${excludeDate}` : '';
+    const used = countCodesInRange(shifts, prefix, CARE_COMBINED_CODES, excludeKey);
+    return { used, limit: CARE_COMBINED_LIMIT, remaining: Math.max(0, CARE_COMBINED_LIMIT - used) };
+  }
+
+  // 근무 코드 한도 검사 — 같은 칸(dateStr)은 빼고 세어 자기 자신을 중복 카운트하지 않는다.
+  // 결과: { blocked, kind: 'year'|'month'|'care', used, limit, remaining, unit, message, warning }
+  function evaluateShiftLimit(member, shifts, dateStr, code, currentShift) {
+    if (!member || !code || code === currentShift) return null;
+    const yr = parseInt(String(dateStr).slice(0, 4), 10) || currentYear;
+    const res = { blocked: false, kind: '', used: 0, limit: 0, remaining: 0, unit: '개', message: '', warning: '' };
+    const particle = codeParticle(code, '은', '는');
+    if (YEARLY_LIMITS[code]) {
+      const yl = computeYearlyLimit(member, shifts, yr, code, dateStr);
+      res.kind = 'year'; res.used = yl.used; res.limit = yl.limit; res.remaining = yl.remaining;
+      res.unit = (code === '연차' || code === '돌봄') ? '일' : '개';
+      if (yl.used >= yl.limit) {
+        res.blocked = true;
+        res.message = `${code}${particle} 1년에 최대 ${yl.limit}${res.unit}까지만 사용 가능해요 (${yr}년 ${yl.used}/${yl.limit}${res.unit} 사용)`;
+        return res;
+      }
+    }
+    if (MONTHLY_LIMITS[code]) {
+      const ml = computeMonthlyLimit(member, shifts, dateStr, code);
+      res.kind = 'month'; res.used = ml.used; res.limit = ml.limit; res.remaining = ml.remaining; res.unit = '회';
+      if (ml.used >= ml.limit) {
+        res.blocked = true;
+        const mmTxt = `${ml.ym.slice(0, 4)}년 ${parseInt(ml.ym.slice(5, 7), 10)}월`;
+        res.message = `${code}${particle} 한 달에 최대 ${ml.limit}회까지만 사용 가능해요 (${mmTxt} ${ml.used}/${ml.limit}회 사용)`;
+        return res;
+      }
+    }
+    if (CARE_COMBINED_CODES.indexOf(code) >= 0) {
+      const cc = computeCareCombinedLimit(member, shifts, yr, dateStr);
+      res.careUsed = cc.used; res.careLimit = cc.limit; res.careRemaining = cc.remaining;
+      if (!res.kind) { res.kind = 'care'; res.used = cc.used; res.limit = cc.limit; res.remaining = cc.remaining; res.unit = '일'; }
+      if (cc.used >= cc.limit) {
+        res.blocked = true;
+        res.kind = 'care'; res.used = cc.used; res.limit = cc.limit; res.remaining = cc.remaining; res.unit = '일';
+        res.message = `법정 가족돌봄휴가는 유급 돌봄 포함 연 ${cc.limit}일 한도예요 (현재 ${cc.used}/${cc.limit})`;
+        return res;
+      }
+      if (code === '돌봄' && res.used >= res.limit - 1) {
+        res.warning = '돌봄 3일째 · 자녀 1명은 연 2일 한도(2명 이상·장애·한부모 3일)';
+      }
+    }
+    return res;
   }
 
   /* 정산표 사번 저장 — 사람 id 로 찾아 저장한다. 이미 다른 팀원이 쓰는 사번(정규화 비교)이면 덮어쓰지 않고 거절 */
@@ -2933,19 +3015,19 @@
         const periodDates = getPeriodDates(currentYear, currentMonth, prefs.cycleFromPrev26);
         const nr = computeNightRio(member, shifts, periodDates, currentYear, currentMonth, prefs.cycleFromPrev26);
         if (nr.availRio <= 0) {
-          showToast(`누적 나이트(N) 15개 이상일 때만 리오 사용 가능 (현재 잔여 ${nr.netN}개)`);
+          showToast(`누적 나이트(N) 20개 이상일 때만 리오 사용 가능 (현재 잔여 ${nr.netN}개)`);
           return;
         }
       }
     }
-    if (YEARLY_LIMITS[code] && shifts[key] !== code) {
+    let warnMsg = '';
+    if (code && shifts[key] !== code) {
       const member = getMembers().find(m => m.id === memberId);
       if (member) {
-        const yr = parseInt(dateStr.slice(0, 4), 10) || currentYear;
-        const yl = computeYearlyLimit(member, shifts, yr, code);
-        if (yl.used >= yl.limit) {
-          showToast(`${code}은 1년에 최대 ${yl.limit}개까지만 사용 가능해요 (${yr}년 ${yl.used}/${yl.limit}개 사용)`);
-          return;
+        const lim = evaluateShiftLimit(member, shifts, dateStr, code, shifts[key]);
+        if (lim) {
+          if (lim.blocked) { showToast(lim.message); return; }
+          if (lim.warning) warnMsg = lim.warning;
         }
       }
     }
@@ -2953,6 +3035,7 @@
     else delete shifts[key];
     saveDateShifts(shifts);
     renderAll();
+    if (warnMsg) showToast(warnMsg);
   }
 
   function setCellOvertime(memberId, dateStr, hours, note) {
@@ -2989,29 +3072,31 @@
       const btn = document.createElement('button'); btn.className = 'picker-btn';
       applyChipStyle(btn, r);
       const isRioBlocked = r.code === '리오' && currentShift !== '리오' && nr.availRio <= 0;
-      const yl = YEARLY_LIMITS[r.code] ? computeYearlyLimit(member, shifts, yr, r.code) : null;
-      const isYearBlocked = Boolean(yl && currentShift !== r.code && yl.used >= yl.limit);
-      if (isRioBlocked || isYearBlocked) btn.style.opacity = '0.45';
+      const lim = evaluateShiftLimit(member, shifts, dateStr, r.code, currentShift);
+      const isLimitBlocked = Boolean(lim && lim.blocked);
+      if (isRioBlocked || isLimitBlocked) btn.style.opacity = '0.45';
       const t = document.createElement('span');
       t.textContent = r.code === '리오'
         ? `리오 (${nr.availRio}개)`
-        : yl
-          ? `${r.code} (${yl.remaining}/${yl.limit})`
+        : lim && lim.kind
+          ? `${r.code} (${lim.remaining}/${lim.limit})`
           : r.code;
       const s = document.createElement('span'); s.className = 'picker-sub';
       s.textContent = isRioBlocked
-        ? `누적N ${nr.netN}/15`
-        : isYearBlocked
-          ? `연 ${yl.limit}회 완료`
-          : (r.hours > 0 ? `${r.hours}h` : '휴무');
+        ? `누적N ${nr.netN}/20`
+        : isLimitBlocked
+          ? (lim.kind === 'month' ? `월 ${lim.limit}회 완료` : (lim.unit === '일' ? `연 ${lim.limit}일 완료` : `연 ${lim.limit}회 완료`))
+          : (CARE_COMBINED_CODES.indexOf(r.code) >= 0 && lim && lim.careLimit)
+            ? `돌봄+무급 ${lim.careUsed}/${lim.careLimit}`
+            : (r.hours > 0 ? `${r.hours}h` : '휴무');
       btn.append(t, s);
       btn.addEventListener('click', () => {
         if (isRioBlocked) {
-          showToast(`누적 나이트(N) 15개 이상일 때만 리오 사용 가능 (현재 잔여 ${nr.netN}개)`);
+          showToast(`누적 나이트(N) 20개 이상일 때만 리오 사용 가능 (현재 잔여 ${nr.netN}개)`);
           return;
         }
-        if (isYearBlocked) {
-          showToast(`${r.code}은 1년에 최대 ${yl.limit}개까지만 사용 가능해요 (${yr}년 ${yl.used}/${yl.limit}개 사용)`);
+        if (isLimitBlocked) {
+          showToast(lim.message);
           return;
         }
         const otH = document.getElementById('pickerOtHours').value;
@@ -3033,8 +3118,8 @@
   // ---------- 🗓️ 원티드 신청 (월별) ----------
   const WANTED_KEY = 'roster_v2_wanted';
   const WANTED_DEFAULT_TARGET = '2027-02';
-  // 최종 화이트리스트: OFF + 한글 근무조건 전부(리오·병가·병가OFF·청가 제외) + 연수. 단독 무급·D·E·N·9·10·11·12·9A·10A·11A·12P·리오·병가·병가OFF·청가 등은 미노출·서버 400.
-  const WANTED_CODES = ['연차', '돌봄', '무급돌봄', '생휴', '교육', '필교', '교연', '연수', '훈련', '무급훈련', '예비군', '출장', '검진', '헌혈', '응보', '학회', '방보', '방훈'];
+  // 최종 화이트리스트: OFF + 한글 근무조건 전부(리오·병가·병가OFF·청가 제외) + 연수·민방위·장기재직·임신동행. 단독 무급·D·E·N·9·10·11·12·9A·10A·11A·12P·리오·병가·병가OFF·청가·결근 등은 미노출·서버 400.
+  const WANTED_CODES = ['연차', '돌봄', '무급돌봄', '생휴', '교육', '필교', '교연', '연수', '훈련', '무급훈련', '예비군', '출장', '검진', '헌혈', '응보', '학회', '방보', '방훈', '민방위', '장기재직', '임신동행'];
   let wantedPickerTarget = null; // { memberId, dateStr, mk }
   let wantedPendingCode = ''; // 'OFF' — 사유 입력 전에 OFF 버튼을 먼저 누른 대기 상태
   let wantedZonePanelOpen = false;
