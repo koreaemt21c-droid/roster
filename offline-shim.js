@@ -1,6 +1,10 @@
 /*!
- * 서울대학교병원 응급구조사 근무표 — 안드로이드 클라우드 동기화 어댑터 (offline-shim.js) v1.6.17
+ * 서울대학교병원 응급구조사 근무표 — 안드로이드 클라우드 동기화 어댑터 (offline-shim.js) v1.6.18
  * ---------------------------------------------------------------------------
+ * [v1.6.18] ⏱️ 시간외 표시 개선 — 소수점(h) 대신 '시간/분' (index.html UI · shim/api 변경 없음)
+ *   · 화면의 시간외를 '+15분'·'+1시간 30분'·'+4시간'으로 표시(formatOtKo). 피커 빠른 버튼 라벨도 +15분·+30분·+1시간… (data-ot 숫자·step=0.25·입력값은 숫자 그대로).
+ *   · 전체 근무표 셀 배지·행 합계, 개인 달력, 오늘·내일 명단, KPI 카드, 정산표(화면) 시간외 열 · 피커 입력칸 보조 안내(예: 0.25 = 15분) · 입력값 실시간 변환.
+ *   · 내부 저장값(roster_v2_ots = { hours: 숫자, note }) · 계산 · CSV/엑셀 '시간외(h)' 숫자 열은 그대로.
  * [v1.6.17] 🩹 팀원 0명 · 명단 미등록 영구 고착 버그 수정 (동기화 rev 캐시)
  *   · pullAll: members·shifts·rules 조회 중 하나라도 실패(undefined)하면 lastRev 를 저장하지 않고 연결 실패로 둔다(다음 확인에 다시 받음).
  *   · syncNow: 로컬 명단·근무표가 비어 있으면 meta.rev === lastRev 여도 전체 재조회 강제, 수동 [지금 동기화](manual)는 항상 전체 재조회.
@@ -118,7 +122,7 @@
 (function () {
   'use strict';
 
-  var APP_VERSION = '1.6.17';
+  var APP_VERSION = '1.6.18';
   var registerInFlight = {};   /* 가입 요청이 진행 중인 uid — 중복 클릭으로 두 번째 요청이 끼어들지 못하게 막는다(v1.6.6) */
   var CLOUD_BASE = 'https://snuh-ems-roster-default-rtdb.asia-southeast1.firebasedatabase.app';
   var PROJECT_ID = 'snuh-ems-roster';

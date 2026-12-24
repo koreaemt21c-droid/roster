@@ -392,22 +392,30 @@
     box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.22);
     opacity: 1 !important;
   }
+  /* v1.6.18 — 시간외 배지: '+15분'·'+1시간 30분'처럼 시간/분으로. 칸 아래 줄로 흐르게 두어 글자가 잘리지 않는다 */
   .ot-badge {
-    position: absolute;
-    top: 1px;
-    right: 1px;
+    display: block;
+    width: max-content;
+    max-width: 44px;
+    margin: -3px auto 2px;
     background: #ef4444;
     color: #ffffff;
     font-family: var(--font-mono);
-    font-size: 9px;
+    font-size: 8.5px;
     font-weight: 700;
-    line-height: 1;
-    padding: 1.5px 3.5px;
+    line-height: 1.15;
+    padding: 1px 3px;
     border-radius: 5px;
+    text-align: center;
+    white-space: normal;
+    word-break: keep-all;
     pointer-events: none;
     box-shadow: 0 1px 2px rgba(0,0,0,0.2);
   }
-  .cal-ot { font-family: var(--font-mono); font-size: 10px; font-weight: 700; color: #ef4444; }
+  .cal-ot { font-family: var(--font-mono); font-size: 10px; font-weight: 700; color: #ef4444; text-align: center; line-height: 1.15; word-break: keep-all; }
+  /* v1.6.18 — 피커 시간외 입력칸 보조 안내(0.25 = 15분 …) */
+  .ot-hint { margin-top: 6px; font-size: 11.5px; line-height: 1.45; color: var(--text-muted); }
+  .ot-hint.has { color: #dc2626; font-weight: 700; }
 
   .sum-th, .sum-td {
     min-width: 64px;
@@ -1139,7 +1147,7 @@
       <div class="card-head">
         <div>
           <div class="card-title">구역별 월간 근무표</div>
-          <div class="card-desc" id="rosterHint">칸을 누르면 근무와 시간외근무(+h)를 함께 입력할 수 있어요.</div>
+          <div class="card-desc" id="rosterHint">칸을 누르면 근무와 시간외근무(예: 15분·1시간 30분)를 함께 입력할 수 있어요.</div>
         </div>
         <div class="btn-row">
           <button class="btn btn-sm admin-only hidden" id="toggleMonthLockBtn" aria-pressed="false">🔓 이 달 잠금</button>
@@ -1283,7 +1291,7 @@
         <div class="stats-period" id="statsPeriodLabel"></div>
       </div>
       <div class="stats-summary" id="statsSummary"></div>
-      <div class="card-desc" id="statsColumnNote" style="padding:0 2px 8px;">기준(h) = 이 달 기준 시간(필수) · 인정(h) = 시간외를 뺀 기본 근무 인정 시간 · 시간외(h) = 시간외근무(별도, 인정에 미포함) · 초과 = 인정 − 기준</div>
+      <div class="card-desc" id="statsColumnNote" style="padding:0 2px 8px;">기준(h) = 이 달 기준 시간(필수) · 인정(h) = 시간외를 뺀 기본 근무 인정 시간 · 시간외 = 시간외근무(별도, 인정에 미포함 · 15분·1시간 30분처럼 시간/분 표시) · 초과 = 인정 − 기준</div>
       <div class="stats-carry-note hidden" id="statsCarryNote"></div>
       <div class="stats-wrap">
         <table class="stats-table" id="statsTable"></table>
@@ -1455,17 +1463,18 @@
       <div style="font-size:12.5px;font-weight:700;margin-bottom:8px;">⏱️ 시간외근무(연장) 표시</div>
       <div class="btn-row" style="margin-bottom:8px;">
         <button class="btn btn-sm ot-quick" data-ot="0">없음</button>
-        <button class="btn btn-sm ot-quick" data-ot="0.25">+0.25h</button>
-        <button class="btn btn-sm ot-quick" data-ot="0.5">+0.5h</button>
-        <button class="btn btn-sm ot-quick" data-ot="1">+1h</button>
-        <button class="btn btn-sm ot-quick" data-ot="2">+2h</button>
-        <button class="btn btn-sm ot-quick" data-ot="3">+3h</button>
-        <button class="btn btn-sm ot-quick" data-ot="4">+4h</button>
+        <button class="btn btn-sm ot-quick" data-ot="0.25">+15분</button>
+        <button class="btn btn-sm ot-quick" data-ot="0.5">+30분</button>
+        <button class="btn btn-sm ot-quick" data-ot="1">+1시간</button>
+        <button class="btn btn-sm ot-quick" data-ot="2">+2시간</button>
+        <button class="btn btn-sm ot-quick" data-ot="3">+3시간</button>
+        <button class="btn btn-sm ot-quick" data-ot="4">+4시간</button>
       </div>
       <div style="display:grid;grid-template-columns:100px 1fr;gap:8px;">
         <input class="input" type="number" id="pickerOtHours" min="0" step="0.25" placeholder="시간(h·0.25)">
         <input class="input" type="text" id="pickerOtNote" placeholder="사유/메모 (선택, 예: 응급이송)">
       </div>
+      <div class="ot-hint" id="pickerOtHint" role="note" aria-live="polite">예: 0.25 = 15분 · 0.5 = 30분 · 1.5 = 1시간 30분</div>
     </div>
     <div style="margin-top:12px;display:flex;justify-content:space-between;gap:8px;">
       <button class="btn btn-danger btn-sm" id="clearCellBtn">근무·시간외 비우기</button>
@@ -1977,6 +1986,21 @@
     return (isFinite(n) ? roundHours2(n) : 0).toFixed(2);
   }
 
+  // v1.6.18 — 시간외(h)를 사람이 한눈에 읽는 '시간/분'으로 표시한다(화면 전용).
+  //   0 → 0분 · 0.25 → 15분 · 0.5 → 30분 · 0.75 → 45분 · 1 → 1시간 · 1.5 → 1시간 30분 · 4 → 4시간
+  //   내부 저장값(ots.hours)·계산·CSV/엑셀 숫자 열은 시간(h) 숫자를 그대로 쓴다.
+  function formatOtKo(val) {
+    const n = Number(val);
+    if (!isFinite(n) || n <= 0) return '0분';
+    const totalMin = Math.round(n * 60);
+    if (totalMin <= 0) return '0분';
+    const h = Math.floor(totalMin / 60);
+    const m = totalMin % 60;
+    if (h > 0 && m > 0) return `${h}시간 ${m}분`;
+    if (h > 0) return `${h}시간`;
+    return `${m}분`;
+  }
+
   function computeMemberStats(member, periodDates, shifts, ots, rules, standardHours) {
     const counts = {};
     rules.forEach(r => { counts[r.code] = 0; });
@@ -2168,10 +2192,10 @@
     const kpiStrip = document.getElementById('kpiStrip');
     kpiStrip.innerHTML = '';
     const items = [
-      { label: `${targetName} 총 시간`, val: `${myStats ? myStats.totalHours : 0}h`, sub: `기본 ${myStats ? myStats.baseHours : 0}h · 시간외 별도 ${myStats ? myStats.otHours : 0}h` },
+      { label: `${targetName} 총 시간`, val: `${myStats ? myStats.totalHours : 0}h`, sub: `기본 ${myStats ? myStats.baseHours : 0}h · 시간외 별도 ${formatOtKo(myStats ? myStats.otHours : 0)}` },
       { label: '월 기준 / 초과', val: `${stdHours}h`, sub: `평일 ${stdHours / 8}일 · 초과 ${myStats ? myStats.overtime : 0}h` },
-      { label: '시간외 / 통상야근', val: `+${myStats ? myStats.otHours : 0}h`, sub: `통상야근 ${formatHours2(myStats ? myStats.nightHours : 0)}h · 법정 ${formatHours2(myStats ? myStats.statutoryHours : 0)}h` },
-      { label: '오늘 근무', val: todayOt > 0 ? `${todayCode} (+${todayOt}h)` : todayCode, sub: `${targetName} 기준` }
+      { label: '시간외 / 통상야근', val: `+${formatOtKo(myStats ? myStats.otHours : 0)}`, sub: `통상야근 ${formatHours2(myStats ? myStats.nightHours : 0)}h · 법정 ${formatHours2(myStats ? myStats.statutoryHours : 0)}h` },
+      { label: '오늘 근무', val: todayOt > 0 ? `${todayCode} (+${formatOtKo(todayOt)})` : todayCode, sub: `${targetName} 기준` }
     ];
     items.forEach(item => {
       const box = document.createElement('div');
@@ -2396,7 +2420,8 @@
         if (ot && Number(ot.hours) > 0) {
           const ob = document.createElement('span');
           ob.className = 'ot-badge';
-          ob.textContent = `+${ot.hours}`;
+          ob.textContent = `+${formatOtKo(ot.hours)}`;
+          ob.title = `시간외 ${formatOtKo(ot.hours)}${ot.note ? ' · ' + ot.note : ''}`;
           td.appendChild(ob);
         }
 
@@ -2421,7 +2446,7 @@
         const st = computeMemberStats(m, periodDates, shifts, ots, rules, stdHours);
         const sumTd = document.createElement('td');
         sumTd.className = 'sum-td';
-        sumTd.textContent = st.otHours > 0 ? `${st.totalHours}h(+${st.otHours})` : `${st.totalHours}h`;
+        sumTd.textContent = st.otHours > 0 ? `${st.totalHours}h(+${formatOtKo(st.otHours)})` : `${st.totalHours}h`;
         tr.appendChild(sumTd);
       }
       tbody.appendChild(tr);
@@ -2644,7 +2669,7 @@
       if (ot && Number(ot.hours) > 0) {
         const otEl = document.createElement('div');
         otEl.className = 'cal-ot';
-        otEl.textContent = `+${ot.hours}h`;
+        otEl.textContent = `+${formatOtKo(ot.hours)}`;
         card.appendChild(otEl);
       }
 
@@ -2780,11 +2805,12 @@
     const thead = document.createElement('thead');
     const hr = document.createElement('tr');
     // v1.6.13 — 기본(h)→기준(h)(그 달 기준 시간 stdHours), 총합계(h)→인정(h)(시간외 제외 인정 근무시간)
-    const headers = statsTableHeaders(stdHours);
+    // v1.6.18 — 화면 정산표의 시간외 열만 '시간/분' 표기(CSV·엑셀 숫자 열은 statsTableHeaders 의 '시간외(h)' 그대로)
+    const headers = statsTableHeaders(stdHours).map(h => h === '시간외(h)' ? '시간외' : h);
     headers.forEach(h => {
       const th = document.createElement('th'); th.textContent = h;
       if (h === '기준(h)') th.title = `그 달 기준 시간 ${stdHours}h — 인정(h)과 비교하는 기준`;
-      if (h === '시간외(h)') th.title = '시간외근무 시간 — 인정(h)에는 포함하지 않음';
+      if (h === '시간외') th.title = '시간외근무 시간 — 인정(h)에는 포함하지 않음 · 시간/분 표기(예: 15분, 1시간 30분)';
       if (h === '인정(h)') th.title = '기본 근무 인정 시간 합계 (시간외 제외)';
       if (h === `초과(${stdHours}h+)`) th.title = '인정(h) − 기준(h)';
       hr.appendChild(th);
@@ -2813,7 +2839,7 @@
         '__EMPNO__',
         `${st.workDays}일`,
         `${stdHours}`,
-        `${st.otHours}`,
+        formatOtKo(st.otHours),
         `${st.totalHours}`,
         `${formatHours2(st.nightHours)}`,
         `${formatHours2(st.statutoryHours)}`,
@@ -2916,7 +2942,7 @@
 
     const summaryEl = document.getElementById('statsSummary');
     if (summaryEl) {
-      summaryEl.textContent = `${ymLabel} 합계 · ${members.length}명 · 총 시간 ${sumTotal}h · 시간외 ${sumOt}h · 통상야근 ${formatHours2(sumNight)}h · 법정 ${formatHours2(sumStat)}h · 휴일 ${sumWeekend}h · 초과 ${sumOvertime}h`;
+      summaryEl.textContent = `${ymLabel} 합계 · ${members.length}명 · 총 시간 ${sumTotal}h · 시간외 ${formatOtKo(sumOt)} · 통상야근 ${formatHours2(sumNight)}h · 법정 ${formatHours2(sumStat)}h · 휴일 ${sumWeekend}h · 초과 ${sumOvertime}h`;
     }
   }
 
@@ -3310,7 +3336,7 @@
     const raw = String(hours === null || hours === undefined ? '' : hours).trim();
     if (raw === '') return { ok: true, cleared: true, hours: 0 };
     const h = Number(raw);
-    if (!isFinite(h) || h < 0) return { ok: false, message: '시간외 시간은 0 이상의 숫자로 입력해 주세요 (예: 0.25)' };
+    if (!isFinite(h) || h < 0) return { ok: false, message: '시간외 시간은 0 이상의 숫자로 입력해 주세요 (예: 0.25 = 15분)' };
     if (h === 0) return { ok: true, cleared: true, hours: 0 };
     return { ok: true, cleared: false, hours: h };
   }
@@ -3337,6 +3363,7 @@
     const existingOt = ots[`${member.id}_${dateStr}`];
     document.getElementById('pickerOtHours').value = existingOt ? String(existingOt.hours) : '';
     document.getElementById('pickerOtNote').value = existingOt && existingOt.note ? existingOt.note : '';
+    updatePickerOtHint();
 
     const parts = dateStr.split('-');
     const dt = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
@@ -4780,7 +4807,7 @@
       const key = `${m.id}_${dateStr}`;
       const code = shifts[key] || '';
       const ot = ots[key];
-      const otTxt = (ot && Number(ot.hours) > 0) ? `(+${ot.hours}h)` : '';
+      const otTxt = (ot && Number(ot.hours) > 0) ? `(+${formatOtKo(ot.hours)})` : '';
       const label = `${m.name}${otTxt}`;
       if (!code) {
         unassigned.push(label);
@@ -5407,13 +5434,32 @@
       closePicker();
     }
   });
+  // v1.6.18 — 피커 시간외 보조 안내: 입력한 시간(h)이 몇 시간/분인지 바로 보여 준다(예: 1.5 = 1시간 30분).
+  //   버튼 라벨만 시간/분이고 data-ot 값·입력칸 step=0.25 는 숫자 그대로다.
+  const OT_HINT_EXAMPLES = '예: 0.25 = 15분 · 0.5 = 30분 · 1.5 = 1시간 30분';
+  function updatePickerOtHint() {
+    const el = document.getElementById('pickerOtHint');
+    if (!el) return;
+    const inp = document.getElementById('pickerOtHours');
+    const raw = String(inp && inp.value != null ? inp.value : '').trim();
+    const n = Number(raw);
+    if (raw === '' || !isFinite(n) || n < 0) {
+      el.textContent = OT_HINT_EXAMPLES;
+      el.classList.remove('has');
+      return;
+    }
+    el.textContent = `${raw} = ${formatOtKo(n)}`;
+    el.classList.add('has');
+  }
   document.querySelectorAll('.ot-quick').forEach(btn => {
     btn.addEventListener('click', () => {
       const v = btn.dataset.ot;
       document.getElementById('pickerOtHours').value = v === '0' ? '' : v;
       if (v === '0') document.getElementById('pickerOtNote').value = '';
+      updatePickerOtHint();
     });
   });
+  document.getElementById('pickerOtHours').addEventListener('input', updatePickerOtHint);
   document.getElementById('saveOtOnlyBtn').addEventListener('click', () => {
     if (!pickerTarget) return;
     const res = setCellOvertime(pickerTarget.memberId, pickerTarget.dateStr, document.getElementById('pickerOtHours').value, document.getElementById('pickerOtNote').value);
