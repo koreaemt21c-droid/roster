@@ -1,6 +1,11 @@
 /*!
- * 서울대학교병원 응급구조사 근무표 — 안드로이드 클라우드 동기화 어댑터 (offline-shim.js) v1.6.14
+ * 서울대학교병원 응급구조사 근무표 — 안드로이드 클라우드 동기화 어댑터 (offline-shim.js) v1.6.15
  * ---------------------------------------------------------------------------
+ * [v1.6.15] 🗂️ 원티드 기타(무급·0h, 내용+시간 필수) — api/wanted/save 검증 + 팀원 저장 필드
+ *   · `기타` 허용 코드 추가(OFF + 한글 21종 + 기타). 내용(reason) + 시작·종료 시간(startTime·endTime) 필수.
+ *   · 무급(0h)이라 근무시간·인정시간·시간외에 합산하지 않고 OFF 월 한도에도 포함하지 않는다.
+ *   · 저장 항목: code · note(=내용) · reason · startTime · endTime · time("HH:MM~HH:MM") · unpaid(true) · hours(0).
+ *   · /roster/wanted 기존 규칙 그대로 — Firebase 콘솔 규칙 수정 0.
  * [v1.6.14] 🔒 월별 근무표 잠금 — roster_v2_locks → Firebase /roster/roster_locks
  *   · locks[YYYY-MM] = { locked, updatedAt, updatedBy } · 기본 {} → 모든 달 잠금 없음.
  *   · (index.html) 대표·지정 관리자만 전체 근무표 탭에서 이 달을 잠그고/해제(1단계 확인 시트).
@@ -107,7 +112,7 @@
 (function () {
   'use strict';
 
-  var APP_VERSION = '1.6.14';
+  var APP_VERSION = '1.6.15';
   var registerInFlight = {};   /* 가입 요청이 진행 중인 uid — 중복 클릭으로 두 번째 요청이 끼어들지 못하게 막는다(v1.6.6) */
   var CLOUD_BASE = 'https://snuh-ems-roster-default-rtdb.asia-southeast1.firebasedatabase.app';
   var PROJECT_ID = 'snuh-ems-roster';
@@ -1936,8 +1941,9 @@
    *    /roster/wanted 로 직접 PATCH 한다(RTDB 규칙이 허용할 때만 성공, 아니면 403 안내)
    *  - 미로그인·미승인: 403
    * =================================================================== */
-  var WANTED_CODES = ['연차', '돌봄', '무급돌봄', '생휴', '교육', '필교', '교연', '연수', '훈련', '무급훈련', '예비군', '출장', '검진', '헌혈', '응보', '학회', '방보', '방훈', '민방위', '장기재직', '임신동행'];
+  var WANTED_CODES = ['연차', '돌봄', '무급돌봄', '생휴', '교육', '필교', '교연', '연수', '훈련', '무급훈련', '예비군', '출장', '검진', '헌혈', '응보', '학회', '방보', '방훈', '민방위', '장기재직', '임신동행', '기타'];
   var WANTED_EXCLUDED_CODES = ['병가', '병가OFF', '리오', '청가', '무급', 'D', 'E', 'N', '9', '10', '11', '12', '9A', '10A', '11A', '12P'];
+  var WANTED_ETC_CODE = '기타';   /* v1.6.15 — 무급(0h), 내용+시간 필수, OFF 월 한도 미포함 */
 
   function wantedKstToday() {
     try {
@@ -1965,6 +1971,9 @@
     var memberId = String(body.memberId || '').trim().slice(0, 60);
     var code = String(body.code || '').trim();
     var note = String(body.note || '').trim().slice(0, 200);
+    var reason = String(body.reason || '').trim().slice(0, 200);          /* v1.6.15 — 기타 내용 */
+    var startTime = String(body.startTime || '').trim();                  /* v1.6.15 — 기타 시작 HH:MM */
+    var endTime = String(body.endTime || '').trim();                      /* v1.6.15 — 기타 종료 HH:MM */
     var existingCode = String(body.existingCode || '').trim();
     var zoneConfirmed = body.zoneConfirmed === true;
 
@@ -2003,6 +2012,26 @@
       if (code !== 'OFF' && WANTED_CODES.indexOf(code) < 0) {
         return jsonResponse({ ok: false, error: 'code_not_allowed', message: '원티드로 신청할 수 없는 코드예요.' }, 400);
       }
+    }
+
+    /* ②-b v1.6.15 — 기타(무급·0h): 내용 + 시작·종료 시간 필수. 무급(0h)이라 OFF 한도와 무관. */
+    var etcTime = '';
+    if (code === WANTED_ETC_CODE) {
+      if (!reason) reason = note;   /* 하위 호환: note 에 담겨 오면 내용으로 읽는다 */
+      if (!reason) {
+        return jsonResponse({ ok: false, error: 'etc_reason_required', message: '기타 내용을 입력해 주세요.' }, 400);
+      }
+      if (!startTime || !endTime) {
+        return jsonResponse({ ok: false, error: 'etc_time_required', message: '시작 시간과 종료 시간을 모두 입력해 주세요.' }, 400);
+      }
+      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(startTime) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(endTime)) {
+        return jsonResponse({ ok: false, error: 'etc_time_invalid', message: '시간은 HH:MM 형식으로 입력해 주세요.' }, 400);
+      }
+      if (startTime >= endTime) {
+        return jsonResponse({ ok: false, error: 'etc_time_range', message: '종료 시간은 시작 시간보다 늦어야 해요.' }, 400);
+      }
+      etcTime = startTime + '~' + endTime;
+      note = reason;   /* 기존 note 필드에도 내용을 넣어 하위 호환 유지 */
     }
 
     /* v1.6.13 — app.py 와 같은 offLimit 검증: 없으면 2, 비정수·비숫자('abc' 등)는 400 invalid_off_limit */
@@ -2062,11 +2091,14 @@
       if (!zoneConfirmed) {
         return jsonResponse({ ok: false, error: 'zone_unconfirmed', message: '관리자 구역 확정 대기 중이에요.' }, 409);
       }
-      return saveWantedEntryAsMember(body, month, dateStr, memberId, code, note, offLimit, start, end);
+      return saveWantedEntryAsMember(body, month, dateStr, memberId, code, note, offLimit, start, end, reason, startTime, endTime, etcTime);
     }
 
     return jsonResponse({
       ok: true, allowed: true, month: month, memberId: memberId, dateStr: dateStr, code: code, note: note,
+      reason: (code === WANTED_ETC_CODE ? reason : ''), startTime: (code === WANTED_ETC_CODE ? startTime : ''),
+      endTime: (code === WANTED_ETC_CODE ? endTime : ''), time: etcTime,
+      unpaid: (code === WANTED_ETC_CODE), hours: (code === WANTED_ETC_CODE ? 0 : null),
       offLimit: offLimit, startDate: start, endDate: end, deadlineDate: end,
       adminBypass: adminBypass, actor: (s && s.name) || '관리자'
     });
@@ -2074,14 +2106,23 @@
 
   /* 일반 팀원의 신청: 검증을 통과했으면 이 핸들러가 /roster/wanted 로 직접 저장한다.
      RTDB 규칙이 /roster/wanted 팀원 쓰기를 허용하지 않으면 403 + 안내 문구를 돌려준다. */
-  function saveWantedEntryAsMember(body, month, dateStr, memberId, code, note, offLimit, start, end) {
+  function saveWantedEntryAsMember(body, month, dateStr, memberId, code, note, offLimit, start, end, reason, startTime, endTime, etcTime) {
     var store = readJson(DATA_PREFIX + 'wanted', {});
     if (!store || typeof store !== 'object' || Array.isArray(store)) store = {};
     var cur = (store[month] && typeof store[month] === 'object' && !Array.isArray(store[month])) ? store[month] : {};
     var entries = (cur.entries && typeof cur.entries === 'object' && !Array.isArray(cur.entries)) ? cur.entries : {};
     var mine = (entries[memberId] && typeof entries[memberId] === 'object') ? Object.assign({}, entries[memberId]) : {};
     if (code) {
-      mine[dateStr] = { code: code, note: note || '', updatedAt: nowIso(), updatedBy: (state.session && state.session.name) || '' };
+      var entry = { code: code, note: note || '', updatedAt: nowIso(), updatedBy: (state.session && state.session.name) || '' };
+      if (code === WANTED_ETC_CODE) {
+        entry.reason = reason || note || '';
+        entry.startTime = startTime || '';
+        entry.endTime = endTime || '';
+        entry.time = etcTime || (startTime + '~' + endTime);
+        entry.unpaid = true;
+        entry.hours = 0;
+      }
+      mine[dateStr] = entry;
     } else {
       delete mine[dateStr];
     }
@@ -2100,6 +2141,9 @@
       setSyncState('ok');
       return jsonResponse({
         ok: true, allowed: true, month: month, memberId: memberId, dateStr: dateStr, code: code, note: note,
+        reason: (code === WANTED_ETC_CODE ? reason : ''), startTime: (code === WANTED_ETC_CODE ? startTime : ''),
+        endTime: (code === WANTED_ETC_CODE ? endTime : ''), time: etcTime,
+        unpaid: (code === WANTED_ETC_CODE), hours: (code === WANTED_ETC_CODE ? 0 : null),
         offLimit: offLimit, startDate: start, endDate: end, deadlineDate: end,
         adminBypass: false, actor: (state.session && state.session.name) || ''
       });

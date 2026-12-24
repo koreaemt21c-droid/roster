@@ -662,6 +662,70 @@
   .input.input-error { border-color: var(--danger) !important; outline: 2px solid rgba(220, 38, 38, 0.25); }
   .wanted-reason-label { font-size: 12.5px; font-weight: 700; margin-bottom: 6px; display: block; }
   .wanted-pick-btn { min-height: 44px; }
+  /* v1.6.15 — 🗂️ 원티드 기타(0h, 내용+시간) · 항목 설명 */
+  .wanted-pick-desc {
+    margin-top: 8px; padding: 7px 10px; border-radius: 8px;
+    border: 1px solid var(--border); background: var(--surface-alt);
+    font-size: 12px; font-weight: 700; line-height: 1.45; color: var(--text-muted);
+    min-height: 34px;
+  }
+  .wanted-pick-desc.has { color: var(--text); border-color: var(--edit-border); background: var(--edit-bg); }
+  .wanted-etc-panel {
+    margin-top: 12px; padding: 10px 12px 12px; border-radius: 10px;
+    border: 1px solid var(--border); background: var(--surface-alt);
+  }
+  .wanted-etc-panel.hidden { display: none; }
+  .wanted-etc-head { margin-bottom: 10px; }
+  .wanted-etc-badge {
+    display: inline-block; padding: 3px 9px; border-radius: 999px;
+    background: #e5e7eb; color: #374151; font-size: 12px; font-weight: 800; margin-bottom: 6px;
+  }
+  .wanted-etc-desc { font-size: 11.5px; line-height: 1.5; color: var(--text-muted); }
+  .wanted-etc-time-row { display: flex; align-items: center; gap: 8px; }
+  .wanted-etc-time { flex: 1 1 0; min-width: 0; }
+  .wanted-etc-tilde { flex: 0 0 auto; font-weight: 800; color: var(--text-muted); }
+  .wanted-cell-etc { border: 1px dashed #9ca3af; font-weight: 800; }
+  .wanted-etc-tag {
+    position: absolute; top: 1px; right: 2px; font-size: 8px; font-weight: 800; line-height: 1;
+    padding: 1px 2px; border-radius: 4px; background: #e5e7eb; color: #374151; pointer-events: none;
+  }
+  .wanted-sum-etc { font-size: 10px; font-weight: 700; color: var(--text-muted); }
+  .wanted-sum-etc.has { color: #374151; }
+  .wanted-etc-legend { font-weight: 700; color: var(--text); }
+  .wanted-code-guide { margin-top: 10px; }
+  .wanted-code-guide-title { cursor: pointer; font-size: 12.5px; font-weight: 800; color: var(--text); padding: 6px 0; }
+  .wanted-code-guide-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 4px; }
+  .wanted-guide-item { border: 1px solid var(--border); border-radius: 8px; padding: 6px 7px; background: var(--surface-alt); min-width: 0; }
+  .wanted-guide-top { display: flex; align-items: center; justify-content: space-between; gap: 4px; margin-bottom: 2px; }
+  .wanted-guide-chip { display: inline-block; padding: 1px 6px; border-radius: 6px; font-size: 11.5px; font-weight: 800; }
+  .wanted-guide-hours { font-family: var(--font-mono); font-size: 10px; font-weight: 700; color: var(--text-muted); white-space: nowrap; }
+  .wanted-guide-hours.unpaid { color: #b45309; }
+  .wanted-guide-desc { font-size: 11px; line-height: 1.4; color: var(--text-muted); word-break: keep-all; overflow-wrap: anywhere; }
+  /* v1.6.15 — 관리자 전용 '신청 사유 · 기타 기록' 통합 목록 */
+  .wanted-records { margin-top: 12px; padding: 10px 12px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-alt); }
+  .wanted-records.hidden { display: none; }
+  .wanted-records-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; gap: 6px; }
+  .wanted-records-title { font-size: 13px; font-weight: 800; color: var(--text); }
+  .wanted-records-count {
+    display: inline-block; margin-left: 4px; padding: 1px 7px; border-radius: 999px;
+    background: var(--edit-bg); color: var(--edit-text); border: 1px solid var(--edit-border);
+    font-size: 11px; font-weight: 800; vertical-align: middle;
+  }
+  .wanted-records-list { display: flex; flex-direction: column; gap: 6px; }
+  .wanted-rec-empty { font-size: 12px; color: var(--text-muted); padding: 6px 2px; }
+  .wanted-rec-item { border: 1px solid var(--border); border-radius: 8px; background: var(--surface); padding: 7px 9px; }
+  .wanted-rec-top { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; margin-bottom: 3px; }
+  .wanted-rec-date { font-family: var(--font-mono); font-size: 11.5px; font-weight: 800; color: var(--text); }
+  .wanted-rec-who { font-size: 11.5px; font-weight: 700; color: var(--text-muted); }
+  .wanted-rec-chip { display: inline-block; padding: 1px 6px; border-radius: 6px; font-size: 11px; font-weight: 800; }
+  .wanted-rec-time { font-family: var(--font-mono); font-size: 11px; font-weight: 800; color: var(--text); }
+  .wanted-rec-text { font-size: 12.5px; line-height: 1.45; color: var(--text); word-break: break-word; white-space: pre-wrap; }
+  @media (prefers-color-scheme: dark) {
+    .wanted-etc-badge, .wanted-etc-tag { background: rgba(148,163,184,0.28); color: #e2e8f0; }
+    .wanted-cell-etc { border-color: #94a3b8; }
+    .wanted-sum-etc.has { color: #e2e8f0; }
+    .wanted-guide-hours.unpaid { color: #fbbf24; }
+  }
 
   .bottom-dock {
     position: fixed;
@@ -1162,6 +1226,17 @@
         <table class="roster-table wanted-table" id="wantedTable"></table>
       </div>
       <div class="card-desc wanted-legend" id="wantedLegend"></div>
+      <div class="card-desc wanted-legend wanted-etc-legend" id="wantedEtcLegend">기타 — 회의·점검 등 내용과 시간 기록</div>
+      <details class="wanted-code-guide" id="wantedCodeGuide">
+        <summary class="wanted-code-guide-title">📖 원티드 항목 설명 보기 (22종)</summary>
+        <div class="wanted-code-guide-grid" id="wantedCodeGuideGrid" role="list" aria-label="원티드 항목 설명"></div>
+      </details>
+      <div class="wanted-records admin-only hidden" id="wantedRecordsBox">
+        <div class="wanted-records-head">
+          <div class="wanted-records-title">📝 신청 사유 · 기타 기록 <span class="wanted-records-count" id="wantedRecordsCount">0건</span></div>
+        </div>
+        <div class="wanted-records-list" id="wantedRecordsList"></div>
+      </div>
     </section>
 
     <section id="tab-calendar" class="card">
@@ -1455,7 +1530,23 @@
     </div>
     <div class="card-desc" id="wantedPickerDesc" style="margin-bottom:8px;"></div>
     <div class="picker-grid" id="wantedPickerGrid"></div>
-    <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);">
+    <div class="wanted-pick-desc" id="wantedPickDesc" role="status">코드를 누르면 항목 설명이 여기에 표시돼요.</div>
+    <div class="wanted-etc-panel hidden" id="wantedEtcPanel" role="group" aria-label="기타 내용과 시간 입력">
+      <div class="wanted-etc-head">
+        <div class="wanted-etc-badge" id="wantedEtcBadge">기타</div>
+        <div class="wanted-etc-desc" id="wantedEtcDesc">회의·점검 등 내용과 시간 기록</div>
+      </div>
+      <label class="wanted-reason-label" for="wantedEtcReasonInput">📝 내용 (필수)</label>
+      <input class="input" type="text" id="wantedEtcReasonInput" maxlength="120" placeholder="예) 회의, 점검 등" autocomplete="off">
+      <label class="wanted-reason-label" style="margin-top:10px;" for="wantedEtcStartInput">⏰ 시간 (필수 · 시작 ~ 종료)</label>
+      <div class="wanted-etc-time-row">
+        <input class="input wanted-etc-time" type="time" id="wantedEtcStartInput" aria-label="시작 시간">
+        <span class="wanted-etc-tilde" aria-hidden="true">~</span>
+        <input class="input wanted-etc-time" type="time" id="wantedEtcEndInput" aria-label="종료 시간">
+      </div>
+      <div class="wanted-reason-error hidden" id="wantedEtcError" role="alert"></div>
+    </div>
+    <div id="wantedNoteBlock" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);">
       <label class="wanted-reason-label" id="wantedReasonLabel" for="wantedNoteInput">📝 사유/메모 (OFF 선택 시 필수 · 그 외 선택)</label>
       <input class="input" type="text" id="wantedNoteInput" maxlength="120" placeholder="OFF 신청 사유 (필수) 또는 메모 (선택)">
       <div class="wanted-reason-hint hidden" id="wantedReasonHint" role="status"></div>
@@ -3307,10 +3398,41 @@
   // ---------- 🗓️ 원티드 신청 (월별) ----------
   const WANTED_KEY = 'roster_v2_wanted';
   const WANTED_DEFAULT_TARGET = '2027-02';
-  // 최종 화이트리스트: OFF + 한글 근무조건 전부(리오·병가·병가OFF·청가 제외) + 연수·민방위·장기재직·임신동행. 단독 무급·D·E·N·9·10·11·12·9A·10A·11A·12P·리오·병가·병가OFF·청가·결근 등은 미노출·서버 400.
-  const WANTED_CODES = ['연차', '돌봄', '무급돌봄', '생휴', '교육', '필교', '교연', '연수', '훈련', '무급훈련', '예비군', '출장', '검진', '헌혈', '응보', '학회', '방보', '방훈', '민방위', '장기재직', '임신동행'];
+  // 최종 화이트리스트: OFF + 한글 근무조건 전부(리오·병가·병가OFF·청가 제외) + 연수·민방위·장기재직·임신동행 + 기타(0h, v1.6.15). 단독 무급·D·E·N·9·10·11·12·9A·10A·11A·12P·리오·병가·병가OFF·청가·결근 등은 미노출·서버 400.
+  const WANTED_CODES = ['연차', '돌봄', '무급돌봄', '생휴', '교육', '필교', '교연', '연수', '훈련', '무급훈련', '예비군', '출장', '검진', '헌혈', '응보', '학회', '방보', '방훈', '민방위', '장기재직', '임신동행', '기타'];
+  const WANTED_ETC_CODE = '기타';
+  // v1.6.15 — 기타(0h): 회의·점검·행정 등 기존 근무코드에 없는 일정을 내용+시간으로 기록.
+  // 0h라 근무시간·인정시간·시간외에 합산하지 않고 OFF 월 한도에도 포함하지 않는다.
+  const WANTED_ETC_DESC = '회의·점검 등 내용과 시간 기록';
+  // v1.6.15 — 원티드 항목 설명 (OFF 제외: 한글 21종 + 기타 = 22종). 사용자 확정 문구(2026-12-24).
+  // 이 맵의 문구만 바꾸면 피커의 항목 설명 줄 · '항목 설명 보기' 목록에 그대로 반영된다.
+  // 이름 그대로가 명확한 항목(연차·무급돌봄·교육·연수·훈련·무급훈련·예비군·출장·학회·민방위·장기재직·임신동행)은 코드명 그대로 둔다.
+  const WANTED_CODE_DESC = {
+    '연차': '연차',
+    '돌봄': '가족돌봄휴가',
+    '무급돌봄': '가족돌봄휴가(무급)',
+    '생휴': '생리휴가',
+    '교육': '교육',
+    '필교': '필수교육',
+    '교연': '교육연수',
+    '연수': '연수',
+    '훈련': '훈련',
+    '무급훈련': '무급훈련',
+    '예비군': '예비군훈련',
+    '출장': '출장',
+    '검진': '건강검진',
+    '헌혈': '헌혈공가',
+    '응보': '응급구조사보수교육',
+    '학회': '학회',
+    '방보': '방사선비상진료요원보수교육',
+    '방훈': '방사선비상진료요원훈련',
+    '민방위': '민방위훈련',
+    '장기재직': '장기재직',
+    '임신동행': '임신동행',
+    '기타': '회의·점검 등 내용과 시간 기록'
+  };
   let wantedPickerTarget = null; // { memberId, dateStr, mk }
-  let wantedPendingCode = ''; // 'OFF' — 사유 입력 전에 OFF 버튼을 먼저 누른 대기 상태
+  let wantedPendingCode = ''; // 'OFF' — 사유 입력 전에 OFF 버튼을 먼저 누른 대기 / '기타' — 내용·시간 입력 전에 기타 버튼을 먼저 누른 대기
   let wantedZonePanelOpen = false;
   let wantedDatesDirty = false; // 관리자가 날짜 입력칸을 고치는 중이면 render 가 덮어쓰지 않게 보관
   let wantedDatesDirtyMonth = '';
@@ -3494,21 +3616,22 @@
 
   function memberWantedCounts(entries, memberId) {
     const e = (entries && entries[memberId]) || {};
-    let off = 0, other = 0;
+    let off = 0, other = 0, etc = 0;
     Object.keys(e).forEach(d => {
       const en = e[d];
       if (!en || !en.code) return;
-      if (en.code === 'OFF') off++; else other++;
+      if (en.code === 'OFF') off++;
+      else { other++; if (en.code === WANTED_ETC_CODE) etc++; }   // 기타는 OFF 한도에 포함하지 않는다
     });
-    return { off, other, total: off + other };
+    return { off, other, otherNonEtc: other - etc, etc, total: off + other };
   }
   function dateWantedCounts(entries, dateStr, memberIds) {
-    let total = 0, off = 0;
+    let total = 0, off = 0, etc = 0;
     (memberIds || Object.keys(entries || {})).forEach(mid => {
       const en = entries && entries[mid] && entries[mid][dateStr];
-      if (en && en.code) { total++; if (en.code === 'OFF') off++; }
+      if (en && en.code) { total++; if (en.code === 'OFF') off++; if (en.code === WANTED_ETC_CODE) etc++; }
     });
-    return { total, off };
+    return { total, off, etc };
   }
   function countOffExcluding(entries, memberId, dateStr) {
     const e = (entries && entries[memberId]) || {};
@@ -3517,9 +3640,41 @@
     return n;
   }
   function wantedCodeRule(rules, code) {
+    // v1.6.15 — 기타는 규칙 34종에 없는 별도 항목: 0h 회색 톤
+    if (code === WANTED_ETC_CODE) {
+      return { code: WANTED_ETC_CODE, label: '기타', hours: 0, nightHours: 0, start: '', end: '', bg: '#e5e7eb', fg: '#374151', darkBg: 'rgba(148,163,184,0.28)', darkFg: '#e2e8f0' };
+    }
     const found = (rules || []).find(r => r.code === code);
     if (found) return found;
     return { code, label: code, hours: 0, nightHours: 0, start: '', end: '', bg: '#fef9c3', fg: '#713f12', darkBg: 'rgba(234,179,8,0.25)', darkFg: '#fef08a' };
+  }
+  // v1.6.15 — 항목 설명(단일 WANTED_CODE_DESC 맵) · 기타 시간 검증
+  function wantedCodeDesc(code) {
+    if (!code) return '';
+    return WANTED_CODE_DESC[code] || '';
+  }
+  function wantedCodeDescLine(code) {
+    if (code === 'OFF') return 'OFF — 사유 입력 필수 · 1인당 월 최대 개수 안에서 신청';
+    const d = wantedCodeDesc(code);
+    return d && d !== code ? `${code} — ${d}` : code;
+  }
+  function setWantedPickDesc(code) {
+    const el = document.getElementById('wantedPickDesc');
+    if (!el) return;
+    if (!code) { el.textContent = '코드를 누르면 항목 설명이 여기에 표시돼요.'; el.classList.remove('has'); return; }
+    el.textContent = wantedCodeDescLine(code);
+    el.classList.add('has');
+  }
+  function wantedTimeValid(t) { return /^([01]\d|2[0-3]):[0-5]\d$/.test(String(t || '').trim()); }
+  function wantedEtcFieldsValid(reason, startTime, endTime) {
+    const r = String(reason == null ? '' : reason).trim();
+    const s = String(startTime == null ? '' : startTime).trim();
+    const en = String(endTime == null ? '' : endTime).trim();
+    if (!r) return { ok: false, error: '기타 내용을 입력해 주세요.', field: 'reason' };
+    if (!s || !en) return { ok: false, error: '시작 시간과 종료 시간을 모두 입력해 주세요.', field: !s ? 'start' : 'end' };
+    if (!wantedTimeValid(s) || !wantedTimeValid(en)) return { ok: false, error: '시간은 HH:MM 형식으로 입력해 주세요.', field: 'start' };
+    if (s >= en) return { ok: false, error: '종료 시간은 시작 시간보다 늦어야 해요.', field: 'end' };
+    return { ok: true, reason: r, startTime: s, endTime: en, time: `${s}~${en}` };
   }
 
   function resolveWantedAuthMember(members) {
@@ -3669,8 +3824,8 @@
     if (hint) {
       let msg;
       if (viewerModeDetected) msg = '🔒 보기 전용 화면이에요. 신청은 본인 로그인 후 본인 행에서만 할 수 있어요.';
-      else if (isAdmin) msg = '모든 팀원 행을 대리 수정할 수 있어요. 칸을 눌러 OFF·근무 인정 코드·사유를 입력하세요.';
-      else if (currentAuthUser) msg = '본인 행만 신청할 수 있어요. 칸을 눌러 OFF 또는 근무 인정 코드를 선택하세요.';
+      else if (isAdmin) msg = '모든 팀원 행을 대리 수정할 수 있어요. 칸을 눌러 OFF·근무 인정 코드·기타를 입력하세요.';
+      else if (currentAuthUser) msg = '본인 행만 신청할 수 있어요. 칸을 눌러 OFF·근무 인정 코드·기타를 선택하세요.';
       else msg = '로그인 후 본인 행만 신청할 수 있어요.';
       let suffix = '';
       if (isAdmin && !status.open) suffix = ` (관리자 편집 가능: ${wantedAdminStateLabel(status.state)})`;
@@ -3681,10 +3836,97 @@
     if (legend) {
       legend.textContent = `OFF는 1인당 월 최대 ${settings.offLimit}개까지 신청 가능하며 사유 입력이 필수예요. 그 외 원티드 코드: ${WANTED_CODES.join(', ')} · OFF* = 사유 입력됨 · 신청 차단일 ${settings.endDate} 23:59(KST)`;
     }
+    const etcLegend = document.getElementById('wantedEtcLegend');
+    if (etcLegend) etcLegend.textContent = '기타 — ' + WANTED_ETC_DESC;
+    renderWantedCodeGuide(rules);
 
     renderWantedAdminPanel(mk, store, md, status, members);
     renderWantedTable(mk, members, entries, rules, settings, status);
+    renderWantedRecords(mk, members, entries, rules);
     updateWantedTabVisibility();
+  }
+
+  // v1.6.15 — '항목 설명 보기'(접힌 details) 안 2열 컴팩트 목록: OFF 제외 21종 + 기타 = 22종
+  function renderWantedCodeGuide(rules) {
+    const grid = document.getElementById('wantedCodeGuideGrid');
+    if (!grid) return;
+    const rr = rules || getRules();
+    const sig = WANTED_CODES.map(c => c + '|' + wantedCodeDesc(c)).join('§');
+    if (grid.dataset.sig === sig && grid.children.length === WANTED_CODES.length) return;
+    grid.dataset.sig = sig;
+    grid.innerHTML = '';
+    WANTED_CODES.forEach(code => {
+      const rule = wantedCodeRule(rr, code);
+      const isEtc = code === WANTED_ETC_CODE;
+      const item = document.createElement('div');
+      item.className = 'wanted-guide-item' + (isEtc ? ' wanted-guide-etc' : '');
+      item.setAttribute('role', 'listitem');
+      item.dataset.code = code;
+      const top = document.createElement('div'); top.className = 'wanted-guide-top';
+      const chip = document.createElement('span'); chip.className = 'wanted-guide-chip'; chip.textContent = code;
+      applyChipStyle(chip, rule);
+      const hrs = document.createElement('span'); hrs.className = 'wanted-guide-hours' + (Number(rule.hours) > 0 ? '' : ' unpaid');
+      hrs.textContent = isEtc ? '0h' : (Number(rule.hours) > 0 ? `${rule.hours}h` : '0h');
+      top.append(chip, hrs);
+      const desc = document.createElement('div'); desc.className = 'wanted-guide-desc'; desc.textContent = wantedCodeDesc(code) || code;
+      item.append(top, desc);
+      grid.appendChild(item);
+    });
+  }
+
+  // v1.6.15 — 관리자 전용 '신청 사유 · 기타 기록': OFF 사유 + 기타 내용·시간을 날짜순으로 한 번에
+  function wantedRecordItems(mk, members, entries) {
+    const byId = new Map((members || []).map(m => [m.id, m]));
+    const memOrder = new Map((members || []).map((m, i) => [m.id, i]));
+    const items = [];
+    Object.keys(entries || {}).forEach(mid => {
+      const mem = byId.get(mid) || { name: mid, zone: '' };
+      const me = entries[mid] || {};
+      Object.keys(me).forEach(dateStr => {
+        const en = me[dateStr];
+        if (!en || !en.code) return;
+        const isEtc = en.code === WANTED_ETC_CODE;
+        const text = isEtc ? (en.reason || en.note || '') : (en.note || '');
+        if (!isEtc && !String(text).trim()) return;   // OFF 사유·메모가 빈 칸은 기록으로 세지 않는다
+        const t = isEtc ? (en.time || ((en.startTime && en.endTime) ? `${en.startTime}~${en.endTime}` : '')) : '';
+        items.push({ dateStr, memberId: mid, name: mem.name || '', zone: mem.zone || '', code: en.code, isEtc, time: t, text: String(text || '') });
+      });
+    });
+    items.sort((a, b) => (a.dateStr < b.dateStr ? -1 : a.dateStr > b.dateStr ? 1 : 0) || ((memOrder.get(a.memberId) || 0) - (memOrder.get(b.memberId) || 0)));
+    return items;
+  }
+  function renderWantedRecords(mk, members, entries, rules) {
+    const list = document.getElementById('wantedRecordsList');
+    const cntEl = document.getElementById('wantedRecordsCount');
+    if (!list) return;
+    if (!isAdmin) { list.innerHTML = ''; list.dataset.count = '0'; if (cntEl) cntEl.textContent = '0건'; return; }
+    const items = wantedRecordItems(mk, members, entries);
+    list.dataset.count = String(items.length);
+    if (cntEl) cntEl.textContent = `${items.length}건`;
+    list.innerHTML = '';
+    if (!items.length) {
+      const empty = document.createElement('div'); empty.className = 'wanted-rec-empty'; empty.textContent = '남긴 사유·기타 기록이 없습니다';
+      list.appendChild(empty);
+      return;
+    }
+    const mNum = parseInt(mk.slice(5, 7), 10);
+    items.forEach(it => {
+      const day = parseInt(it.dateStr.slice(8, 10), 10);
+      const dt = new Date(parseInt(mk.slice(0, 4), 10), mNum - 1, day);
+      const row = document.createElement('div');
+      row.className = 'wanted-rec-item';
+      row.dataset.date = it.dateStr; row.dataset.memberId = it.memberId; row.dataset.code = it.code;
+      const top = document.createElement('div'); top.className = 'wanted-rec-top';
+      const dEl = document.createElement('span'); dEl.className = 'wanted-rec-date'; dEl.textContent = `${mNum}/${day}(${WEEKDAYS[dt.getDay()]})`;
+      const wEl = document.createElement('span'); wEl.className = 'wanted-rec-who'; wEl.textContent = `${it.name} · ${it.zone || '-'}`;
+      const cEl = document.createElement('span'); cEl.className = 'wanted-rec-chip'; cEl.textContent = it.code;
+      applyChipStyle(cEl, wantedCodeRule(rules || getRules(), it.code));
+      top.append(dEl, wEl, cEl);
+      if (it.isEtc) { const tEl = document.createElement('span'); tEl.className = 'wanted-rec-time'; tEl.textContent = it.time || '-'; top.append(tEl); }
+      const tx = document.createElement('div'); tx.className = 'wanted-rec-text'; tx.textContent = it.text || '(내용 없음)';
+      row.append(top, tx);
+      list.appendChild(row);
+    });
   }
 
   function renderWantedAdminPanel(mk, store, md, status, members) {
@@ -3888,8 +4130,11 @@
       offDiv.className = 'wanted-sum-off' + (offOver ? ' over-limit' : '');
       offDiv.textContent = offOver ? `OFF ${cntSelf.off}/${settings.offLimit} (한도 초과)` : `OFF ${cntSelf.off}/${settings.offLimit}`;
       if (offOver) offDiv.title = `OFF ${cntSelf.off}개로 한도 ${settings.offLimit}개를 초과했어요`;
-      const othDiv = document.createElement('div'); othDiv.className = 'wanted-sum-other'; othDiv.textContent = `연차/기타 ${cntSelf.other}`;
-      sumTd.append(offDiv, othDiv);
+      const othDiv = document.createElement('div'); othDiv.className = 'wanted-sum-other'; othDiv.textContent = `그 외 신청 ${cntSelf.otherNonEtc}`;
+      const etcDiv = document.createElement('div'); etcDiv.className = 'wanted-sum-etc' + (cntSelf.etc > 0 ? ' has' : ''); etcDiv.textContent = `기타 ${cntSelf.etc}`;
+      sumTd.dataset.otherNonEtcCount = String(cntSelf.otherNonEtc);
+      sumTd.dataset.etcCount = String(cntSelf.etc);
+      sumTd.append(offDiv, othDiv, etcDiv);
       tr.append(zTd, nTd, sumTd);
 
       const meEntries = entries[mem.id] || {};
@@ -3908,9 +4153,18 @@
         const chip = document.createElement('div');
         chip.className = 'shift-cell wanted-cell' + (code ? '' : ' shift-empty');
         if (code) {
-          chip.textContent = code === 'OFF' ? (entry.note ? 'OFF*' : 'OFF') : code;
-          applyChipStyle(chip, wantedCodeRule(rules, code));
-          if ((isAdmin || (authMe && authMe.id === mem.id)) && entry.note) chip.title = entry.note;
+          if (code === WANTED_ETC_CODE) {
+            chip.textContent = '기타';
+            chip.classList.add('wanted-cell-etc');
+            applyChipStyle(chip, wantedCodeRule(rules, code));
+            const etcR = entry.reason || entry.note || '';
+            const etcT = entry.time || ((entry.startTime && entry.endTime) ? `${entry.startTime}~${entry.endTime}` : '');
+            if (isAdmin || (authMe && authMe.id === mem.id)) chip.title = `기타${etcR ? ` · ${etcR}` : ''}${etcT ? ` · ${etcT}` : ''}`;
+          } else {
+            chip.textContent = code === 'OFF' ? (entry.note ? 'OFF*' : 'OFF') : code;
+            applyChipStyle(chip, wantedCodeRule(rules, code));
+            if ((isAdmin || (authMe && authMe.id === mem.id)) && entry.note) chip.title = entry.note;
+          }
         } else {
           chip.textContent = (rowEditable && (status.open || isAdmin)) ? '+' : '';
         }
@@ -3943,14 +4197,37 @@
     const offCount = memberWantedCounts(entries, member.id).off;
     const limit = md.settings.offLimit;
     const adminEditNote = (isAdmin && !status.open) ? ` · 🔓 관리자 편집 (${wantedAdminStateLabel(status.state)})` : '';
-    document.getElementById('wantedPickerDesc').textContent = `현재 신청: ${curCode ? curCode : '없음'}${cur && cur.note ? ` · ${curCode === 'OFF' ? '사유' : '메모'}: ${cur.note}` : ''} · 이번 달 OFF ${offCount}/${limit}${offCount > limit ? ' (한도 초과)' : ''}${adminEditNote}`;
+    const curIsEtc = curCode === WANTED_ETC_CODE;
+    const curEtcReason = cur ? (cur.reason || cur.note || '') : '';
+    const curEtcTime = cur ? (cur.time || ((cur.startTime && cur.endTime) ? `${cur.startTime}~${cur.endTime}` : '')) : '';
+    const curDesc = curCode
+      ? (curIsEtc
+        ? `기타${curEtcReason ? ` · 내용: ${curEtcReason}` : ''}${curEtcTime ? ` · 시간: ${curEtcTime}` : ''}`
+        : `${curCode}${cur && cur.note ? ` · ${curCode === 'OFF' ? '사유' : '메모'}: ${cur.note}` : ''}`)
+      : '없음';
+    document.getElementById('wantedPickerDesc').textContent = `현재 신청: ${curDesc} · 이번 달 OFF ${offCount}/${limit}${offCount > limit ? ' (한도 초과)' : ''}${adminEditNote}`;
 
     const noteInput = document.getElementById('wantedNoteInput');
     resetWantedPickerState();
-    noteInput.value = cur && cur.note ? cur.note : '';
+    noteInput.value = cur && cur.note && !curIsEtc ? cur.note : '';
     clearWantedReasonError();
-    markWantedReasonRequired(curCode === 'OFF');
-    setWantedSaveButtonMode(curCode === 'OFF');
+    const etcReasonEl = document.getElementById('wantedEtcReasonInput');
+    const etcStartEl = document.getElementById('wantedEtcStartInput');
+    const etcEndEl = document.getElementById('wantedEtcEndInput');
+    if (etcReasonEl) etcReasonEl.value = curIsEtc ? curEtcReason : '';
+    if (etcStartEl) etcStartEl.value = curIsEtc ? (cur.startTime || (cur.time ? String(cur.time).split('~')[0] : '') || '') : '';
+    if (etcEndEl) etcEndEl.value = curIsEtc ? (cur.endTime || (cur.time ? String(cur.time).split('~')[1] : '') || '') : '';
+    clearWantedEtcError();
+    if (curIsEtc) {
+      showWantedEtcPanel(true);
+      markWantedEtcButtonSelected(true);
+      setWantedSaveButtonMode('etc');
+    } else {
+      showWantedEtcPanel(false);
+      markWantedReasonRequired(curCode === 'OFF');
+      setWantedSaveButtonMode(curCode === 'OFF' ? 'off' : 'normal');
+    }
+    setWantedPickDesc(curCode || null);
 
     const grid = document.getElementById('wantedPickerGrid');
     grid.innerHTML = '';
@@ -3968,7 +4245,10 @@
     const offUsedForDisplay = curCode === 'OFF' ? offCount : existingOffExcluding;
     offS.textContent = limit <= 0 ? '최대 0개' : (offUsedForDisplay > limit ? `${offUsedForDisplay}/${limit} 한도 초과` : `${offUsedForDisplay}/${limit} 사용`);
     offBtn.append(offT, offS);
+    offBtn.title = wantedCodeDescLine('OFF');
     offBtn.addEventListener('click', () => attemptWantedPick('OFF'));
+    offBtn.addEventListener('pointerenter', () => setWantedPickDesc('OFF'));
+    offBtn.addEventListener('focus', () => setWantedPickDesc('OFF'));
     grid.appendChild(offBtn);
 
     WANTED_CODES.forEach(code => {
@@ -3980,8 +4260,12 @@
       applyChipStyle(btn, rr);
       const t = document.createElement('span'); t.textContent = code;
       const s = document.createElement('span'); s.className = 'picker-sub';
-      s.textContent = (code === '생휴' || code === '무급돌봄' || code === '무급훈련') ? '무급' : ((rr && Number(rr.hours) > 0) ? `${rr.hours}h` : '휴가');
+      s.textContent = code === WANTED_ETC_CODE ? '0h' : ((code === '생휴' || code === '무급돌봄' || code === '무급훈련') ? '무급' : ((rr && Number(rr.hours) > 0) ? `${rr.hours}h` : '휴가'));
       btn.append(t, s);
+      btn.title = wantedCodeDescLine(code);
+      btn.setAttribute('aria-label', wantedCodeDescLine(code));
+      btn.addEventListener('pointerenter', () => setWantedPickDesc(code));
+      btn.addEventListener('focus', () => setWantedPickDesc(code));
       // v1.6.13 — 이미 신청된 코드도 피커를 열 때 선택 표시(테두리·aria-pressed)를 보여 준다
       btn.setAttribute('aria-pressed', curCode === code ? 'true' : 'false');
       if (curCode === code) { btn.dataset.selected = '1'; btn.classList.add('is-selected'); }
@@ -3997,13 +4281,42 @@
     if (input) input.required = !!required;
     if (label) label.textContent = required ? '📝 OFF 신청 사유 (필수)' : '📝 사유/메모 (OFF 선택 시 필수 · 그 외 선택)';
   }
-  // 저장 버튼 모드 — OFF 선택(대기 포함)일 때는 'OFF 저장'(강조), 그 외에는 '메모만 저장'
-  function setWantedSaveButtonMode(isOffSave) {
+  // 저장 버튼 모드 — OFF 대기 'OFF 저장', 기타 대기 '기타 저장'(강조), 그 외 '메모만 저장'
+  function setWantedSaveButtonMode(mode) {
     const btn = document.getElementById('wantedSaveNoteBtn');
     if (!btn) return;
-    btn.textContent = isOffSave ? 'OFF 저장' : '메모만 저장';
-    btn.classList.toggle('btn-primary', !!isOffSave);
-    btn.dataset.mode = isOffSave ? 'off' : 'normal';
+    const isOff = mode === true || mode === 'off';
+    const isEtc = mode === 'etc';
+    btn.textContent = isOff ? 'OFF 저장' : (isEtc ? '기타 저장' : '메모만 저장');
+    btn.classList.toggle('btn-primary', isOff || isEtc);
+    btn.dataset.mode = isEtc ? 'etc' : (isOff ? 'off' : 'normal');
+  }
+  function showWantedEtcPanel(show) {
+    const panel = document.getElementById('wantedEtcPanel');
+    const noteBlock = document.getElementById('wantedNoteBlock');
+    if (panel) panel.classList.toggle('hidden', !show);
+    if (noteBlock) noteBlock.classList.toggle('hidden', !!show);
+  }
+  function markWantedEtcButtonSelected(selected) {
+    const etcBtn = document.querySelector('#wantedPickerGrid [data-code="기타"]');
+    if (!etcBtn) return;
+    etcBtn.classList.toggle('is-selected', !!selected);
+    etcBtn.setAttribute('aria-pressed', selected ? 'true' : 'false');
+    if (selected) etcBtn.dataset.selected = '1'; else etcBtn.removeAttribute('data-selected');
+  }
+  function clearWantedEtcError() {
+    const err = document.getElementById('wantedEtcError');
+    if (err) { err.textContent = ''; err.classList.add('hidden'); }
+    ['wantedEtcReasonInput', 'wantedEtcStartInput', 'wantedEtcEndInput'].forEach(id => {
+      const el = document.getElementById(id); if (el) el.classList.remove('input-error');
+    });
+  }
+  function showWantedEtcError(msg, field) {
+    const err = document.getElementById('wantedEtcError');
+    if (err) { err.textContent = msg; err.classList.remove('hidden'); }
+    const map = { reason: 'wantedEtcReasonInput', start: 'wantedEtcStartInput', end: 'wantedEtcEndInput' };
+    const el = document.getElementById(map[field] || 'wantedEtcReasonInput');
+    if (el) { el.classList.add('input-error'); try { el.focus(); } catch (e) {} }
   }
   function setWantedReasonHint(msg) {
     const hint = document.getElementById('wantedReasonHint');
@@ -4018,14 +4331,17 @@
     offBtn.setAttribute('aria-pressed', selected ? 'true' : 'false');
     if (selected) offBtn.dataset.selected = '1'; else offBtn.removeAttribute('data-selected');
   }
-  // 피커의 OFF 대기(선택) 상태만 취소한다 — 다른 코드 선택·피커 열기/닫기할 때 사용
+  // 피커의 OFF·기타 대기(선택) 상태를 취소한다 — 다른 코드 선택·피커 열기/닫기할 때 사용
   function cancelWantedOffPending() {
     wantedPendingCode = '';
     markWantedOffButtonSelected(false);
+    markWantedEtcButtonSelected(false);
     markWantedReasonRequired(false);
     setWantedReasonHint('');
-    setWantedSaveButtonMode(false);
+    setWantedSaveButtonMode('normal');
     clearWantedReasonError();
+    clearWantedEtcError();
+    showWantedEtcPanel(false);
   }
   function resetWantedPickerState() {
     cancelWantedOffPending();
@@ -4063,6 +4379,35 @@
     const curCode = cur && cur.code ? cur.code : '';
     const limit = md.settings.offLimit;
     const note = (document.getElementById('wantedNoteInput').value || '').trim();
+    setWantedPickDesc(code);
+    // v1.6.15 — 기타(0h): 버튼을 누르면 바로 아래 내용·시간 입력 영역을 열고, 이미 채워져 있으면 그대로 저장
+    if (code === WANTED_ETC_CODE) {
+      if (wantedPendingCode === 'OFF') { markWantedOffButtonSelected(false); markWantedReasonRequired(false); setWantedReasonHint(''); clearWantedReasonError(); }
+      const panel = document.getElementById('wantedEtcPanel');
+      const wasHidden = !!(panel && panel.classList.contains('hidden'));
+      wantedPendingCode = WANTED_ETC_CODE;
+      markWantedEtcButtonSelected(true);
+      showWantedEtcPanel(true);
+      setWantedSaveButtonMode('etc');
+      const reasonEl = document.getElementById('wantedEtcReasonInput');
+      const startEl = document.getElementById('wantedEtcStartInput');
+      const endEl = document.getElementById('wantedEtcEndInput');
+      const v = wantedEtcFieldsValid(reasonEl && reasonEl.value, startEl && startEl.value, endEl && endEl.value);
+      if (!v.ok) {
+        clearWantedEtcError();
+        if (!wasHidden) {
+          showWantedEtcError(v.error, v.field);
+          showToast(v.error);
+        } else if (reasonEl) {
+          try { reasonEl.focus(); } catch (e) {}
+        }
+        return;
+      }
+      clearWantedEtcError();
+      wantedPendingCode = '';
+      submitWantedEntry(member, dateStr, mk, code, v.reason, { reason: v.reason, startTime: v.startTime, endTime: v.endTime, time: v.time });
+      return;
+    }
     if (code === 'OFF') {
       const offExcl = countOffExcluding(md.entries, memberId, dateStr);
       if (curCode !== 'OFF' && offExcl >= limit) {
@@ -4086,17 +4431,18 @@
       submitWantedEntry(member, dateStr, mk, code, note);
       return;
     }
-    // 다른 코드를 누르면 대기 중이던 OFF 선택은 취소하고 선택한 코드로 저장
-    if (wantedPendingCode === 'OFF') cancelWantedOffPending();
+    // 다른 코드를 누르면 대기 중이던 OFF·기타 선택은 취소하고 선택한 코드로 저장
+    if (wantedPendingCode) cancelWantedOffPending();
     submitWantedEntry(member, dateStr, mk, code, note);
   }
 
-  async function submitWantedEntry(member, dateStr, mk, code, note) {
+  async function submitWantedEntry(member, dateStr, mk, code, note, etc) {
     const storeBefore = getWantedStore();
     const mdBefore = getWantedMonthDataAt(storeBefore, mk);
     const curBefore = (mdBefore.entries[member.id] && mdBefore.entries[member.id][dateStr]) || null;
     const existingCode = curBefore && curBefore.code ? curBefore.code : '';
     const existingOffCount = countOffExcluding(mdBefore.entries, member.id, dateStr);
+    const etcInfo = (code === WANTED_ETC_CODE && etc) ? etc : null;
     const payload = {
       action: code ? 'set' : 'delete',
       month: mk,
@@ -4114,6 +4460,15 @@
       deadlineDate: mdBefore.settings.endDate,
       zoneConfirmed: mdBefore.settings.zoneConfirmed === true
     };
+    // v1.6.15 — 기타: 내용(reason)·시간(startTime/endTime/time)·무급(unpaid, 0h) 함께 저장
+    if (etcInfo) {
+      payload.reason = etcInfo.reason || note || '';
+      payload.startTime = etcInfo.startTime || '';
+      payload.endTime = etcInfo.endTime || '';
+      payload.time = etcInfo.time || `${etcInfo.startTime}~${etcInfo.endTime}`;
+      payload.unpaid = true;
+      payload.hours = 0;
+    }
     let res = null;
     try {
       const r = await fetch('api/wanted/save', {
@@ -4133,12 +4488,21 @@
     const md = getWantedMonthDataAt(store, mk);
     if (!md.entries[member.id]) md.entries[member.id] = {};
     if (code) {
-      md.entries[member.id][dateStr] = {
+      const entry = {
         code,
         note: note || '',
         updatedAt: new Date().toISOString(),
         updatedBy: getWantedActorName()
       };
+      if (etcInfo) {
+        entry.reason = etcInfo.reason || note || '';
+        entry.startTime = etcInfo.startTime;
+        entry.endTime = etcInfo.endTime;
+        entry.time = etcInfo.time || `${etcInfo.startTime}~${etcInfo.endTime}`;
+        entry.unpaid = true;
+        entry.hours = 0;
+      }
+      md.entries[member.id][dateStr] = entry;
     } else {
       delete md.entries[member.id][dateStr];
       if (Object.keys(md.entries[member.id]).length === 0) delete md.entries[member.id];
@@ -4149,6 +4513,7 @@
     renderAll(false);
     closeWantedPicker();
     if (code === 'OFF') showToast(`OFF 신청 저장 (${after.off}/${md.settings.offLimit}${after.off > md.settings.offLimit ? ' · 한도 초과' : ''}) · 사유가 저장됐어요`);
+    else if (code === WANTED_ETC_CODE) showToast(`기타 저장 · ${etcInfo ? etcInfo.time : ''} · ${note}`);
     else if (code) showToast(`${code} 신청 저장`);
     else showToast('신청을 지웠어요');
     return true;
@@ -4161,11 +4526,29 @@
     const md = getWantedMonthDataAt(store, mk);
     const cur = (md.entries[memberId] && md.entries[memberId][dateStr]) || null;
     const curCode = cur && cur.code ? cur.code : '';
+    const member = getWantedTargetMember(memberId);
+    if (!member) return;
+    // v1.6.15 — 기타(0h): 대기 중이거나 이미 기타로 저장된 칸을 편집할 때는 이 버튼이 '기타 저장'
+    const etcMode = wantedPendingCode === WANTED_ETC_CODE || (!wantedPendingCode && curCode === WANTED_ETC_CODE);
+    if (etcMode) {
+      const v = wantedEtcFieldsValid(
+        (document.getElementById('wantedEtcReasonInput') || {}).value,
+        (document.getElementById('wantedEtcStartInput') || {}).value,
+        (document.getElementById('wantedEtcEndInput') || {}).value
+      );
+      if (!v.ok) {
+        showWantedEtcError(v.error, v.field);
+        showToast(v.error);
+        return;
+      }
+      clearWantedEtcError();
+      wantedPendingCode = '';
+      submitWantedEntry(member, dateStr, mk, WANTED_ETC_CODE, v.reason, { reason: v.reason, startTime: v.startTime, endTime: v.endTime, time: v.time });
+      return;
+    }
     // OFF 버튼을 먼저 누른 대기 상태면 이 버튼은 'OFF 저장' — OFF + 사유를 저장한다.
     const code = wantedPendingCode === 'OFF' ? 'OFF' : curCode;
     if (!code) { showToast('먼저 신청할 코드를 선택해 주세요'); return; }
-    const member = getWantedTargetMember(memberId);
-    if (!member) return;
     const note = (document.getElementById('wantedNoteInput').value || '').trim();
     if (code === 'OFF') {
       if (curCode !== 'OFF') {
@@ -4210,7 +4593,7 @@
     }
     const header = ['구역', '이름'];
     dates.forEach(x => header.push(`${x.d}(${WEEKDAYS[x.dow]})`));
-    header.push('OFF', '연차/기타', '합계', '사유');
+    header.push('OFF', '그 외 신청', '기타', '합계', '사유');
     const rows = [header];
     members.forEach(mem => {
       const me = entries[mem.id] || {};
@@ -4218,21 +4601,30 @@
       const notes = [];
       dates.forEach(x => {
         const en = me[x.dateStr];
-        row.push(en && en.code ? en.code : '');
-        if (en && en.code && en.note) notes.push(`${x.d}일 ${en.note}`);
+        const isEtcEn = !!(en && en.code === WANTED_ETC_CODE);
+        row.push(en && en.code ? (isEtcEn ? '기타' : en.code) : '');
+        if (isEtcEn) {
+          const reason = en.reason || en.note || '';
+          const t = en.time || ((en.startTime && en.endTime) ? `${en.startTime}~${en.endTime}` : '');
+          notes.push(`${x.d}일 기타 ${t}${reason ? ' · ' + reason : ''}`.trim());
+        } else if (en && en.code && en.note) {
+          notes.push(`${x.d}일 ${en.note}`);
+        }
       });
       const c = memberWantedCounts(entries, mem.id);
-      row.push(c.off, c.other, c.total, notes.join(' / '));
+      row.push(c.off, c.otherNonEtc, c.etc, c.total, notes.join(' / '));
       rows.push(row);
     });
     rows.push([]);
     const offRow = ['OFF 신청 합계', ''];
+    const etcRow = ['기타 합계', ''];
     const totRow = ['원티드 총원', ''];
     const memberIds = members.map(x => x.id);
-    dates.forEach(x => { const c = dateWantedCounts(entries, x.dateStr, memberIds); offRow.push(c.off); totRow.push(c.total); });
-    offRow.push('', '', '', '');
-    totRow.push('', '', '', '');
-    rows.push(offRow, totRow);
+    dates.forEach(x => { const c = dateWantedCounts(entries, x.dateStr, memberIds); offRow.push(c.off); etcRow.push(c.etc); totRow.push(c.total); });
+    offRow.push('', '', '', '', '');
+    etcRow.push('', '', '', '', '');
+    totRow.push('', '', '', '', '');
+    rows.push(offRow, etcRow, totRow);
     return { y, m, mk, members, entries, dates, rows };
   }
   function wantedCsvCell(v) {
@@ -4252,12 +4644,16 @@
     if (!isAdmin) { showToast('지정된 관리자만 다운로드할 수 있어요'); return; }
     const mk = monthKey(currentYear, currentMonth);
     const { members, entries, dates, rows } = wantedExportMatrix(mk);
-    const detailRows = [['날짜', '구역', '이름', '코드', '사유', '수정시각', '수정자']];
+    const detailRows = [['날짜', '구역', '이름', '코드', '사유', '시간', '수정시각', '수정자']];
     members.forEach(mem => {
       const me = entries[mem.id] || {};
       dates.forEach(x => {
         const en = me[x.dateStr];
-        if (en && en.code) detailRows.push([x.dateStr, mem.zone || '', mem.name, en.code, en.note || '', en.updatedAt || '', en.updatedBy || '']);
+        if (!en || !en.code) return;
+        const isEtcEn = en.code === WANTED_ETC_CODE;
+        const reason = isEtcEn ? (en.reason || en.note || '') : (en.note || '');
+        const t = isEtcEn ? (en.time || ((en.startTime && en.endTime) ? `${en.startTime}~${en.endTime}` : '')) : '';
+        detailRows.push([x.dateStr, mem.zone || '', mem.name, en.code, reason, t, en.updatedAt || '', en.updatedBy || '']);
       });
     });
     const files = [
@@ -4848,6 +5244,10 @@
   document.getElementById('wantedPickerSheet').addEventListener('click', e => { if (e.target.id === 'wantedPickerSheet') closeWantedPicker(); });
   document.getElementById('wantedNoteInput').addEventListener('input', () => {
     if ((document.getElementById('wantedNoteInput').value || '').trim()) clearWantedReasonError();
+  });
+  ['wantedEtcReasonInput', 'wantedEtcStartInput', 'wantedEtcEndInput'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('input', () => clearWantedEtcError());
   });
   document.getElementById('wantedSaveNoteBtn').addEventListener('click', submitWantedNoteOnly);
   document.getElementById('wantedClearBtn').addEventListener('click', clearWantedEntryFromPicker);
