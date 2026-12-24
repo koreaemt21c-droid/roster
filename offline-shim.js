@@ -1,6 +1,9 @@
 /*!
- * 서울대학교병원 응급구조사 근무표 — 안드로이드 클라우드 동기화 어댑터 (offline-shim.js) v1.6.16
+ * 서울대학교병원 응급구조사 근무표 — 안드로이드 클라우드 동기화 어댑터 (offline-shim.js) v1.6.17
  * ---------------------------------------------------------------------------
+ * [v1.6.17] 🩹 팀원 0명 · 명단 미등록 영구 고착 버그 수정 (동기화 rev 캐시)
+ *   · pullAll: members·shifts·rules 조회 중 하나라도 실패(undefined)하면 lastRev 를 저장하지 않고 연결 실패로 둔다(다음 확인에 다시 받음).
+ *   · syncNow: 로컬 명단·근무표가 비어 있으면 meta.rev === lastRev 여도 전체 재조회 강제, 수동 [지금 동기화](manual)는 항상 전체 재조회.
  * [v1.6.16] 🗂️ 원티드 피커 선택 → 설명 확인 → 저장 (index.html UX · shim/api 변경 없음)
  *   · 코드 버튼 탭은 즉시 저장·닫기 대신 선택 강조 + 항목 설명 표시, 하단 [코드 저장](방보 저장·OFF 저장·기타 저장)으로만 저장.
  *   · 기존 저장된 칸은 미리 선택 + 설명 표시. 저장 스키마·Firebase 규칙·api/wanted/save 검증은 v1.6.15 그대로.
@@ -115,7 +118,7 @@
 (function () {
   'use strict';
 
-  var APP_VERSION = '1.6.16';
+  var APP_VERSION = '1.6.17';
   var registerInFlight = {};   /* 가입 요청이 진행 중인 uid — 중복 클릭으로 두 번째 요청이 끼어들지 못하게 막는다(v1.6.6) */
   var CLOUD_BASE = 'https://snuh-ems-roster-default-rtdb.asia-southeast1.firebasedatabase.app';
   var PROJECT_ID = 'snuh-ems-roster';
@@ -760,6 +763,16 @@
    * =================================================================== */
   function localShared(key) { return readJson(DATA_PREFIX + key, key === 'members' || key === 'rules' ? [] : {}); }
 
+  /* v1.6.17 — 팀원 명단·근무표가 기기에 비어 있는지. 비어 있는데 lastRev 캐시가 서버 rev 와 같으면
+     동기화가 '최신 상태'라며 영영 건너뛰어 팀원 0명에 갇힌다 → 이때는 캐시를 무시하고 전체를 다시 받는다. */
+  function localDataMissing() {
+    var members = localShared('members');
+    if (!members || !members.length) return true;
+    var shifts = localShared('shifts');
+    if (!shifts || typeof shifts !== 'object' || Object.prototype.toString.call(shifts) === '[object Array]') return true;
+    return Object.keys(shifts).length === 0;
+  }
+
   function pickSharedPrefs(prefs) {
     var out = {};
     SHARED_PREF_FIELDS.forEach(function (f) {
@@ -965,6 +978,19 @@
       cloudRequest('GET', 'roster/roster_locks').catch(function () { return undefined; })
     ]).then(function (arr) {
       var remote = { members: arr[0], shifts: arr[1], rules: arr[2], ots: arr[3], sharedPrefs: arr[4], layout: arr[5], wanted: arr[6], roster_locks: arr[7] };
+      /* v1.6.17 — members·shifts·rules 중 하나라도 조회 실패(undefined)면 '서버와 맞췄다'고 lastRev 를
+         저장하지 않는다. 실패를 최신 상태로 덮어쓰면 다음 동기화가 rev 가 같다며 영영 건너뛰어
+         팀원 0명 상태에 갇힌다. 이번에는 반영하지 않고 연결 실패로 두어 다음 확인에서 다시 받는다. */
+      var failedCritical = [];
+      if (arr[0] === undefined) failedCritical.push('members');
+      if (arr[1] === undefined) failedCritical.push('shifts');
+      if (arr[2] === undefined) failedCritical.push('rules');
+      if (failedCritical.length) {
+        var failErr = new Error('필수 데이터를 받지 못했어요 (' + failedCritical.join(', ') + ')');
+        state.lastSyncAt = Date.now();
+        setSyncState('fail', failErr);
+        return { error: failErr, failed: failedCritical };
+      }
       var changed = [];   /* members·rules 가 서버에 없으면 local 유지 */
       if (remote.shifts || remote.members || remote.rules || remote.ots || remote.sharedPrefs || remote.layout || remote.wanted || remote.roster_locks) {
         changed = applyRemote(remote);
@@ -1023,7 +1049,12 @@
         setSyncState('ok');
         return { empty: true };
       }
-      if (meta.rev && meta.rev === state.lastRev) {
+      /* v1.6.17 — lastRev 캐시는 '그 리비전을 끝까지 받아 맞췄다'는 뜻일 때만 믿는다.
+         · 수동 [지금 동기화](manual)는 언제나 전체 재조회
+         · 팀원 명단·근무표가 비어 있으면 meta.rev === lastRev 여도 무조건 전체 재조회 */
+      var metaRev = (meta && meta.rev) || '';
+      var forceFull = (reason === 'manual') || localDataMissing();
+      if (!forceFull && metaRev && metaRev === state.lastRev) {
         if (meta.splash_rev && meta.splash_rev !== lsGet(SPLASH_REV_KEY)) fetchSplash();
         setSyncState('ok');
         return pullWantedOnly();   /* v1.6.9 — 팀원 원티드 저장은 rev 를 올리지 않으므로 wanted 만 가볍게 확인 */
