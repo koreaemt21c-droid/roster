@@ -662,6 +662,12 @@
   .input.input-error { border-color: var(--danger) !important; outline: 2px solid rgba(220, 38, 38, 0.25); }
   .wanted-reason-label { font-size: 12.5px; font-weight: 700; margin-bottom: 6px; display: block; }
   .wanted-pick-btn { min-height: 44px; }
+  /* v1.6.16 — 피커 상단 사용 흐름 안내(항목 선택 → 설명 확인 → 하단 [저장]) */
+  .wanted-pick-guide {
+    margin: 0 0 8px; padding: 8px 10px; border-radius: 10px;
+    border: 1px dashed var(--accent); background: var(--accent-soft); color: var(--text);
+    font-size: 12.5px; font-weight: 800; line-height: 1.45; word-break: keep-all; overflow-wrap: anywhere;
+  }
   /* v1.6.15 — 🗂️ 원티드 기타(0h, 내용+시간) · 항목 설명 */
   .wanted-pick-desc {
     margin-top: 8px; padding: 7px 10px; border-radius: 8px;
@@ -669,7 +675,8 @@
     font-size: 12px; font-weight: 700; line-height: 1.45; color: var(--text-muted);
     min-height: 34px;
   }
-  .wanted-pick-desc.has { color: var(--text); border-color: var(--edit-border); background: var(--edit-bg); }
+  /* v1.6.16 — 선택한 코드의 설명을 저장 전에 선명하게 읽도록 강조 */
+  .wanted-pick-desc.has { color: var(--text); border: 2px solid var(--accent); background: var(--accent-soft); font-size: 14px; font-weight: 800; padding: 9px 11px; }
   .wanted-etc-panel {
     margin-top: 12px; padding: 10px 12px 12px; border-radius: 10px;
     border: 1px solid var(--border); background: var(--surface-alt);
@@ -1528,6 +1535,7 @@
       <div class="sheet-title" id="wantedPickerTitle">원티드 신청</div>
       <button class="btn btn-sm" id="closeWantedPickerBtn">닫기</button>
     </div>
+    <div class="wanted-pick-guide" id="wantedPickGuide" role="note">항목 선택 → 설명 확인 → 하단 [저장]을 눌러 신청하세요.</div>
     <div class="card-desc" id="wantedPickerDesc" style="margin-bottom:8px;"></div>
     <div class="picker-grid" id="wantedPickerGrid"></div>
     <div class="wanted-pick-desc" id="wantedPickDesc" role="status">코드를 누르면 항목 설명이 여기에 표시돼요.</div>
@@ -1554,7 +1562,7 @@
     </div>
     <div style="margin-top:12px;display:flex;justify-content:space-between;gap:8px;">
       <button class="btn btn-danger btn-sm" id="wantedClearBtn">지우기</button>
-      <button class="btn btn-sm" id="wantedSaveNoteBtn">메모만 저장</button>
+      <button class="btn btn-sm" id="wantedSaveNoteBtn" disabled>저장</button>
     </div>
   </div>
 </div>
@@ -3432,7 +3440,8 @@
     '기타': '회의·점검 등 내용과 시간 기록'
   };
   let wantedPickerTarget = null; // { memberId, dateStr, mk }
-  let wantedPendingCode = ''; // 'OFF' — 사유 입력 전에 OFF 버튼을 먼저 누른 대기 / '기타' — 내용·시간 입력 전에 기타 버튼을 먼저 누른 대기
+  let wantedPendingCode = ''; // (v1.6.16 미사용 · 하위 호환용) 선택 상태는 wantedSelectedCode 가 단일 관리
+  let wantedSelectedCode = ''; // v1.6.16 — 피커에서 선택(강조)된 코드. 저장은 하단 [코드 저장] 버튼으로만
   let wantedZonePanelOpen = false;
   let wantedDatesDirty = false; // 관리자가 날짜 입력칸을 고치는 중이면 render 가 덮어쓰지 않게 보관
   let wantedDatesDirtyMonth = '';
@@ -3657,6 +3666,11 @@
     if (code === 'OFF') return 'OFF — 사유 입력 필수 · 1인당 월 최대 개수 안에서 신청';
     const d = wantedCodeDesc(code);
     return d && d !== code ? `${code} — ${d}` : code;
+  }
+  // v1.6.16 — 선택 전(빈 칸)에만 hover·focus 로 설명을 미리 보여 준다. 선택된 코드가 있으면 선택 설명을 유지.
+  function previewWantedPickDesc(code) {
+    if (wantedSelectedCode) return;
+    setWantedPickDesc(code);
   }
   function setWantedPickDesc(code) {
     const el = document.getElementById('wantedPickDesc');
@@ -4218,16 +4232,7 @@
     if (etcStartEl) etcStartEl.value = curIsEtc ? (cur.startTime || (cur.time ? String(cur.time).split('~')[0] : '') || '') : '';
     if (etcEndEl) etcEndEl.value = curIsEtc ? (cur.endTime || (cur.time ? String(cur.time).split('~')[1] : '') || '') : '';
     clearWantedEtcError();
-    if (curIsEtc) {
-      showWantedEtcPanel(true);
-      markWantedEtcButtonSelected(true);
-      setWantedSaveButtonMode('etc');
-    } else {
-      showWantedEtcPanel(false);
-      markWantedReasonRequired(curCode === 'OFF');
-      setWantedSaveButtonMode(curCode === 'OFF' ? 'off' : 'normal');
-    }
-    setWantedPickDesc(curCode || null);
+    // v1.6.16 — 선택·설명 표시는 그리드를 만든 뒤 selectWantedCode(preopen) 로 한 번에 한다(저장 없음)
 
     const grid = document.getElementById('wantedPickerGrid');
     grid.innerHTML = '';
@@ -4246,9 +4251,9 @@
     offS.textContent = limit <= 0 ? '최대 0개' : (offUsedForDisplay > limit ? `${offUsedForDisplay}/${limit} 한도 초과` : `${offUsedForDisplay}/${limit} 사용`);
     offBtn.append(offT, offS);
     offBtn.title = wantedCodeDescLine('OFF');
-    offBtn.addEventListener('click', () => attemptWantedPick('OFF'));
-    offBtn.addEventListener('pointerenter', () => setWantedPickDesc('OFF'));
-    offBtn.addEventListener('focus', () => setWantedPickDesc('OFF'));
+    offBtn.addEventListener('click', () => selectWantedCode('OFF'));
+    offBtn.addEventListener('pointerenter', () => previewWantedPickDesc('OFF'));
+    offBtn.addEventListener('focus', () => previewWantedPickDesc('OFF'));
     grid.appendChild(offBtn);
 
     WANTED_CODES.forEach(code => {
@@ -4264,15 +4269,23 @@
       btn.append(t, s);
       btn.title = wantedCodeDescLine(code);
       btn.setAttribute('aria-label', wantedCodeDescLine(code));
-      btn.addEventListener('pointerenter', () => setWantedPickDesc(code));
-      btn.addEventListener('focus', () => setWantedPickDesc(code));
+      btn.addEventListener('pointerenter', () => previewWantedPickDesc(code));
+      btn.addEventListener('focus', () => previewWantedPickDesc(code));
       // v1.6.13 — 이미 신청된 코드도 피커를 열 때 선택 표시(테두리·aria-pressed)를 보여 준다
       btn.setAttribute('aria-pressed', curCode === code ? 'true' : 'false');
       if (curCode === code) { btn.dataset.selected = '1'; btn.classList.add('is-selected'); }
-      btn.addEventListener('click', () => attemptWantedPick(code));
+      btn.addEventListener('click', () => selectWantedCode(code));
       grid.appendChild(btn);
     });
     document.getElementById('wantedPickerSheet').classList.add('open');
+    // v1.6.16 — 기존 신청이 있으면 미리 선택 + 설명 표시(저장 없음), 없으면 선택 해제·저장 비활성
+    if (curCode && (curCode === 'OFF' || WANTED_CODES.includes(curCode))) {
+      selectWantedCode(curCode, { preopen: true });
+    } else {
+      resetWantedPickerState();
+      setWantedPickDesc(null);
+      setWantedSaveButtonMode('');
+    }
   }
 
   function markWantedReasonRequired(required) {
@@ -4281,15 +4294,21 @@
     if (input) input.required = !!required;
     if (label) label.textContent = required ? '📝 OFF 신청 사유 (필수)' : '📝 사유/메모 (OFF 선택 시 필수 · 그 외 선택)';
   }
-  // 저장 버튼 모드 — OFF 대기 'OFF 저장', 기타 대기 '기타 저장'(강조), 그 외 '메모만 저장'
-  function setWantedSaveButtonMode(mode) {
+  // v1.6.16 — 하단 저장 버튼: 선택된 코드가 있을 때만 활성화(`방보 저장`·`OFF 저장`·`기타 저장`), 없으면 비활성 `저장`
+  function setWantedSaveButtonMode(code) {
     const btn = document.getElementById('wantedSaveNoteBtn');
     if (!btn) return;
-    const isOff = mode === true || mode === 'off';
-    const isEtc = mode === 'etc';
-    btn.textContent = isOff ? 'OFF 저장' : (isEtc ? '기타 저장' : '메모만 저장');
-    btn.classList.toggle('btn-primary', isOff || isEtc);
-    btn.dataset.mode = isEtc ? 'etc' : (isOff ? 'off' : 'normal');
+    const c = (code === true || code === 'off') ? 'OFF'
+      : ((code === 'etc') ? WANTED_ETC_CODE
+        : ((!code || code === 'normal' || code === 'none') ? '' : String(code)));
+    const isOff = c === 'OFF';
+    const isEtc = c === WANTED_ETC_CODE;
+    btn.textContent = c ? `${c} 저장` : '저장';
+    btn.disabled = !c;
+    btn.classList.toggle('btn-primary', !!c);
+    btn.dataset.mode = isEtc ? 'etc' : (isOff ? 'off' : (c ? 'code' : 'none'));
+    btn.dataset.code = c;
+    btn.setAttribute('aria-disabled', c ? 'false' : 'true');
   }
   function showWantedEtcPanel(show) {
     const panel = document.getElementById('wantedEtcPanel');
@@ -4331,20 +4350,79 @@
     offBtn.setAttribute('aria-pressed', selected ? 'true' : 'false');
     if (selected) offBtn.dataset.selected = '1'; else offBtn.removeAttribute('data-selected');
   }
-  // 피커의 OFF·기타 대기(선택) 상태를 취소한다 — 다른 코드 선택·피커 열기/닫기할 때 사용
-  function cancelWantedOffPending() {
+  // v1.6.16 — 피커의 선택 상태를 모두 지운다(피커 열기/닫기·저장 뒤). 저장 버튼은 비활성 '저장'.
+  function resetWantedPickerState() {
+    wantedSelectedCode = '';
     wantedPendingCode = '';
-    markWantedOffButtonSelected(false);
-    markWantedEtcButtonSelected(false);
+    const grid = document.getElementById('wantedPickerGrid');
+    if (grid) grid.querySelectorAll('.picker-btn').forEach(b => {
+      b.classList.remove('is-selected');
+      b.setAttribute('aria-pressed', 'false');
+      b.removeAttribute('data-selected');
+    });
     markWantedReasonRequired(false);
     setWantedReasonHint('');
-    setWantedSaveButtonMode('normal');
+    setWantedSaveButtonMode('');
     clearWantedReasonError();
     clearWantedEtcError();
     showWantedEtcPanel(false);
   }
-  function resetWantedPickerState() {
-    cancelWantedOffPending();
+  // v1.6.16 — 코드 버튼 탭 = '선택'만(저장·닫기 없음). 선택 강조 + 설명 표시, 저장은 하단 [코드 저장]으로.
+  function selectWantedCode(code, opts) {
+    opts = opts || {};
+    if (!wantedPickerTarget) return false;
+    if (code !== 'OFF' && !WANTED_CODES.includes(code)) { showToast('원티드로 신청할 수 없는 코드예요'); return false; }
+    const { memberId, dateStr, mk } = wantedPickerTarget;
+    const store = getWantedStore();
+    const md = getWantedMonthDataAt(store, mk);
+    const cur = (md.entries[memberId] && md.entries[memberId][dateStr]) || null;
+    const curCode = cur && cur.code ? cur.code : '';
+    const limit = md.settings.offLimit;
+    if (code === 'OFF' && curCode !== 'OFF') {
+      const offExcl = countOffExcluding(md.entries, memberId, dateStr);
+      if (offExcl >= limit) {
+        showToast(`OFF는 한 달에 최대 ${limit}개까지 신청할 수 있어요 (현재 ${offExcl}/${limit})`);
+        return false;
+      }
+    }
+    const etcPanel = document.getElementById('wantedEtcPanel');
+    const wasEtcHidden = !!(etcPanel && etcPanel.classList.contains('hidden'));
+    wantedSelectedCode = code;
+    wantedPendingCode = '';
+    const grid = document.getElementById('wantedPickerGrid');
+    if (grid) grid.querySelectorAll('.picker-btn').forEach(b => {
+      const on = b.dataset.code === code;
+      b.classList.toggle('is-selected', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      if (on) b.dataset.selected = '1'; else b.removeAttribute('data-selected');
+    });
+    setWantedPickDesc(code);
+    clearWantedReasonError();
+    clearWantedEtcError();
+    setWantedReasonHint('');
+    if (code === WANTED_ETC_CODE) {
+      markWantedReasonRequired(false);
+      showWantedEtcPanel(true);
+      setWantedSaveButtonMode(WANTED_ETC_CODE);
+      if (!opts.preopen && wasEtcHidden) {
+        const reasonEl = document.getElementById('wantedEtcReasonInput');
+        if (reasonEl) { try { reasonEl.focus(); } catch (e) {} }
+      }
+    } else if (code === 'OFF') {
+      showWantedEtcPanel(false);
+      markWantedReasonRequired(true);
+      setWantedReasonHint('사유를 입력한 뒤 아래 [OFF 저장] 버튼을 눌러 주세요.');
+      setWantedSaveButtonMode('OFF');
+      if (!opts.preopen) {
+        const inp = document.getElementById('wantedNoteInput');
+        if (inp && !String(inp.value || '').trim()) { try { inp.focus(); } catch (e) {} }
+      }
+    } else {
+      showWantedEtcPanel(false);
+      markWantedReasonRequired(false);
+      setWantedSaveButtonMode(code);
+    }
+    return true;
   }
   function clearWantedReasonError() {
     const err = document.getElementById('wantedReasonError');
@@ -4367,74 +4445,8 @@
     return getMembers().find(x => x.id === memberId) || getWantedLayoutMembers(monthKey(currentYear, currentMonth)).find(x => x.id === memberId) || null;
   }
 
-  function attemptWantedPick(code) {
-    if (!wantedPickerTarget) return;
-    const { memberId, dateStr, mk } = wantedPickerTarget;
-    if (code !== 'OFF' && !WANTED_CODES.includes(code)) { showToast('원티드로 신청할 수 없는 코드예요'); return; }
-    const store = getWantedStore();
-    const md = getWantedMonthDataAt(store, mk);
-    const member = getWantedTargetMember(memberId);
-    if (!member) return;
-    const cur = (md.entries[memberId] && md.entries[memberId][dateStr]) || null;
-    const curCode = cur && cur.code ? cur.code : '';
-    const limit = md.settings.offLimit;
-    const note = (document.getElementById('wantedNoteInput').value || '').trim();
-    setWantedPickDesc(code);
-    // v1.6.15 — 기타(0h): 버튼을 누르면 바로 아래 내용·시간 입력 영역을 열고, 이미 채워져 있으면 그대로 저장
-    if (code === WANTED_ETC_CODE) {
-      if (wantedPendingCode === 'OFF') { markWantedOffButtonSelected(false); markWantedReasonRequired(false); setWantedReasonHint(''); clearWantedReasonError(); }
-      const panel = document.getElementById('wantedEtcPanel');
-      const wasHidden = !!(panel && panel.classList.contains('hidden'));
-      wantedPendingCode = WANTED_ETC_CODE;
-      markWantedEtcButtonSelected(true);
-      showWantedEtcPanel(true);
-      setWantedSaveButtonMode('etc');
-      const reasonEl = document.getElementById('wantedEtcReasonInput');
-      const startEl = document.getElementById('wantedEtcStartInput');
-      const endEl = document.getElementById('wantedEtcEndInput');
-      const v = wantedEtcFieldsValid(reasonEl && reasonEl.value, startEl && startEl.value, endEl && endEl.value);
-      if (!v.ok) {
-        clearWantedEtcError();
-        if (!wasHidden) {
-          showWantedEtcError(v.error, v.field);
-          showToast(v.error);
-        } else if (reasonEl) {
-          try { reasonEl.focus(); } catch (e) {}
-        }
-        return;
-      }
-      clearWantedEtcError();
-      wantedPendingCode = '';
-      submitWantedEntry(member, dateStr, mk, code, v.reason, { reason: v.reason, startTime: v.startTime, endTime: v.endTime, time: v.time });
-      return;
-    }
-    if (code === 'OFF') {
-      const offExcl = countOffExcluding(md.entries, memberId, dateStr);
-      if (curCode !== 'OFF' && offExcl >= limit) {
-        showToast(`OFF는 한 달에 최대 ${limit}개까지 신청할 수 있어요 (현재 ${offExcl}/${limit})`);
-        return;
-      }
-      if (!note) {
-        // 사유를 아직 안 썼으면 에러 대신 OFF 버튼을 '선택' 상태로 두고 사유 입력을 안내한다.
-        // (OFF 클릭 → 사유 입력 → OFF 저장 순서 / 사유 먼저 쓰고 OFF 클릭 → 바로 저장 순서 둘 다 지원)
-        wantedPendingCode = 'OFF';
-        markWantedOffButtonSelected(true);
-        markWantedReasonRequired(true);
-        clearWantedReasonError();
-        setWantedReasonHint('사유를 입력한 뒤 아래 [OFF 저장] 버튼을 눌러 주세요.');
-        setWantedSaveButtonMode(true);
-        const inp = document.getElementById('wantedNoteInput');
-        if (inp) { try { inp.focus(); } catch (e) {} }
-        return;
-      }
-      resetWantedPickerState();
-      submitWantedEntry(member, dateStr, mk, code, note);
-      return;
-    }
-    // 다른 코드를 누르면 대기 중이던 OFF·기타 선택은 취소하고 선택한 코드로 저장
-    if (wantedPendingCode) cancelWantedOffPending();
-    submitWantedEntry(member, dateStr, mk, code, note);
-  }
+  // v1.6.16 — attemptWantedPick(즉시 저장) 제거: 버튼 탭은 selectWantedCode 로 선택만 하고,
+  // 저장은 피커 하단 [코드 저장] 버튼(submitWantedNoteOnly)으로만 한다.
 
   async function submitWantedEntry(member, dateStr, mk, code, note, etc) {
     const storeBefore = getWantedStore();
@@ -4528,9 +4540,10 @@
     const curCode = cur && cur.code ? cur.code : '';
     const member = getWantedTargetMember(memberId);
     if (!member) return;
-    // v1.6.15 — 기타(0h): 대기 중이거나 이미 기타로 저장된 칸을 편집할 때는 이 버튼이 '기타 저장'
-    const etcMode = wantedPendingCode === WANTED_ETC_CODE || (!wantedPendingCode && curCode === WANTED_ETC_CODE);
-    if (etcMode) {
+    // v1.6.16 — 저장은 이 버튼으로만: 선택된 코드 기준(`방보 저장`·`OFF 저장`·`기타 저장`)
+    const code = wantedSelectedCode || '';
+    if (!code) { showToast('먼저 신청할 코드를 선택해 주세요'); return; }
+    if (code === WANTED_ETC_CODE) {
       const v = wantedEtcFieldsValid(
         (document.getElementById('wantedEtcReasonInput') || {}).value,
         (document.getElementById('wantedEtcStartInput') || {}).value,
@@ -4542,13 +4555,9 @@
         return;
       }
       clearWantedEtcError();
-      wantedPendingCode = '';
       submitWantedEntry(member, dateStr, mk, WANTED_ETC_CODE, v.reason, { reason: v.reason, startTime: v.startTime, endTime: v.endTime, time: v.time });
       return;
     }
-    // OFF 버튼을 먼저 누른 대기 상태면 이 버튼은 'OFF 저장' — OFF + 사유를 저장한다.
-    const code = wantedPendingCode === 'OFF' ? 'OFF' : curCode;
-    if (!code) { showToast('먼저 신청할 코드를 선택해 주세요'); return; }
     const note = (document.getElementById('wantedNoteInput').value || '').trim();
     if (code === 'OFF') {
       if (curCode !== 'OFF') {

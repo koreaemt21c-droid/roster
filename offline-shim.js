@@ -1,6 +1,9 @@
 /*!
- * 서울대학교병원 응급구조사 근무표 — 안드로이드 클라우드 동기화 어댑터 (offline-shim.js) v1.6.15
+ * 서울대학교병원 응급구조사 근무표 — 안드로이드 클라우드 동기화 어댑터 (offline-shim.js) v1.6.16
  * ---------------------------------------------------------------------------
+ * [v1.6.16] 🗂️ 원티드 피커 선택 → 설명 확인 → 저장 (index.html UX · shim/api 변경 없음)
+ *   · 코드 버튼 탭은 즉시 저장·닫기 대신 선택 강조 + 항목 설명 표시, 하단 [코드 저장](방보 저장·OFF 저장·기타 저장)으로만 저장.
+ *   · 기존 저장된 칸은 미리 선택 + 설명 표시. 저장 스키마·Firebase 규칙·api/wanted/save 검증은 v1.6.15 그대로.
  * [v1.6.15] 🗂️ 원티드 기타(무급·0h, 내용+시간 필수) — api/wanted/save 검증 + 팀원 저장 필드
  *   · `기타` 허용 코드 추가(OFF + 한글 21종 + 기타). 내용(reason) + 시작·종료 시간(startTime·endTime) 필수.
  *   · 무급(0h)이라 근무시간·인정시간·시간외에 합산하지 않고 OFF 월 한도에도 포함하지 않는다.
@@ -112,7 +115,7 @@
 (function () {
   'use strict';
 
-  var APP_VERSION = '1.6.15';
+  var APP_VERSION = '1.6.16';
   var registerInFlight = {};   /* 가입 요청이 진행 중인 uid — 중복 클릭으로 두 번째 요청이 끼어들지 못하게 막는다(v1.6.6) */
   var CLOUD_BASE = 'https://snuh-ems-roster-default-rtdb.asia-southeast1.firebasedatabase.app';
   var PROJECT_ID = 'snuh-ems-roster';
