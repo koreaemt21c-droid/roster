@@ -1373,7 +1373,7 @@
       <div id="settingsCopyright" class="copyright-notice" role="note">
         <div>© 2026 최명재. All rights reserved.</div>
         <div>본 앱의 화면 구성·계산 규칙·기능의 무단 복제 및 외부 배포를 금합니다. (서울대학교병원 응급의학과 응급구조사 내부 업무용)</div>
-        <div class="app-version-line">앱 버전 <span id="settingsAppVersion" class="app-version-label">v1.7.3</span></div>
+        <div class="app-version-line">앱 버전 <span id="settingsAppVersion" class="app-version-label">v1.7.4</span></div>
       </div>
     </section>
 
@@ -1492,7 +1492,7 @@
     <footer id="mainCopyright" class="copyright-notice" role="note">
       <div>© 2026 최명재. All rights reserved.</div>
       <div>본 앱의 화면 구성·계산 규칙·기능의 무단 복제 및 외부 배포를 금합니다. (서울대학교병원 응급의학과 응급구조사 내부 업무용)</div>
-      <div class="app-version-line">앱 버전 <span id="mainAppVersion" class="app-version-label">v1.7.3</span></div>
+      <div class="app-version-line">앱 버전 <span id="mainAppVersion" class="app-version-label">v1.7.4</span></div>
     </footer>
   </main>
 
@@ -2118,7 +2118,7 @@
       const rc = window.__rosterCloud;
       if (!rc || typeof rc.request !== 'function' || !ym) return null;
       const root = (window.__rosterMode && typeof window.__rosterMode.root === 'function') ? window.__rosterMode.root() : 'roster';
-      /* roster_locks 전체 노드를 ETag 와 함께 읽고 그 달 값을 고른다(ETag 는 PATCH roster_locks 의 If-Match 기준) */
+      /* roster_locks 전체 노드를 ETag 와 함께 읽고 그 달 값을 고른다(ETag 는 PUT roster_locks 의 If-Match 기준 — v1.7.4) */
       let fresh = null;
       if (typeof rc.getEtag === 'function') {
         const r = await rc.getEtag(root + '/roster_locks');

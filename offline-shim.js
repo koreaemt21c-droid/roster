@@ -2,6 +2,12 @@
  * 서울대학교병원 응급구조사 근무표 — 안드로이드 클라우드 동기화 어댑터 (offline-shim.js) v1.7.0
  * ---------------------------------------------------------------------------
  * [v1.7.0] 🛡 관리자 전용 탭(v1.7.0) — 원티드 설정·승인/명단·🤖 근무표 자동 편성 탭이 Firebase Auth 세션으로 RTDB 직결하도록 window.__rosterCloud 브리지 추가
+ * [v1.7.4] 🚨 긴급 — 조건부 쓰기(If-Match)를 실제 Firebase 가 허용하는 PUT 으로만 전송
+ *   · 실제 Firebase RTDB 는 GET·PATCH·POST + If-Match 를 HTTP 400 으로 거부한다 — "The 'if-match' header is not supported with GET, PATCH or POST requests".
+ *   · flushPush: ETag 가 있으면 자식 전체를 PUT + If-Match(+X-Firebase-ETag:true)로 올려 일치 200(새 ETag 수신)·불일치 412(충돌 배너+새로고침, 덮어쓰지 않음).
+ *   · ETag 가 없으면(첫 저장 등) If-Match 없는 PATCH. PATCH 에는 절대 If-Match 를 붙이지 않는다. 성공 응답에 새 ETag 가 없으면 낡은 ETag 를 지워 412 반복을 막는다.
+ *   · pullWantedOnly 도 X-Firebase-ETag 로 wanted ETag 를 최신화 — 팀원 원티드 저장 뒤 관리자 저장이 거짓 412 가 되지 않게.
+ *   · HTTP 400·403 등 영구 요청 오류(4xx, 412·408·429 제외)는 그 자식만 실패로 남기고 다음 자식 저장을 계속 진행 — 실패 재시도 큐가 다른 자식 저장을 막지 않는다.
  * [v1.6.20] 🕥 10A·12P 종료 시각 통일 — 10A 10:00~18:30 · 12P 12:00~20:30 · 9A 09:00~18:00 (기본 규칙·SEED.rules)
  *   · DEFAULT_RULES·SEED.rules 의 10A end '19:00' → '18:30', 12P end '21:00' → '20:30'. 9A(09:00~18:00)·11A(11:00~19:30) 그대로.
  *   · 11A(11:00~19:30) · 시작 시각 4종 · 인정 8시간 · 알람 기본 시각은 그대로. .ics DTEND 도 규칙 end 를 그대로 따른다.
@@ -129,7 +135,7 @@
 (function () {
   'use strict';
 
-  var APP_VERSION = '1.7.3-pwa-1';
+  var APP_VERSION = '1.7.4-pwa-1';
   var registerInFlight = {};   /* 가입 요청이 진행 중인 uid — 중복 클릭으로 두 번째 요청이 끼어들지 못하게 막는다(v1.6.6) */
   var CLOUD_BASE = 'https://snuh-ems-roster-default-rtdb.asia-southeast1.firebasedatabase.app';
   var PROJECT_ID = 'snuh-ems-roster';
@@ -908,9 +914,12 @@
   }
 
   /* v1.7.3 — 직렬 순차 flush + ETag(If-Match) 조건부 쓰기.
-     · 응답을 기다리는 중에 다음 저장이 들어오면 버리지 않고 dirty 에 쌓아 두고, 앞 PATCH 가 끝나면 바로 이어서 보낸다.
+     · 응답을 기다리는 중에 다음 저장이 들어오면 버리지 않고 dirty 에 쌓아 두고, 앞 쓰기가 끝나면 바로 이어서 보낸다.
      · 자식(shifts·ots·wanted …)마다 마지막 pull 에서 받은 ETag 로 If-Match 를 걸어, 다른 기기가 먼저 고쳤으면
-       (412 Precondition Failed) 덮어쓰지 않고 인페이지 알림을 띄운다. */
+       (412 Precondition Failed) 덮어쓰지 않고 인페이지 알림을 띄운다.
+     v1.7.4 — 긴급 수정: 실제 Firebase RTDB 는 GET·PATCH·POST 에 If-Match 를 허용하지 않는다(HTTP 400
+       "The 'if-match' header is not supported with GET, PATCH or POST requests"). 조건부 쓰기는 반드시
+       PUT + If-Match 로만 보낸다(일치 200 · 불일치 412). ETag 가 없을 때(첫 저장 등)만 If-Match 없는 PATCH 로 보낸다. */
   function flushPush() {
     state.pushTimer = null;
     if (!hasWriteRight()) { state.dirty = {}; return; }
@@ -927,18 +936,38 @@
     state.pushQueued = false;
     var idx = 0;
     var conflict = null;
+    var permanent = null;   /* v1.7.4 — 영구 요청 오류(4xx)로 실패한 자식 */
+    function isPermanentWriteError(e) {
+      var st = e && e.status;
+      /* 412(충돌)·408(타임아웃)·429(요청 제한)는 일시적/별도 처리 — 그 밖의 4xx 는 다시 보내도 같은 실패 */
+      return st >= 400 && st < 500 && st !== 408 && st !== 412 && st !== 429;
+    }
     function nextChild() {
       if (idx >= children.length) return Promise.resolve();
       var child = children[idx++];
       var etag = (state.etags && state.etags[child]) || '';
       var box = { etag: '' };
       var opts = { onEtag: function (e) { box.etag = e || ''; } };
-      if (etag) opts.headers = { 'If-Match': etag };
-      return cloudRequest('PATCH', root + '/' + child, patch[child], undefined, opts).then(function () {
+      /* v1.7.4 — 조건부 쓰기(If-Match)는 PUT 으로만. 실제 Firebase 는 PATCH+If-Match 를 HTTP 400 으로 거부한다.
+         본문(patch[child])은 자식 전체 객체라 PUT(교체)과 기존 PATCH 의 결과가 같다. If-Match 로 덮어쓰기를 막는다.
+         · ETag 가 있으면: PUT + If-Match (+ X-Firebase-ETag:true → 성공 응답에 새 ETag 가 실려 온다)
+         · ETag 가 없으면(첫 저장·새 노드): If-Match 없는 PATCH(병합, 400 없음) — PATCH 에는 절대 If-Match 를 붙이지 않는다. */
+      var method = 'PATCH';
+      if (etag) { method = 'PUT'; opts.headers = { 'If-Match': etag }; opts.etag = true; }
+      return cloudRequest(method, root + '/' + child, patch[child], undefined, opts).then(function () {
         if (box.etag) { state.etags = state.etags || {}; state.etags[child] = box.etag; }
+        else if (etag) { /* 새 ETag 를 못 받았으면 낡은 ETag 를 지운다 — 다음 쓰기가 자기 자신과 412 나지 않게 */
+          if (state.etags) delete state.etags[child];
+        }
         return nextChild();
       }, function (e) {
         if (e && e.status === 412) { conflict = { child: child, path: root + '/' + child }; return; }
+        if (isPermanentWriteError(e)) {
+          /* v1.7.4 — 영구 요청 오류(400·403 등)는 같은 요청을 다시 보내도 실패한다. 이 자식만 실패로 남기고
+             다음 자식 저장은 계속 진행해, 무한 재시도 타이머가 뒤따른 자식 저장(shifts 등)을 막지 않게 한다. */
+          if (!permanent) permanent = { child: child, error: e };
+          return nextChild();
+        }
         throw e;
       });
     }
@@ -947,6 +976,14 @@
         var ce = new Error('다른 기기에서 먼저 수정됨');
         ce.status = 412; ce.conflict = conflict;
         throw ce;
+      }
+      if (permanent) {
+        /* v1.7.4 — 일부 자식이 영구 오류로 실패(나머지 자식은 이미 저장됨): meta rev 는 올리지 않고 실패로 알린다 */
+        var pe = new Error('일부 항목을 저장하지 못했어요 (' + ((permanent.error && permanent.error.status) || '') + ')');
+        pe.status = permanent.error && permanent.error.status;
+        pe.child = permanent.child;
+        pe.permanent = true;
+        throw pe;
       }
       /* meta rev 갱신은 자식 저장 뒤에 짧게 따로 보낸다(실패해도 데이터는 이미 저장됨) */
       return cloudRequest('PATCH', root, { meta: { rev: metaW.rev, updated_at: metaW.updated_at, updated_by: metaW.updated_by, app: metaW.app } }).catch(function () { return null; });
@@ -974,6 +1011,19 @@
         try { lsRemove(revKeyForMode()); } catch (e2) {}   /* 다음 동기화·새로고침 때 서버 최신값을 전체 재조회 */
         setSyncState('conflict', e);
         refreshModeUi();
+        return;
+      }
+      if (e && e.permanent) {
+        /* v1.7.4 — 영구 요청 오류난 자식은 다시 큐에 넣지 않는다(같은 오류를 반복해 다른 자식 저장을 막지 않게).
+           나머지 자식은 저장됐고 ETag 도 갱신됐다. 응답 대기 중 새 수정이 있으면 바로 이어서 flush 한다. */
+        setSyncState('fail', e);
+        state.lastPermanentFail = { at: Date.now(), child: e.child || '', status: e.status || 0 };
+        if (Date.now() - state.pushFailedAt > 20000) {
+          state.pushFailedAt = Date.now();
+          toast('일부 항목을 클라우드에 저장하지 못했어요 (' + (e.status || '') + ') — 새로고침 후 다시 시도해 주세요');
+        }
+        refreshModeUi();
+        if (Object.keys(state.dirty).length) schedulePushKey();
         return;
       }
       setSyncState('fail', e);
@@ -1275,8 +1325,16 @@
 
   /* v1.6.9 — /roster/wanted 만 따로 확인(팀원이 저장한 원티드가 rev 변화 없이도 모두에게 반영되게) */
   function pullWantedOnly() {
-    return cloudRequest('GET', rosterRoot() + '/wanted').catch(function () { return undefined; }).then(function (w) {
+    /* v1.7.4 — wanted 도 X-Firebase-ETag 로 읽어 ETag 를 최신으로 맞춘다(팀원 원티드 저장은 rev 를 올리지 않는다).
+       최신 ETag 없이 관리자가 저장하면 PUT + If-Match 가 거짓 412 로 막히므로, 같은 GET 으로 데이터와 ETag 를 함께 받는다. */
+    return cloudGetEtag(rosterRoot() + '/wanted').catch(function () { return undefined; }).then(function (r) {
+      var w = r ? r.data : undefined;
       if (w === undefined || w === null || typeof w !== 'object') return { unchanged: true };
+      if (r.etag) {
+        state.etags = state.etags || {};
+        state.etags.wanted = r.etag;
+        saveEtags(state.lastRev);
+      }
       normWantedZones(w);   /* v1.7.2 — 가볍게 다시 읽은 wanted 의 layout.zones 도 '슬기' → '술기' */
       var t = JSON.stringify(w);
       if (lsGet(DATA_PREFIX + 'wanted') === t) return { unchanged: true };

@@ -1,14 +1,14 @@
 # 서울대학교병원 응급구조사 근무표 — 아이폰 PWA (무료 · GitHub Pages)
 
-안드로이드 APK v1.7.3(`assets/www`)과 **같은 Firebase DB(`snuh-ems-roster-default-rtdb`)**를 쓰는 정적 웹앱입니다.
+안드로이드 APK v1.7.4(`assets/www`)과 **같은 Firebase DB(`snuh-ems-roster-default-rtdb`)**를 쓰는 정적 웹앱입니다.
 아이폰 Safari에서 열어 [공유(⬆️) → 홈 화면에 추가]하면 앱처럼(standalone) 실행되고, 안드로이드 앱과 실시간으로 연동됩니다.
 
 **공개 저장소용 정리본**: 내장 시드(팀원 이름·사번·근무표·시간외/병가 메모)를 모두 제거했습니다.
 로그인하면 Firebase `/roster` 에서 팀 근무표를 받아 화면에 표시합니다.
 
 ## 파일
-- `index.html` — APK v1.7.3 원본 + iOS PWA 메타·안전 영역 스타일·서비스워커 등록·설치 안내 배너 (내장 시드 `DEFAULT_MEMBERS=[]`, `SEED_2026_12={}`)
-- `offline-shim.js` — APK v1.7.3 원본에서 내장 `SEED` 의 members·shifts·ots 만 빈 값으로 비운 것 (Firebase 인증·RTDB 동기화·xlsx 읽기·내보내기 로직은 동일)
+- `index.html` — APK v1.7.4 원본 + iOS PWA 메타·안전 영역 스타일·서비스워커 등록·설치 안내 배너 (내장 시드 `DEFAULT_MEMBERS=[]`, `SEED_2026_12={}`)
+- `offline-shim.js` — APK v1.7.4 원본에서 내장 `SEED` 의 members·shifts·ots 만 빈 값으로 비운 것 (Firebase 인증·RTDB 동기화·xlsx 읽기·내보내기 로직은 동일)
 - `manifest.webmanifest` — 앱 이름(Android 와 동일 `응급구조사 근무표`)·아이콘·standalone 설정
 - `sw.js` — 앱 셸 캐시(외부 Firebase/API 요청은 캐시 우회)
 - `scheduler-engine.js` — 🤖 근무표 자동 편성 엔진(순수 JS 이식, 개인정보 0건)
@@ -27,9 +27,10 @@
 5. 아이폰 Safari로 접속 → 공유(⬆️) → **홈 화면에 추가** → 홈 화면 아이콘으로 실행
 
 ## 업데이트할 때
-- `index.html`·`offline-shim.js`를 새 APK 버전에 맞춰 다시 만들고 `sw.js`의 `CACHE_VERSION`을 올린다(예: `v1.7.3-pwa-1`).
+- `index.html`·`offline-shim.js`를 새 APK 버전에 맞춰 다시 만들고 `sw.js`의 `CACHE_VERSION`을 올린다(예: `v1.7.4-pwa-1`).
 
 ## 버전
+- **v1.7.4-pwa-1** (2026-12-26) — APK v1.7.4 와 동일 · 🚨 긴급 수정: 실제 Firebase RTDB 가 `PATCH`+`If-Match` 를 HTTP 400 으로 거부해 v1.7.3 에서 저장이 실패하던 문제를 고쳤습니다. 조건부 쓰기(`If-Match`)는 실제 Firebase 가 지원하는 **`PUT` + `If-Match`**(+ `X-Firebase-ETag: true` → 성공 응답의 새 ETag 수신)로만 보내고, ETag 가 없을 때만 If-Match 없는 `PATCH` 로 저장합니다. 다른 기기가 먼저 고쳤으면(412) 덮어쓰지 않고 `⚠ 다른 기기에서 먼저 수정됨 · 새로고침 후 다시 저장` 배너를 띄웁니다. 팀원 원티드 저장 뒤에도 `wanted` ETag 를 최신으로 맞춰 거짓 412 를 막습니다.
 - **v1.7.3-pwa-1** (2026-12-25) — APK v1.7.3 와 동일: 앱 전체 `🧪 테스트 서버(/roster_staging/)` 모드 통합(기본 🟢 실서버 · 관리자 상단 전환 · 노란 테스트 모드 배너 · 일반 팀원 토글 비노출) · `알림·설정` 시간 계산 규칙 ↔ 자동 편성 `shiftTimes` 양방향 연동 · 기기 간 초안 임시 저장(`/drafts/current` 이어서 하기/버리기 배너) · 관리자 원티드 연속 저장 디바운스 PATCH 직렬 큐 · 자동 편성 `nMin(2)`·`nMaxMonth(8)` 편집 노출 · ETag(`If-Match`) 412 충돌 방지 인페이지 알림 · 잠긴 달 A안(대표 관리자 전용 잠금 + 저장 직전 최신 잠금 재조회).
 - **v1.7.2-pwa-1** (2026-12-25) — APK v1.7.2 와 동일: 첫 로그인 동기화 끊김 수정 · 총괄 평일 `기타` 원티드 hard 0 · `슬기`→`술기` 정규화 · 원티드 실서버 저장 안내 배너 · `/roster/memberMeta` 임용일·소아 자격 공유 · 규칙·명단 JSON 내보내기/불러오기 · `❓ 사용 설명서` 모달 · `/backups` 최근 15개 자동 정리 · `holidays.json` 공휴일 로더 · 사번 필수·중복 차단 · `Date` 헤더 서버 시각(KST) 원티드 판정 · 2028-02 윤년·12/31 N→1/1 법정 7h.
 
