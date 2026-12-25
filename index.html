@@ -967,13 +967,14 @@
   .copyright-notice > div + div { margin-top: 2px; }
   #settingsCopyright { margin-top: 12px; }
   #mainCopyright { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+  .app-version-line { margin-top: 4px; font-size: 11px; font-weight: 700; color: var(--text-muted); letter-spacing: 0.2px; }
   .wanted-sum-off.over-limit { color: #b45309; }
   @media (prefers-color-scheme: dark) { .wanted-sum-off.over-limit { color: #fbbf24; } }
   .btn.btn-confirming { background: #7f1d1d; border-color: #7f1d1d; color: #ffffff; }
-  /* v1.7.0 — 🛡 관리자 전용 하위 탭 */
+  /* v1.7.0 — 🛡 관리자 전용 하위 탭 (v1.7.1 모바일 390px 알약 3개 균등 배치) */
   .admin-subtabs { display: flex; gap: 6px; overflow-x: auto; padding: 2px; }
-  .subtab-btn { flex: 1 1 0; min-width: 92px; padding: 9px 8px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); font-weight: 700; font-size: 13px; cursor: pointer; white-space: nowrap; color: var(--text); }
-  .subtab-btn.active { background: #1d4ed8; color: #ffffff; border-color: #1d4ed8; }
+  .subtab-btn { flex: 1 1 0; min-width: 0; padding: 10px 6px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); font-weight: 700; font-size: 13px; cursor: pointer; white-space: nowrap; color: var(--text); }
+  .subtab-btn.active { background: #1d4ed8; color: #fff !important; border-color: #1d4ed8; }
   .admin-subpanel { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
   .admin-subpanel.hidden { display: none !important; }
 </style>
@@ -1341,14 +1342,15 @@
       <div id="settingsCopyright" class="copyright-notice" role="note">
         <div>© 2026 최명재. All rights reserved.</div>
         <div>본 앱의 화면 구성·계산 규칙·기능의 무단 복제 및 외부 배포를 금합니다. (서울대학교병원 응급의학과 응급구조사 내부 업무용)</div>
+        <div class="app-version-line">앱 버전 <span id="settingsAppVersion" class="app-version-label">v1.7.1-pwa-1</span></div>
       </div>
     </section>
 
     <section id="tab-admin" class="hidden" style="display:flex;flex-direction:column;gap:12px;">
       <nav class="admin-subtabs" id="adminSubTabs" role="tablist" aria-label="관리자 전용 메뉴">
-        <button type="button" class="subtab-btn active" data-subtab="wanted" role="tab">⚙️ 원티드 설정</button>
-        <button type="button" class="subtab-btn" data-subtab="members" role="tab">👥 승인 · 팀원 명단 관리</button>
-        <button type="button" class="subtab-btn" data-subtab="sched" role="tab">🤖 근무표 자동 편성</button>
+        <button type="button" class="subtab-btn active" data-subtab="wanted" role="tab">원티드 설정</button>
+        <button type="button" class="subtab-btn" data-subtab="members" role="tab">승인·명단</button>
+        <button type="button" class="subtab-btn" data-subtab="sched" role="tab">자동 편성</button>
       </nav>
       <div class="admin-subpanel" id="adminSub-wanted">
 
@@ -1458,6 +1460,7 @@
     <footer id="mainCopyright" class="copyright-notice" role="note">
       <div>© 2026 최명재. All rights reserved.</div>
       <div>본 앱의 화면 구성·계산 규칙·기능의 무단 복제 및 외부 배포를 금합니다. (서울대학교병원 응급의학과 응급구조사 내부 업무용)</div>
+      <div class="app-version-line">앱 버전 <span id="mainAppVersion" class="app-version-label">v1.7.1-pwa-1</span></div>
     </footer>
   </main>
 
@@ -1529,6 +1532,20 @@
     <div style="display:flex;justify-content:flex-end;gap:8px;">
       <button class="btn btn-sm" id="monthLockCancelBtn">취소</button>
       <button class="btn btn-primary btn-sm" id="monthLockConfirmBtn">🔒 잠그기</button>
+    </div>
+  </div>
+</div>
+
+<div class="sheet-backdrop" id="rulesLockConfirmSheet">
+  <div class="sheet" role="dialog" aria-modal="true">
+    <div class="sheet-head">
+      <div class="sheet-title">🔓 시간 계산 규칙 잠금 해제</div>
+      <button class="btn btn-sm" id="rulesLockConfirmX">닫기</button>
+    </div>
+    <p id="rulesLockConfirmDesc" style="margin:8px 0 16px;font-size:13.5px;line-height:1.5;color:var(--text-muted)"></p>
+    <div style="display:flex;justify-content:flex-end;gap:8px;">
+      <button class="btn btn-sm" id="rulesLockConfirmCancel">취소</button>
+      <button class="btn btn-primary btn-sm" id="rulesLockConfirmOk">🔓 잠금 해제</button>
     </div>
   </div>
 </div>
@@ -3127,6 +3144,23 @@
     return true;
   }
 
+  /* v1.7.1 — window.confirm 대신 인페이지 확인 시트(APK WebView·iOS Safari/PWA 어디서나 동작) */
+  function openRulesLockConfirm() {
+    if (!isAdmin || !rulesLocked) return;
+    const desc = document.getElementById('rulesLockConfirmDesc');
+    if (desc) desc.textContent = RULES_LOCK_MSG;
+    const sheet = document.getElementById('rulesLockConfirmSheet');
+    if (sheet) sheet.classList.add('open');
+  }
+  function closeRulesLockConfirm() {
+    const sheet = document.getElementById('rulesLockConfirmSheet');
+    if (sheet) sheet.classList.remove('open');
+  }
+  function confirmRulesUnlock() {
+    closeRulesLockConfirm();
+    unlockRules(() => true);
+  }
+
   function resetRulesDraft() {
     if (!isAdmin || rulesLocked || !rulesDraft) return false;
     rulesDraft = JSON.parse(JSON.stringify(DEFAULT_RULES));
@@ -3994,8 +4028,9 @@
 
   function renderWantedAdminPanel(mk, store, md, status, members) {
     if (!isAdmin) return;
-    // 원티드 탭이 아닐 때(월 이동 등으로 다른 달을 숨김 렌더할 때)는 입력칸을 건드리지 않는다
-    if (activeTab !== 'wanted') return;
+    // v1.7.1 — 원티드 신청 탭과 🛡 관리자 전용 탭(원티드 설정 하위 탭)에서 모두 렌더한다.
+    // (v1.7.0 에서 wantedAdminCard 를 관리자 전용 탭으로 옮긴 뒤 'wanted'만 허용해 구역 설정 열기 등이 먹통이었다)
+    if (activeTab !== 'wanted' && activeTab !== 'admin') return;
     const settings = md.settings;
     const adminDesc = document.getElementById('wantedAdminDesc');
     if (adminDesc) adminDesc.textContent = `신청 시작일·차단일을 직접 지정합니다(기본값: 전월 1일~15일). 현재 ${mk}: ${status.currentLabel} · 구역 ${settings.zoneConfirmed ? '확정됨' : '미확정'}`;
@@ -4759,7 +4794,11 @@
     applyTabChrome();
     /* 한 화면 보기는 개인 달력 탭에서만 화면을 고정한다 */
     applyCalFitMode();
-    if (tab === 'admin' && window.__schedTabShown) { try { window.__schedTabShown(); } catch (e) {} }
+    if (tab === 'admin') {
+      /* v1.7.1 — 관리자 전용 탭으로 들어올 때 원티드 설정 하위 탭(구역 설정·기간·OFF 개수)을 바로 채운다 */
+      if (!needRender) renderWantedSection();
+      if (window.__schedTabShown) { try { window.__schedTabShown(); } catch (e) {} }
+    }
   }
 
   // 원티드 신청 탭 버튼 노출 규칙: 관리자(대표·지정 관리자)는 항상 표시,
@@ -4954,7 +4993,17 @@
   // - 시간 계산 · 정산: KPI 4칸·오늘/내일 명단 숨김 (하단 바 유지)
   // - 알림 · 설정: KPI 4칸·오늘/내일 명단·하단 바 숨김
   // - 헤더(#logoutBtn·월 선택기·탭 바)는 항상 유지한다.
+  /* v1.7.1 — 내 기기가 최신 버전인지 한눈에 보이도록 저작권 줄에 앱 버전 표시(offline-shim 의 data-app-version) */
+  function updateAppVersionLabels() {
+    try {
+      const v = document.documentElement.getAttribute('data-app-version') || '';
+      if (!v) return;
+      document.querySelectorAll('.app-version-label').forEach(el => { el.textContent = 'v' + v; });
+    } catch (e) {}
+  }
+
   function applyTabChrome() {
+    updateAppVersionLabels();
     const onWanted = activeTab === 'wanted';
     const onCalendar = activeTab === 'calendar';
     const hideDock = onWanted || activeTab === 'alerts' || activeTab === 'admin';
@@ -5210,6 +5259,7 @@
         const el = document.getElementById('adminSub-' + k);
         if (el) el.classList.toggle('hidden', k !== key);
       });
+      if (key === 'wanted') { try { renderWantedSection(); } catch (e) {} }
       if (key === 'sched' && window.__schedTabShown) { try { window.__schedTabShown(); } catch (e) {} }
     }));
   })();
@@ -5289,9 +5339,11 @@
     if (rulesLocked) { showToast('시간 계산 규칙이 잠겨 있어요. 먼저 🔓 잠금 해제를 눌러 주세요.'); return; }
     resetRulesDraft();
   });
-  document.getElementById('rulesUnlockBtn').addEventListener('click', () => {
-    unlockRules(msg => window.confirm(msg));
-  });
+  document.getElementById('rulesUnlockBtn').addEventListener('click', openRulesLockConfirm);
+  document.getElementById('rulesLockConfirmSheet').addEventListener('click', e => { if (e.target.id === 'rulesLockConfirmSheet') closeRulesLockConfirm(); });
+  document.getElementById('rulesLockConfirmX').addEventListener('click', closeRulesLockConfirm);
+  document.getElementById('rulesLockConfirmCancel').addEventListener('click', closeRulesLockConfirm);
+  document.getElementById('rulesLockConfirmOk').addEventListener('click', confirmRulesUnlock);
   document.getElementById('rulesSaveLockBtn').addEventListener('click', () => { saveAndLockRules(); });
   document.getElementById('rulesLockCancelBtn').addEventListener('click', () => { cancelRulesLock(); });
   document.getElementById('addMemberBtn').addEventListener('click', () => {

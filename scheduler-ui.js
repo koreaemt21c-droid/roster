@@ -25,6 +25,10 @@
   var SC = null;        /* 상태 */
   var mounted = false;
   var worker = null, reqSeq = 0, waits = {};
+  var rulesEditing = false;   /* v1.7.1 — 자동 편성 ⚙ 규칙 잠금/편집 상태(기본 잠김, 새로고침 시 다시 잠김) */
+  var rulesDraft = null;      /* 편집 중 초안 — 저장 후 잠그기 때 SC.rules 로 확정 */
+  var staffAddOpen = false;
+  var staffDelPending = null; /* 삭제 확인 시트 대기 */
 
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
@@ -106,6 +110,20 @@
     return {};
   }
   function saveStaff(m) { try { localStorage.setItem(STAFF_KEY, JSON.stringify(m)); } catch (e) {} }
+  function staffKeyOf(m) { return normEmp(m.empNo) || normName(m.name); }
+  function staffRecordFor(m, staff) { return staff[staffKeyOf(m)] || staff[normName(m.name)] || null; }
+  /* v1.7.1 — 휴직/편성 제외(staff.excluded) 인원은 명단에 남기고 buildMembers() 에서만 뺀다 */
+  function isStaffExcluded(m, staff) { var st = staffRecordFor(m, staff || loadStaff()); return !!(st && st.excluded); }
+  /* v1.7.1 — 이 기기에서 ➕ 직원 추가한 인원(custom)을 웹 불러오기 명단에 병합 */
+  function mergeCustomStaff(members) {
+    var staff = loadStaff(); var out = (members || []).slice();
+    Object.keys(staff).forEach(function (k) {
+      var st = staff[k]; if (!st || !st.custom) return;
+      var dup = out.some(function (m) { return (m.empNo && st.empNo && normEmp(m.empNo) === normEmp(st.empNo)) || normName(m.name) === normName(st.name); });
+      if (!dup) out.push({ id: st.id || ('m' + k), zone: st.zone || 'A구역', name: st.name || k, empNo: st.empNo || '' });
+    });
+    return out;
+  }
 
   /* ---------------- 규칙 · 멤버 ---------------- */
   function rulesForTarget(target, withHolidays) {
@@ -122,13 +140,16 @@
   }
   function buildMembers() {
     var staff = loadStaff();
-    return (SC.members || []).map(function (m) {
-      var st = staff[normEmp(m.empNo)] || staff[normName(m.name)] || {};
-      return {
+    var out = [];
+    (SC.members || []).forEach(function (m) {
+      var st = staffRecordFor(m, staff) || {};
+      if (st.excluded) return;   /* v1.7.1 — 휴직/편성 제외 */
+      out.push({
         id: m.id, zone: m.zone, name: m.name, empNo: m.empNo || st.empNo || '', hireDate: st.hireDate || '', rank: st.rank || '',
         sonaOk: !!st.sonaOk, memo: st.memo || '', attendanceCount: parseInt(st.attendanceCount || 0, 10) || 0, swapReqCount: parseInt(st.swapReqCount || 0, 10) || 0
-      };
+      });
     });
+    return out;
   }
   function basePayload() {
     return { target: SC.target, members: buildMembers(), wanted: SC.wanted || [], boundary: SC.boundary || {}, rules: currentRules() };
@@ -867,28 +888,222 @@
     var rb = $('schedRulesBox');
     if (rb) {
       var r = currentRules();
+      var stt = r.shiftTimes || SHIFT_TIMES;
+      var tt = function (k) { var a = stt[k] || SHIFT_TIMES[k] || ['', '']; return a[0] + '~' + a[1]; };
+      var nmaxN = parseInt(r.nMax, 10) || 3;
       rb.textContent = '기준: 평일 ' + (SC.plan && SC.plan.info && SC.plan.info.stdDays != null ? SC.plan.info.stdDays : '') + (SC.plan && SC.plan.info && SC.plan.info.stdDays != null ? '일 · ' + SC.plan.info.stdHours + 'h' : '') +
-        ' · D 07:00~15:00 · E 15:00~22:30 · N 22:30~07:00 · 9A 09:00~18:00 · 10A 10:00~18:30 · 11A 11:00~19:30 · 12P 12:00~20:30' +
-        ' · 최대 연속 ' + r.maxStreak + '일 · N 2~3연속(4연속 금지) · OFF 기본 ' + (SC.plan && SC.plan.summary ? SC.plan.summary.targetOff + '일' : '주말+공휴일 수') +
+        ' · D ' + tt('D') + ' · E ' + tt('E') + ' · N ' + tt('N') + ' · 9A ' + tt('9') + ' · 10A ' + tt('10') + ' · 11A ' + tt('11') + ' · 12P ' + tt('12') +
+        ' · 최대 연속 ' + r.maxStreak + '일 · N 2~' + nmaxN + '연속(' + (nmaxN >= 4 ? 'N ' + (nmaxN + 1) + '연속 금지' : '4연속 금지') + ') · OFF 기본 ' + rulesOffDaysPreview(SC.target, r.holidays) + '일(주말+공휴일)' +
         ' · 공휴일: ' + ((r.holidays || []).join(', ') || '없음');
     }
     renderStaffBox();
+    renderRulesEditor(false);
     var busy = SC.busy;
-    ['schedPullBtn', 'schedCopyBtn', 'schedRunDraftBtn', 'schedModeToggleBtn'].forEach(function (id) { var b = $(id); if (b) b.disabled = busy; });
+    ['schedPullBtn', 'schedCopyBtn', 'schedClearDataBtn', 'schedRunDraftBtn', 'schedModeToggleBtn'].forEach(function (id) { var b = $(id); if (b) b.disabled = busy; });
   }
   function renderStaffBox() {
     var box = $('schedStaffBox'); if (!box) return;
     var members = SC.members || [];
-    if (!members.length) { box.innerHTML = '<div class="sched-note">웹에서 불러오거나 엑셀로 명단을 먼저 불러와 주세요.</div>'; return; }
     var staff = loadStaff();
+    var sum = $('schedStaffSummary');
+    if (sum) {
+      var exN = members.filter(function (m) { return isStaffExcluded(m, staff); }).length;
+      sum.textContent = members.length ? (members.length + '명 · 편성 ' + (members.length - exN) + '명' + (exN ? ' · 제외 ' + exN + '명' : '')) : '';
+    }
+    var addBox = $('schedStaffAddBox'); if (addBox) addBox.classList.toggle('hidden', !staffAddOpen);
+    if (!members.length) { box.innerHTML = '<div class="sched-note">웹에서 불러오거나 엑셀로 명단을 먼저 불러와 주세요.</div>'; return; }
     var rows = members.map(function (m) {
-      var k = normEmp(m.empNo) || normName(m.name);
-      var st = staff[k] || staff[normName(m.name)] || {};
-      return '<tr><td>' + esc(m.zone) + '</td><td>' + esc(m.name) + '</td><td>' + esc(m.empNo || '') + '</td>' +
+      var st = staffRecordFor(m, staff) || {};
+      var excluded = !!st.excluded;
+      var k = staffKeyOf(m);
+      return '<tr class="' + (excluded ? 'sched-staff-off' : '') + '"><td>' + esc(m.zone) + '</td><td>' + esc(m.name) + (excluded ? '<span class="sched-staff-badge">휴직/제외</span>' : '') + '</td><td>' + esc(m.empNo || '') + '</td>' +
         '<td><input class="input sched-staff-input" type="date" data-emp="' + esc(k) + '" data-name="' + esc(m.name) + '" data-f="hireDate" value="' + esc(st.hireDate || '') + '"></td>' +
-        '<td style="text-align:center"><input type="checkbox" data-emp="' + esc(k) + '" data-name="' + esc(m.name) + '" data-f="sonaOk" ' + (st.sonaOk ? 'checked' : '') + '></td></tr>';
+        '<td style="text-align:center"><input type="checkbox" data-emp="' + esc(k) + '" data-name="' + esc(m.name) + '" data-f="sonaOk" ' + (st.sonaOk ? 'checked' : '') + '></td>' +
+        '<td class="sched-staff-ops"><button type="button" class="btn btn-sm" data-staff-act="exclude" data-id="' + esc(m.id) + '">' + (excluded ? '↩ 편성 복귀' : '휴직 제외') + '</button>' +
+        '<button type="button" class="btn btn-danger btn-sm" data-staff-act="delete" data-id="' + esc(m.id) + '">삭제</button></td></tr>';
     }).join('');
-    box.innerHTML = '<table class="sched-table sched-staff-table"><thead><tr><th>구역</th><th>이름</th><th>사번</th><th>임용일</th><th>소아 가능</th></tr></thead><tbody>' + rows + '</tbody></table>';
+    box.innerHTML = '<table class="sched-table sched-staff-table"><thead><tr><th>구역</th><th>이름</th><th>사번</th><th>임용일</th><th>소아 가능</th><th>편성</th></tr></thead><tbody>' + rows + '</tbody></table>';
+  }
+
+  /* ---------------- v1.7.1 — ⚙ 규칙 잠금 보호 편집 · 직원 추가/제외/삭제 · 불러온 자료 비우기 ---------------- */
+  function rulesTimeKeys() { return ['D', 'E', 'N', '9', '10', '11', '12']; }
+  function rulesTimeLabel(k) { return ({ 'D': 'D', 'E': 'E', 'N': 'N', '9': '9A', '10': '10A', '11': '11A', '12': '12P' })[k] || k; }
+  function rulesOffDaysPreview(target, holidays) {
+    var ym = String(target).split('-'); var y = parseInt(ym[0], 10), m = parseInt(ym[1], 10);
+    var n = new Date(y, m, 0).getDate(); var hs = {}; (holidays || []).forEach(function (h) { hs[h] = 1; });
+    var c = 0;
+    for (var d = 1; d <= n; d++) { var dow = new Date(y, m - 1, d).getDay(); var ds = target + '-' + pad2(d); if (dow === 0 || dow === 6 || hs[ds]) c++; }
+    return c;
+  }
+  function rulesSig(r) { try { return JSON.stringify([SC.target, r.maxStreak, r.nMax, r.shiftTimes, r.holidays]); } catch (e) { return ''; } }
+  function buildRulesEditHtml(r) {
+    var st = r.shiftTimes || {};
+    var tv = function (k, i) { return (st[k] && st[k][i]) || (SHIFT_TIMES[k] && SHIFT_TIMES[k][i]) || ''; };
+    var y = parseInt(String(SC.target).slice(0, 4), 10);
+    var builtin = E.builtinHolidays ? E.builtinHolidays(y) : {};
+    var hols = (r.holidays || []).slice().sort();
+    var chips = hols.length ? hols.map(function (ds) {
+      return '<span class="sched-hol-chip">' + esc(ds) + (builtin[ds] ? ' ' + esc(builtin[ds]) : '') + '<button type="button" data-sched-hol-del="' + esc(ds) + '" title="공휴일 삭제" aria-label="' + esc(ds) + ' 공휴일 삭제">✕</button></span>';
+    }).join('') : '<span class="sched-note">이 달 공휴일이 없습니다</span>';
+    var times = rulesTimeKeys().map(function (k) {
+      return '<div class="sched-rules-time-row"><span style="width:34px">' + rulesTimeLabel(k) + '</span>' +
+        '<input type="time" class="input" data-sched-time="' + k + '" data-idx="0" value="' + esc(tv(k, 0)) + '"> ~ ' +
+        '<input type="time" class="input" data-sched-time="' + k + '" data-idx="1" value="' + esc(tv(k, 1)) + '"></div>';
+    }).join('');
+    return '' +
+      '<div class="sched-rules-grid">' +
+        '<label class="sched-rules-field">최대 연속 근무일 (일)<input class="input" type="number" id="schedRuleMaxStreak" min="1" max="14" step="1" value="' + (parseInt(r.maxStreak, 10) || 5) + '"></label>' +
+        '<label class="sched-rules-field">N 최대 연속 (일) — 기본 3 · 4연속 금지<input class="input" type="number" id="schedRuleNMax" min="1" max="7" step="1" value="' + (parseInt(r.nMax, 10) || 3) + '"></label>' +
+        '<div class="sched-rules-field">OFF 기본 일수 — 자동 (주말 + 공휴일)<div class="sched-note" style="font-weight:500;font-size:12px" id="schedRuleOffPreview">' + rulesOffDaysPreview(SC.target, r.holidays) + '일 (공휴일 추가·삭제로 조정)</div></div>' +
+      '</div>' +
+      '<div class="sched-sub" style="margin-top:8px">근무 시각 (시작 ~ 종료)</div>' + times +
+      '<div class="sched-sub" style="margin-top:8px">공휴일 (' + hols.length + '일)</div>' +
+      '<div class="sched-rules-holrow" id="schedHolidayChips">' + chips + '</div>' +
+      '<div class="sched-rules-holrow"><input type="date" class="input" id="schedHolidayAddInput" min="' + SC.target + '-01" max="' + SC.target + '-31" style="width:150px">' +
+        '<button type="button" class="btn btn-sm" id="schedHolidayAddBtn">➕ 공휴일 추가</button>' +
+        '<button type="button" class="btn btn-sm" id="schedHolidayBuiltinBtn">기본 공휴일 불러오기</button></div>';
+  }
+  function renderRulesWarn(r) {
+    var w = $('schedRulesWarn'); if (!w) return;
+    if (!rulesEditing || !r) { w.classList.add('hidden'); w.textContent = ''; return; }
+    var msgs = [];
+    if (parseInt(r.nMax, 10) > 3) msgs.push('⚠ N 최대 연속을 4 이상으로 바꾸면 법령·단협의 "N 4연속 금지" 제약이 약해져요 (기본 3 이하 권장).');
+    else if (parseInt(r.maxStreak, 10) !== 5) msgs.push('⚠ 최대 연속 근무일을 기본 5일에서 바꾸면 연속근무 제약이 달라져요 — 저장 즉시 편성·검증에 반영됩니다.');
+    if (msgs.length) { w.textContent = msgs[0]; w.classList.remove('hidden'); } else { w.classList.add('hidden'); w.textContent = ''; }
+  }
+  function renderRulesEditor(force) {
+    var badge = $('schedRulesBadge');
+    if (badge) { badge.textContent = rulesEditing ? '🔓 편집 중' : '🔒 규칙 잠김'; badge.classList.toggle('unlocked', rulesEditing); }
+    var unlockBtn = $('schedRulesUnlockBtn'); if (unlockBtn) unlockBtn.classList.toggle('hidden', rulesEditing);
+    var saveBtn = $('schedRulesSaveLockBtn'); if (saveBtn) saveBtn.classList.toggle('hidden', !rulesEditing);
+    var resetBtn = $('schedRulesResetBtn'); if (resetBtn) resetBtn.classList.toggle('hidden', !rulesEditing);
+    var cancelBtn = $('schedRulesCancelBtn'); if (cancelBtn) cancelBtn.classList.toggle('hidden', !rulesEditing);
+    var editBox = $('schedRulesEdit'); if (!editBox) return;
+    if (!rulesEditing || !rulesDraft) { editBox.classList.add('hidden'); editBox.innerHTML = ''; editBox.dataset.rendered = ''; renderRulesWarn(null); return; }
+    if (force || editBox.dataset.rendered !== '1') {
+      editBox.innerHTML = buildRulesEditHtml(rulesDraft); editBox.dataset.rendered = '1'; editBox.dataset.sig = rulesSig(rulesDraft);
+    }
+    editBox.classList.remove('hidden');
+    renderRulesWarn(rulesDraft);
+  }
+  function validateRulesDraft() {
+    var d = rulesDraft; if (!d) return '편집 중인 규칙이 없어요';
+    var ms = parseInt(d.maxStreak, 10), nm = parseInt(d.nMax, 10);
+    if (!isFinite(ms) || ms < 1 || ms > 14) return '최대 연속 근무일은 1~14일 사이로 입력해 주세요';
+    if (!isFinite(nm) || nm < 1 || nm > 7) return 'N 최대 연속은 1~7일 사이로 입력해 주세요';
+    if (!d.shiftTimes) d.shiftTimes = clone(SHIFT_TIMES);
+    var keys = rulesTimeKeys();
+    for (var i = 0; i < keys.length; i++) {
+      var k = keys[i]; var t = d.shiftTimes[k];
+      if (!Array.isArray(t) || !/^\d{2}:\d{2}$/.test(String(t[0] || '')) || !/^\d{2}:\d{2}$/.test(String(t[1] || ''))) return rulesTimeLabel(k) + ' 근무 시각을 HH:MM 형식으로 입력해 주세요';
+      if (t[0] === t[1]) return rulesTimeLabel(k) + ' 시작·종료 시각이 같아요';
+    }
+    d.maxStreak = ms; d.nMax = nm;
+    d.holidays = (d.holidays || []).filter(function (x) { return /^\d{4}-\d{2}-\d{2}$/.test(x) && x.indexOf(SC.target + '-') === 0; }).sort();
+    return '';
+  }
+  function saveAndLockSchedRules() {
+    if (!guardAdmin() || !rulesEditing || !rulesDraft) return;
+    var err = validateRulesDraft(); if (err) { toast(err, 3200); return; }
+    var r = clone(rulesDraft); r._target = SC.target;
+    SC.rules = r; rulesEditing = false; rulesDraft = null;
+    saveState(); renderAll();
+    toast('자동 편성 규칙을 저장하고 다시 잠갔어요 — 다음 편성부터 반영돼요', 3000);
+  }
+  function handleRulesInput(t) {
+    if (!rulesEditing || !rulesDraft || !t) return;
+    if (t.id === 'schedRuleMaxStreak') { rulesDraft.maxStreak = parseInt(t.value, 10); renderRulesWarn(rulesDraft); return; }
+    if (t.id === 'schedRuleNMax') { rulesDraft.nMax = parseInt(t.value, 10); renderRulesWarn(rulesDraft); return; }
+    if (t.hasAttribute && t.hasAttribute('data-sched-time')) {
+      var k = t.getAttribute('data-sched-time'), idx = parseInt(t.getAttribute('data-idx'), 10);
+      if (!rulesDraft.shiftTimes) rulesDraft.shiftTimes = clone(SHIFT_TIMES);
+      if (!rulesDraft.shiftTimes[k]) rulesDraft.shiftTimes[k] = clone(SHIFT_TIMES[k] || ['', '']);
+      rulesDraft.shiftTimes[k][idx] = t.value;
+    }
+  }
+  function addSchedHoliday() {
+    if (!guardAdmin() || !rulesEditing || !rulesDraft) return;
+    var inp = $('schedHolidayAddInput'); var ds = inp ? String(inp.value || '').trim() : '';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(ds) || ds.indexOf(SC.target + '-') !== 0) { toast(SC.target + ' 월 안의 날짜를 골라 주세요', 2400); return; }
+    rulesDraft.holidays = (rulesDraft.holidays || []).slice();
+    if (rulesDraft.holidays.indexOf(ds) < 0) rulesDraft.holidays.push(ds);
+    rulesDraft.holidays.sort();
+    renderRulesEditor(true);
+    toast(ds + ' 공휴일을 추가했어요 (저장 후 잠그기를 누르면 반영)', 2200);
+  }
+  function toggleStaffExcluded(id) {
+    if (!guardAdmin()) return;
+    var m = (SC.members || []).filter(function (x) { return String(x.id) === String(id); })[0];
+    if (!m) return;
+    var staff = loadStaff(); var k = staffKeyOf(m);
+    var st = staffRecordFor(m, staff) || { empNo: m.empNo || '', name: m.name };
+    st.excluded = !st.excluded;
+    staff[k] = st; saveStaff(staff); saveState(); renderAll();
+    toast(st.excluded ? (m.name + '님을 이번 달 편성에서 제외했어요 (명단 기록은 유지)') : (m.name + '님을 편성에 다시 포함했어요'), 2600);
+  }
+  function addSchedStaff() {
+    if (!guardAdmin()) return;
+    var nameEl = $('schedAddName'), empEl = $('schedAddEmpNo'), zoneEl = $('schedAddZone'), hireEl = $('schedAddHire'), sonaEl = $('schedAddSona');
+    var name = String(nameEl && nameEl.value || '').replace(/\s+/g, ' ').trim();
+    var empNo = String(empEl && empEl.value || '').replace(/\s+/g, '').trim();
+    var zone = E.internals.normZone(zoneEl && zoneEl.value || 'A구역');
+    var hire = hireEl ? String(hireEl.value || '') : '';
+    var sona = !!(sonaEl && sonaEl.checked);
+    if (!name) { toast('직원 이름을 입력해 주세요', 2200); return; }
+    var dup = (SC.members || []).some(function (m) { return normName(m.name) === normName(name) || (empNo && normEmp(m.empNo) === normEmp(empNo)); });
+    if (dup) { toast('이미 명단에 있는 직원이에요', 2400); return; }
+    var id = 'm' + Date.now();
+    var m = { id: id, zone: zone, name: name, empNo: empNo };
+    SC.members = (SC.members || []).concat([m]);
+    var staff = loadStaff(); var k = normEmp(empNo) || normName(name);
+    var old = staff[k] || staff[normName(name)] || {};
+    staff[k] = Object.assign({}, old, { empNo: empNo, name: name, hireDate: hire, sonaOk: sona, custom: true, id: id, zone: zone });
+    delete staff[k].excluded;
+    saveStaff(staff);
+    staffAddOpen = false;
+    if (nameEl) nameEl.value = ''; if (empEl) empEl.value = ''; if (hireEl) hireEl.value = ''; if (sonaEl) sonaEl.checked = false;
+    saveState(); renderAll();
+    toast(name + '님을 편성 명단에 추가했어요 (' + zone + (empNo ? ' · ' + empNo : '') + ')', 2800);
+  }
+  function openStaffDelete(id) {
+    if (!guardAdmin()) return;
+    var m = (SC.members || []).filter(function (x) { return String(x.id) === String(id); })[0];
+    if (!m) return;
+    staffDelPending = { id: String(m.id), name: m.name };
+    var d = $('schedStaffDelDesc');
+    if (d) d.textContent = m.name + (m.empNo ? ' (' + m.empNo + ')' : '') + '님을 편성용 명단에서 삭제할까요? 이 기기의 명단·임용일 기록이 지워지며, Firebase 실서버 /roster/ 와 근무표 데이터는 그대로 유지됩니다.';
+    var sh = $('schedStaffDelSheet'); if (sh) sh.classList.add('open');
+  }
+  function confirmStaffDelete() {
+    var sh = $('schedStaffDelSheet'); if (sh) sh.classList.remove('open');
+    if (!staffDelPending) return;
+    var pend = staffDelPending; staffDelPending = null;
+    var m = (SC.members || []).filter(function (x) { return String(x.id) === pend.id; })[0];
+    if (!m) return;
+    SC.members = (SC.members || []).filter(function (x) { return String(x.id) !== pend.id; });
+    var staff = loadStaff();
+    Object.keys(staff).forEach(function (k) {
+      var st = staff[k] || {};
+      if (normName(st.name || '') === normName(m.name) || (m.empNo && normEmp(st.empNo || '') === normEmp(m.empNo)) || k === staffKeyOf(m)) delete staff[k];
+    });
+    saveStaff(staff); saveState(); renderAll();
+    toast(m.name + '님을 편성용 명단에서 삭제했어요 (실서버 /roster/ 는 그대로예요)', 2800);
+  }
+  function clearPulledData() {
+    if (!guardAdmin()) return;
+    if (SC.busy) { toast('작업 중에는 비울 수 없어요', 2200); return; }
+    SC.pulled = null; SC.members = []; SC.wanted = []; SC.wantedMeta = null;
+    SC.boundary = {}; SC.prevMonth = ''; SC.prevTail = [];
+    SC.plan = null; SC.preview = null; SC.stage = 'none'; SC.lastPush = null;
+    rulesEditing = false; rulesDraft = null; staffAddOpen = false; staffDelPending = null;
+    var wf = $('schedWantedFileName'); if (wf) wf.textContent = '선택 안 함';
+    var rf = $('schedRosterFileName'); if (rf) rf.textContent = '선택 안 함';
+    var sf = $('schedStaffNote'); if (sf) sf.textContent = '';
+    var wfi = $('schedWantedFile'); if (wfi) wfi.value = '';
+    var rfi = $('schedRosterFile'); if (rfi) rfi.value = '';
+    setSendResult(''); setErr1('');
+    saveState(); goStep(1); renderAll();
+    toast('불러온 자료를 이 기기에서 비웠어요 — 서버 데이터는 그대로예요', 2800);
   }
   function renderStep2() {
     var box = $('schedStep2Body'); if (!box) return;
@@ -1088,7 +1303,7 @@
     if (!res.members || !res.members.length) { toast('웹 명단이 비어 있어 불러온 내용으로 바꾸지 않았어요', 3200); return false; }
     var keepPlan = !!(SC.plan && SC.plan.target === res.target);
     SC.target = res.target;
-    SC.members = res.members.map(function (m) { return { id: m.id, zone: m.zone, name: m.name, empNo: m.empNo || '' }; });
+    SC.members = mergeCustomStaff(res.members.map(function (m) { return { id: m.id, zone: m.zone, name: m.name, empNo: m.empNo || '' }; }));
     SC.boundary = res.boundary || {};
     SC.prevMonth = res.prevMonth || prevYmOf(SC.target);
     SC.prevTail = res.prevTail || [];
@@ -1099,7 +1314,7 @@
     if (!keepPlan) {
       SC.plan = null; SC.stage = 'none'; SC.preview = null; SC.lastPush = null; setSendResult('');
     } else {
-      SC.rules = rulesForTarget(SC.target); SC.rules._target = SC.target;
+      if (!SC.rules || !SC.rules.holidays || SC.rules._target !== SC.target) { SC.rules = rulesForTarget(SC.target); SC.rules._target = SC.target; }
       SC.preview = null;
     }
     saveState(); renderAll();
@@ -1113,7 +1328,8 @@
     var target = ($('schedTargetInput') && $('schedTargetInput').value) || SC.target;
     if (!/^\d{4}-\d{2}$/.test(target)) { setErr1('대상 월 형식(YYYY-MM)이 올바르지 않아요'); return; }
     if (target !== SC.target) {
-      SC.target = target; SC.rules = rulesForTarget(target);
+      SC.target = target; SC.rules = rulesForTarget(target); SC.rules._target = target;
+      rulesEditing = false; rulesDraft = null; staffAddOpen = false;
       if (SC.plan && SC.plan.target !== target) { SC.plan = null; SC.stage = 'none'; SC.preview = null; }
     }
     SC.busy = true; setErr1(''); setProgress('웹에서 불러오는 중…'); renderStep1();
@@ -1179,7 +1395,7 @@
     }).then(function (r) {
       SC.busy = false;
       if (!r.ok) { setErr1('전달 근무표를 읽지 못했어요: ' + (r.message || r.error || '')); renderStep1(); return; }
-      SC.members = r.members.map(function (m) { return { id: m.id, zone: m.zone, name: m.name, empNo: m.empNo || '' }; });
+      SC.members = mergeCustomStaff(r.members.map(function (m) { return { id: m.id, zone: m.zone, name: m.name, empNo: m.empNo || '' }; }));
       SC.boundary = r.boundary || {}; SC.prevMonth = r.prevMonth; SC.prevTail = r.prevTail || [];
       saveState(); renderAll();
       toast('전달 근무표 ' + r.members.length + '명 · 경계 ' + r.prevMonth + ' 를 엑셀에서 불러왔어요', 2800);
@@ -1354,6 +1570,21 @@
       '.sched-pvsheet{max-height:92vh;overflow-y:auto;max-width:720px;width:100%;}',
       '.sched-pvbody{display:flex;flex-direction:column;gap:6px;min-width:0;}',
       '.sched-pvfoot{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:10px;}',
+      '.sched-rules-badge{display:inline-block;padding:4px 9px;border-radius:999px;font-size:12px;font-weight:800;background:var(--surface-alt);border:1px solid var(--border);}',
+      '.sched-rules-badge.unlocked{background:#dcfce7;color:#166534;border-color:#86efac;}',
+      '.sched-rules-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:8px;}',
+      '.sched-rules-field{display:flex;flex-direction:column;gap:3px;font-size:12px;font-weight:700;}',
+      '.sched-rules-field .input{padding:4px 6px !important;font-size:12.5px !important;}',
+      '.sched-rules-time-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px;font-weight:700;margin:3px 0;}',
+      '.sched-rules-time-row input[type=time]{width:104px;padding:4px 5px !important;font-size:12.5px !important;}',
+      '.sched-rules-holrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0;}',
+      '.sched-hol-chip{display:inline-flex;align-items:center;gap:4px;padding:3px 7px;border-radius:999px;background:var(--surface-alt);border:1px solid var(--border);font-size:12px;}',
+      '.sched-hol-chip button{border:none;background:none;color:#b91c1c;font-weight:900;cursor:pointer;padding:0 2px;font-size:13px;line-height:1;}',
+      '.sched-staff-off td{background:#f1f5f9;color:#64748b;}',
+      '.sched-staff-ops{white-space:nowrap !important;}',
+      '.sched-staff-ops .btn{margin:1px;}',
+      '.sched-staff-badge{display:inline-block;margin-left:4px;padding:1px 5px;border-radius:999px;background:#fde68a;color:#92400e;font-size:10px;font-weight:800;}',
+      '.sched-addbox{margin:6px 0;padding:8px;border:1px dashed var(--border-strong);border-radius:8px;background:var(--surface);}',
       '@media (max-width:480px){ .sched-step{font-size:11.5px;padding:7px 4px;min-width:60px;} .sched-card{padding:9px 10px;} }'
     ].join('\n');
     var st = document.createElement('style');
@@ -1379,15 +1610,37 @@
       '  <div class="sched-card"><div class="sched-card-title">1) 대상 월 · 웹 근무표(Firebase)</div>',
       '    <div class="sched-row"><label for="schedTargetInput" class="sched-note">대상 월</label><input type="month" class="input" id="schedTargetInput" style="width:140px">',
       '      <button type="button" class="btn btn-primary btn-sm" id="schedPullBtn">🌐 웹에서 불러오기</button>',
-      '      <button type="button" class="btn btn-sm" id="schedCopyBtn">📋 실서버 → 테스트 새로 복사</button></div>',
+      '      <button type="button" class="btn btn-sm" id="schedCopyBtn">📋 실서버 → 테스트 새로 복사</button>',
+      '      <button type="button" class="btn btn-danger btn-sm" id="schedClearDataBtn">🗑 불러온 자료 비우기</button></div>',
       '    <div class="sched-note" id="schedPullInfo">아직 불러온 자료가 없어요.</div></div>',
       '  <div class="sched-card"><div class="sched-card-title">📄 엑셀 파일로 불러오기 (웹 대신)</div>',
       '    <div class="sched-row"><label class="btn btn-sm" for="schedWantedFile">원티드 엑셀 선택</label><input type="file" id="schedWantedFile" accept=".xlsx,.csv" class="hidden"><span class="sched-note" id="schedWantedFileName">선택 안 함</span></div>',
       '    <div class="sched-row"><label class="btn btn-sm" for="schedRosterFile">전달 근무표 엑셀</label><input type="file" id="schedRosterFile" accept=".xlsx,.csv" class="hidden"><span class="sched-note" id="schedRosterFileName">선택 안 함</span></div>',
       '    <div class="sched-note" id="schedFileInfo"></div></div>',
       '  <details class="sched-card sched-fold" id="schedStaffFold"><summary>👥 직원 명단 (임용일 · 소아 자격) — A구역 2년 · C구역 1년 판정</summary>',
+      '    <div class="sched-row"><button type="button" class="btn btn-primary btn-sm" id="schedStaffAddBtn">➕ 직원 추가</button><span class="sched-note" id="schedStaffSummary"></span></div>',
+      '    <div id="schedStaffAddBox" class="sched-addbox hidden">',
+      '      <div class="sched-row"><input class="input" id="schedAddName" placeholder="이름" style="max-width:110px">',
+      '        <input class="input" id="schedAddEmpNo" placeholder="사번" style="max-width:92px">',
+      '        <select class="input" id="schedAddZone" style="max-width:96px"><option>총괄</option><option selected>A구역</option><option>B구역</option><option>C구역</option><option>술기</option></select>',
+      '        <label class="sched-note" for="schedAddHire">임용일</label><input class="input" type="date" id="schedAddHire" style="max-width:150px">',
+      '        <label class="sched-chk"><input type="checkbox" id="schedAddSona"> 소아 가능</label>',
+      '        <button type="button" class="btn btn-primary btn-sm" id="schedAddSaveBtn">추가</button>',
+      '        <button type="button" class="btn btn-sm" id="schedAddCancelBtn">취소</button></div>',
+      '      <div class="sched-note" id="schedAddNote">휴직 복귀자·신규 입사자 — 이 기기의 편성용 명단에만 추가돼요. 실서버 /roster/ 는 바뀌지 않아요.</div></div>',
       '    <div id="schedStaffBox" class="sched-scroll"></div><div class="sched-row"><button type="button" class="btn btn-sm" id="schedStaffSaveBtn">명단 저장</button><span class="sched-note" id="schedStaffNote"></span></div></details>',
-      '  <details class="sched-card sched-fold" id="schedRulesFold"><summary>⚙ 규칙 (읽기 전용 요약)</summary><div class="sched-note" id="schedRulesBox"></div></details>',
+      '  <details class="sched-card sched-fold" id="schedRulesFold"><summary>⚙ 규칙 (잠금 보호 · 편집 가능)</summary>',
+      '    <div class="sched-note" id="schedRulesBox"></div>',
+      '    <div class="sched-row" style="margin:8px 0">',
+      '      <span class="sched-rules-badge" id="schedRulesBadge">🔒 규칙 잠김</span>',
+      '      <button type="button" class="btn btn-sm" id="schedRulesUnlockBtn">🔓 수정하기</button>',
+      '      <button type="button" class="btn btn-primary btn-sm hidden" id="schedRulesSaveLockBtn">🔒 저장 후 잠그기</button>',
+      '      <button type="button" class="btn btn-sm hidden" id="schedRulesResetBtn">기본값 복원</button>',
+      '      <button type="button" class="btn btn-sm hidden" id="schedRulesCancelBtn">취소</button>',
+      '    </div>',
+      '    <div class="sched-note hidden" id="schedRulesWarn" style="color:#b45309;font-weight:700"></div>',
+      '    <div id="schedRulesEdit" class="hidden"></div>',
+      '  </details>',
       '  <div class="sched-run-row"><button type="button" class="btn btn-primary" id="schedRunDraftBtn">🤖 1단계: 초안 편성</button><span class="sched-note" id="schedProgress" role="status"></span></div>',
       '  <div class="notice-box hidden" id="schedErr1" role="alert"></div></div>',
 
@@ -1420,7 +1673,19 @@
       '  <div class="sheet-head"><div class="sheet-title" id="schedLcTitle">🟢 실서버에 전송합니다</div><button type="button" class="btn btn-sm" id="schedLcX">닫기</button></div>',
       '  <p id="schedLcBody" style="margin:8px 0 16px;font-size:13.5px;line-height:1.55;color:var(--text-muted);"></p>',
       '  <div style="display:flex;justify-content:flex-end;gap:8px;"><button type="button" class="btn btn-sm" id="schedLcCancel">취소</button>',
-      '    <button type="button" class="btn btn-primary btn-sm" id="schedLcOk">실서버로 전송</button></div></div></div>'
+      '    <button type="button" class="btn btn-primary btn-sm" id="schedLcOk">실서버로 전송</button></div></div></div>',
+
+      '<div class="sheet-backdrop" id="schedStaffDelSheet"><div class="sheet" role="dialog" aria-modal="true" aria-label="직원 삭제 확인">',
+      '  <div class="sheet-head"><div class="sheet-title">🗑 직원 삭제</div><button type="button" class="btn btn-sm" id="schedStaffDelX">닫기</button></div>',
+      '  <p id="schedStaffDelDesc" style="margin:8px 0 16px;font-size:13.5px;line-height:1.55;color:var(--text-muted);"></p>',
+      '  <div style="display:flex;justify-content:flex-end;gap:8px"><button type="button" class="btn btn-sm" id="schedStaffDelCancel">취소</button>',
+      '    <button type="button" class="btn btn-danger btn-sm" id="schedStaffDelOk">삭제</button></div></div></div>',
+
+      '<div class="sheet-backdrop" id="schedClearDataSheet"><div class="sheet" role="dialog" aria-modal="true" aria-label="불러온 자료 비우기 확인">',
+      '  <div class="sheet-head"><div class="sheet-title">🗑 불러온 자료 비우기</div><button type="button" class="btn btn-sm" id="schedClearDataX">닫기</button></div>',
+      '  <p id="schedClearDataDesc" style="margin:8px 0 16px;font-size:13.5px;line-height:1.55;color:var(--text-muted);">불러온 원티드·전달 근무표·초안을 이 기기에서 비울까요? (서버 데이터는 그대로 유지됩니다)</p>',
+      '  <div style="display:flex;justify-content:flex-end;gap:8px"><button type="button" class="btn btn-sm" id="schedClearDataCancel">취소</button>',
+      '    <button type="button" class="btn btn-danger btn-sm" id="schedClearDataOk">비우기</button></div></div></div>'
     ].join('');
     mounted = true;
     bindEvents();
@@ -1439,7 +1704,8 @@
       var v = e.target.value;
       if (!/^\d{4}-\d{2}$/.test(v)) return;
       if (v !== SC.target) {
-        SC.target = v; SC.rules = rulesForTarget(v);
+        SC.target = v; SC.rules = rulesForTarget(v); SC.rules._target = v;
+        rulesEditing = false; rulesDraft = null; staffAddOpen = false;
         if (SC.plan && SC.plan.target !== v) { SC.plan = null; SC.stage = 'none'; SC.preview = null; }
         saveState(); renderAll();
       }
@@ -1459,11 +1725,31 @@
       Object.keys(staff).forEach(function (k) {
         var o = old[k] || old[staff[k].name] || {};
         if (o.rank) staff[k].rank = o.rank; if (o.memo) staff[k].memo = o.memo;
+        if (o.custom) { staff[k].custom = true; staff[k].id = o.id; staff[k].zone = o.zone; }
+        if (o.excluded) staff[k].excluded = true;
       });
+      /* v1.7.1 — 명단에 없는 직접 추가·제외 기록은 보존 */
+      Object.keys(old).forEach(function (k) { if (!staff[k] && old[k] && (old[k].custom || old[k].excluded)) staff[k] = old[k]; });
       saveStaff(staff);
       var note = $('schedStaffNote'); if (note) note.textContent = '저장됨 · ' + Object.keys(staff).length + '명 (이 기기에만 저장)';
       toast('직원 명단(임용일·소아 자격)을 이 기기에 저장했어요', 2400);
       if (SC.plan) renderStep2();
+    });
+    /* v1.7.1 — ⚙ 규칙 잠금/편집 · 직원 추가/삭제 · 불러온 자료 비우기 */
+    $('schedRulesUnlockBtn').addEventListener('click', function () {
+      if (!guardAdmin()) return;
+      rulesDraft = clone(currentRules()); rulesEditing = true; renderAll();
+    });
+    $('schedRulesSaveLockBtn').addEventListener('click', saveAndLockSchedRules);
+    $('schedRulesResetBtn').addEventListener('click', function () {
+      if (!guardAdmin() || !rulesEditing) return;
+      rulesDraft = rulesForTarget(SC.target);
+      renderRulesEditor(true);
+      toast('규칙을 기본값으로 되돌렸어요 — 🔒 저장 후 잠그기를 누르면 저장됩니다', 2800);
+    });
+    $('schedRulesCancelBtn').addEventListener('click', function () {
+      rulesEditing = false; rulesDraft = null; renderAll();
+      toast('변경을 저장하지 않고 규칙을 다시 잠갔어요', 2200);
     });
     $('schedRunDraftBtn').addEventListener('click', doRunDraft);
     $('schedRunStage2Btn').addEventListener('click', doRunStage2);
@@ -1507,6 +1793,35 @@
       if (t && t.classList && t.classList.contains('sched-chief-chk')) {
         doToggleChiefCheck(t.getAttribute('data-date'), t.getAttribute('data-zone'), t.getAttribute('data-code'), !!t.checked);
       }
+      handleRulesInput(t);
+    });
+    root.addEventListener('input', function (e) { handleRulesInput(e.target); });
+    root.addEventListener('click', function (e) {
+      var t = e.target; if (!t || !t.closest) return;
+      if (t.id === 'schedClearDataSheet' || t.id === 'schedStaffDelSheet') { t.classList.remove('open'); if (t.id === 'schedStaffDelSheet') staffDelPending = null; return; }
+      var hd = t.closest('[data-sched-hol-del]');
+      if (hd) {
+        if (!rulesEditing || !rulesDraft) return;
+        var ds = hd.getAttribute('data-sched-hol-del');
+        rulesDraft.holidays = (rulesDraft.holidays || []).filter(function (x) { return x !== ds; });
+        renderRulesEditor(true); return;
+      }
+      if (t.id === 'schedHolidayAddBtn') { addSchedHoliday(); return; }
+      if (t.id === 'schedHolidayBuiltinBtn') { if (!rulesEditing || !rulesDraft) return; rulesDraft.holidays = rulesForTarget(SC.target).holidays; renderRulesEditor(true); return; }
+      var sbtn = t.closest('[data-staff-act]');
+      if (sbtn) {
+        var act = sbtn.getAttribute('data-staff-act'), sid = sbtn.getAttribute('data-id');
+        if (act === 'exclude') toggleStaffExcluded(sid); else if (act === 'delete') openStaffDelete(sid);
+        return;
+      }
+      if (t.id === 'schedStaffAddBtn') { staffAddOpen = !staffAddOpen; renderStep1(); if (staffAddOpen) { var ni = $('schedAddName'); if (ni) ni.focus(); } return; }
+      if (t.id === 'schedAddCancelBtn') { staffAddOpen = false; renderStep1(); return; }
+      if (t.id === 'schedAddSaveBtn') { addSchedStaff(); return; }
+      if (t.id === 'schedStaffDelCancel' || t.id === 'schedStaffDelX') { staffDelPending = null; var sd = $('schedStaffDelSheet'); if (sd) sd.classList.remove('open'); return; }
+      if (t.id === 'schedStaffDelOk') { confirmStaffDelete(); return; }
+      if (t.id === 'schedClearDataBtn') { var sc = $('schedClearDataSheet'); if (sc) sc.classList.add('open'); return; }
+      if (t.id === 'schedClearDataCancel' || t.id === 'schedClearDataX') { var sc2 = $('schedClearDataSheet'); if (sc2) sc2.classList.remove('open'); return; }
+      if (t.id === 'schedClearDataOk') { var sc3 = $('schedClearDataSheet'); if (sc3) sc3.classList.remove('open'); clearPulledData(); return; }
     });
   }
 
@@ -1534,7 +1849,7 @@
       else renderAll();
     } catch (e) {}
   };
-  window.__schedDebug = function () { return { stage: SC.stage, target: SC.target, mode: SC.mode, busy: SC.busy, plan: SC.plan, preview: SC.preview, pulled: SC.pulled, members: SC.members, wanted: SC.wanted, lastPush: SC.lastPush }; };
+  window.__schedDebug = function () { return { stage: SC.stage, target: SC.target, mode: SC.mode, busy: SC.busy, plan: SC.plan, preview: SC.preview, pulled: SC.pulled, members: SC.members, membersAll: (SC.members || []).length, includedNames: buildMembers().map(function (m) { return m.name; }), wanted: SC.wanted, lastPush: SC.lastPush, rules: SC.rules, rulesEditing: rulesEditing, rulesDraft: rulesDraft }; };
 
   /* 탭이 열려 있을 때만(관리자) 마운트 */
   function boot() {
