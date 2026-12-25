@@ -143,6 +143,14 @@
   /* v1.7.2 — ❓ 사용 설명서 버튼(헤더 오른쪽) · 모달 */
   .help-top-btn { margin-left: auto; }
   .help-top-btn + .logout-btn { margin-left: 6px; }
+  /* 좁은 화면(390px)에서는 브랜드 제목을 가리지 않도록 ❓ 아이콘만 — 이름은 aria-label·title 로 유지 */
+  @media (max-width: 430px) {
+    .help-top-label { display: none; }
+    .help-top-btn { padding-left: 9px; padding-right: 9px; font-size: 14px; line-height: 1; }
+    .help-top-btn + .logout-btn { margin-left: 4px; }
+    .brand-title { font-size: 14.5px; }   /* ❓ 버튼이 생겨도 390px 에서 제목이 다 보이게 */
+    .topbar-row { gap: 6px; }
+  }
   .help-sheet { max-width: 720px; }
   .help-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 8px; }
   .help-tab { border-radius: 999px; padding: 6px 10px; font-size: 12px; }
@@ -1134,7 +1142,7 @@
         <div class="brand-title">서울대학교병원 응급구조사 근무표</div>
         <div class="brand-sub" id="subSummary">로딩 중...</div>
       </div>
-      <button type="button" class="logout-btn help-top-btn" id="helpOpenBtn" aria-haspopup="dialog" aria-controls="helpSheet">❓ 사용 설명서</button>
+      <button type="button" class="logout-btn help-top-btn" id="helpOpenBtn" aria-haspopup="dialog" aria-controls="helpSheet" aria-label="사용 설명서" title="사용 설명서">❓<span class="help-top-label"> 사용 설명서</span></button>
       <button type="button" class="logout-btn hidden" id="logoutBtn">로그아웃</button>
     </div>
     <div class="month-row">
