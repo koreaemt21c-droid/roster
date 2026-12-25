@@ -970,6 +970,12 @@
   .wanted-sum-off.over-limit { color: #b45309; }
   @media (prefers-color-scheme: dark) { .wanted-sum-off.over-limit { color: #fbbf24; } }
   .btn.btn-confirming { background: #7f1d1d; border-color: #7f1d1d; color: #ffffff; }
+  /* v1.7.0 — 🛡 관리자 전용 하위 탭 */
+  .admin-subtabs { display: flex; gap: 6px; overflow-x: auto; padding: 2px; }
+  .subtab-btn { flex: 1 1 0; min-width: 92px; padding: 9px 8px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); font-weight: 700; font-size: 13px; cursor: pointer; white-space: nowrap; color: var(--text); }
+  .subtab-btn.active { background: #1d4ed8; color: #ffffff; border-color: #1d4ed8; }
+  .admin-subpanel { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .admin-subpanel.hidden { display: none !important; }
 </style>
 <script src="offline-shim.js"></script>
 <style id="pwa-ios-style">
@@ -1121,6 +1127,7 @@
       <button class="tab-btn" data-tab="wanted">원티드 신청</button>
       <button class="tab-btn admin-only hidden" data-tab="stats">시간 계산 · 정산</button>
       <button class="tab-btn" data-tab="alerts">알림 · 설정</button>
+      <button class="tab-btn admin-only hidden" data-tab="admin">🛡 관리자 전용</button>
     </nav>
   </header>
 
@@ -1181,63 +1188,7 @@
           <button class="btn btn-sm admin-only hidden" id="wantedExportCsvBtn">CSV</button>
         </div>
       </div>
-      <div class="wanted-badge" id="wantedStatusBadge" data-state="before" data-open="0" role="status"></div>
-      <div class="wanted-admin-box admin-only hidden" id="wantedAdminCard">
-        <div class="card-head" style="margin-bottom:8px;">
-          <div>
-            <div class="card-title" style="font-size:14px;">⚙️ 원티드 관리자 설정</div>
-            <div class="card-desc" id="wantedAdminDesc"></div>
-          </div>
-        </div>
-        <div class="wanted-step wanted-step-first" id="wantedStepPeriod">
-          <div class="wanted-step-title">1) 신청 기간 · 대상 월</div>
-          <div class="wanted-date-row" id="wantedDateRow" role="group" aria-label="원티드 신청 기간 설정">
-            <div class="wanted-date-field">
-              <label for="wantedStartInput">신청 시작일</label>
-              <input class="input" type="date" id="wantedStartInput">
-            </div>
-            <div class="wanted-date-field">
-              <label for="wantedEndInput">신청 차단일</label>
-              <input class="input" type="date" id="wantedEndInput">
-            </div>
-            <button type="button" class="btn btn-primary btn-sm" id="wantedDateSaveBtn">기간·설정 저장</button>
-          </div>
-          <div class="wanted-date-error hidden" id="wantedDateError" role="alert"></div>
-          <div class="wanted-date-note" id="wantedDateNote"></div>
-          <div class="wanted-target-row">
-            <label for="wantedTargetMonthInput">원티드 대상 월 (기본 진입)</label>
-            <input class="input" type="month" id="wantedTargetMonthInput" value="2027-02">
-            <button type="button" class="btn btn-sm" id="wantedTargetMonthSaveBtn">대상 월 적용</button>
-            <span class="wanted-target-cur" id="wantedTargetMonthCur"></span>
-          </div>
-        </div>
-        <div class="wanted-step" id="wantedStepZone">
-          <div class="wanted-step-title">2) OFF 개수 · 구역 배치</div>
-          <div class="btn-row">
-            <button type="button" class="btn btn-sm" id="wantedZonePanelToggle">구역 설정 열기</button>
-          </div>
-          <div id="wantedZonePanel" class="wanted-zone-panel hidden">
-            <div class="wanted-zone-status" id="wantedZoneStatus"></div>
-            <div class="btn-row" style="margin-bottom:8px;">
-              <button type="button" class="btn btn-sm" id="wantedLoadPrevLayoutBtn">📋 전월(1월) 배치 불러오기</button>
-            </div>
-            <div class="wanted-offlimit-row">
-              <label for="wantedOffLimitInput">인당 원티드 OFF 최대 개수</label>
-              <input class="input" type="number" id="wantedOffLimitInput" min="0" max="10" step="1" value="2" style="width:76px;">
-              <span>개</span>
-            </div>
-            <div id="wantedZoneList" class="wanted-zone-list"></div>
-          </div>
-        </div>
-        <div class="wanted-step wanted-step-final" id="wantedStepFinal">
-          <div class="wanted-step-title">3) 최종 원티드 개시</div>
-          <div class="btn-row">
-            <button type="button" class="btn btn-primary btn-sm wanted-confirm-btn" id="wantedZoneConfirmBtn">✅ 구역 확정 및 원티드 오픈</button>
-            <button type="button" class="btn btn-sm" id="wantedZoneUnconfirmBtn">↩️ 구역 수정으로 되돌리기</button>
-          </div>
-        </div>
-      </div>
-      <div class="matrix-wrap">
+      <div class="wanted-badge" id="wantedStatusBadge" data-state="before" data-open="0" role="status"></div>      <div class="matrix-wrap">
         <table class="roster-table wanted-table" id="wantedTable"></table>
       </div>
       <div class="card-desc wanted-legend" id="wantedLegend"></div>
@@ -1245,14 +1196,7 @@
       <details class="wanted-code-guide" id="wantedCodeGuide">
         <summary class="wanted-code-guide-title">📖 원티드 항목 설명 보기 (22종)</summary>
         <div class="wanted-code-guide-grid" id="wantedCodeGuideGrid" role="list" aria-label="원티드 항목 설명"></div>
-      </details>
-      <div class="wanted-records admin-only hidden" id="wantedRecordsBox">
-        <div class="wanted-records-head">
-          <div class="wanted-records-title">📝 신청 사유 · 기타 기록 <span class="wanted-records-count" id="wantedRecordsCount">0건</span></div>
-        </div>
-        <div class="wanted-records-list" id="wantedRecordsList"></div>
-      </div>
-    </section>
+      </details>    </section>
 
     <section id="tab-calendar" class="card">
       <div class="card-head">
@@ -1362,17 +1306,6 @@
         <div class="rules-grid rules-locked" id="rulesGrid"></div>
       </div>
 
-      <div class="card admin-only hidden">
-        <div class="card-head">
-          <div>
-            <div class="card-title">👥 구역 및 팀원 관리</div>
-            <div class="card-desc">구역(총괄/A구역/B구역/C구역/술기)과 이름을 수정하거나 추가할 수 있습니다.</div>
-          </div>
-          <button class="btn btn-primary btn-sm" id="addMemberBtn">+ 팀원 추가</button>
-        </div>
-        <div class="member-list" id="memberList"></div>
-      </div>
-
       <div class="card owner-only hidden" id="splashManageCard">
         <div class="card-head">
           <div>
@@ -1392,28 +1325,6 @@
         </div>
       </div>
 
-      <div class="card owner-only hidden" id="userManageCard">
-        <div class="card-head">
-          <div>
-            <div class="card-title">👥 회원 가입 승인 · 권한 관리</div>
-            <div class="card-desc">개인번호로 가입 신청한 팀원을 일반 팀원(조회) 또는 지정 관리자(입력·정산)로 승인합니다.</div>
-          </div>
-          <button class="btn btn-sm" id="refreshUsersBtn">새로고침</button>
-        </div>
-        <div id="userListBox" class="member-list"></div>
-      </div>
-
-      <div class="card owner-only hidden" id="adminManageCard">
-        <div class="card-head">
-          <div>
-            <div class="card-title">👑 지정 관리자 관리 (인원 제한 없음)</div>
-            <div class="card-desc">지정된 관리자는 근무표 입력·수정·엑셀 업로드·시간 정산을 할 수 있습니다. 일반 팀원은 조회만 가능합니다.</div>
-          </div>
-          <button class="btn btn-sm" id="refreshAdminsBtn">새로고침</button>
-        </div>
-        <div id="adminListBox" class="member-list"></div>
-      </div>
-
       <div class="card member-only hidden" id="adminRequestCard">
         <div class="card-head">
           <div>
@@ -1430,6 +1341,117 @@
       <div id="settingsCopyright" class="copyright-notice" role="note">
         <div>© 2026 최명재. All rights reserved.</div>
         <div>본 앱의 화면 구성·계산 규칙·기능의 무단 복제 및 외부 배포를 금합니다. (서울대학교병원 응급의학과 응급구조사 내부 업무용)</div>
+      </div>
+    </section>
+
+    <section id="tab-admin" class="hidden" style="display:flex;flex-direction:column;gap:12px;">
+      <nav class="admin-subtabs" id="adminSubTabs" role="tablist" aria-label="관리자 전용 메뉴">
+        <button type="button" class="subtab-btn active" data-subtab="wanted" role="tab">⚙️ 원티드 설정</button>
+        <button type="button" class="subtab-btn" data-subtab="members" role="tab">👥 승인 · 팀원 명단 관리</button>
+        <button type="button" class="subtab-btn" data-subtab="sched" role="tab">🤖 근무표 자동 편성</button>
+      </nav>
+      <div class="admin-subpanel" id="adminSub-wanted">
+
+        <div class="wanted-admin-box admin-only hidden" id="wantedAdminCard">
+          <div class="card-head" style="margin-bottom:8px;">
+            <div>
+              <div class="card-title" style="font-size:14px;">⚙️ 원티드 관리자 설정</div>
+              <div class="card-desc" id="wantedAdminDesc"></div>
+            </div>
+          </div>
+          <div class="wanted-step wanted-step-first" id="wantedStepPeriod">
+            <div class="wanted-step-title">1) 신청 기간 · 대상 월</div>
+            <div class="wanted-date-row" id="wantedDateRow" role="group" aria-label="원티드 신청 기간 설정">
+              <div class="wanted-date-field">
+                <label for="wantedStartInput">신청 시작일</label>
+                <input class="input" type="date" id="wantedStartInput">
+              </div>
+              <div class="wanted-date-field">
+                <label for="wantedEndInput">신청 차단일</label>
+                <input class="input" type="date" id="wantedEndInput">
+              </div>
+              <button type="button" class="btn btn-primary btn-sm" id="wantedDateSaveBtn">기간·설정 저장</button>
+            </div>
+            <div class="wanted-date-error hidden" id="wantedDateError" role="alert"></div>
+            <div class="wanted-date-note" id="wantedDateNote"></div>
+            <div class="wanted-target-row">
+              <label for="wantedTargetMonthInput">원티드 대상 월 (기본 진입)</label>
+              <input class="input" type="month" id="wantedTargetMonthInput" value="2027-02">
+              <button type="button" class="btn btn-sm" id="wantedTargetMonthSaveBtn">대상 월 적용</button>
+              <span class="wanted-target-cur" id="wantedTargetMonthCur"></span>
+            </div>
+          </div>
+          <div class="wanted-step" id="wantedStepZone">
+            <div class="wanted-step-title">2) OFF 개수 · 구역 배치</div>
+            <div class="btn-row">
+              <button type="button" class="btn btn-sm" id="wantedZonePanelToggle">구역 설정 열기</button>
+            </div>
+            <div id="wantedZonePanel" class="wanted-zone-panel hidden">
+              <div class="wanted-zone-status" id="wantedZoneStatus"></div>
+              <div class="btn-row" style="margin-bottom:8px;">
+                <button type="button" class="btn btn-sm" id="wantedLoadPrevLayoutBtn">📋 전월(1월) 배치 불러오기</button>
+              </div>
+              <div class="wanted-offlimit-row">
+                <label for="wantedOffLimitInput">인당 원티드 OFF 최대 개수</label>
+                <input class="input" type="number" id="wantedOffLimitInput" min="0" max="10" step="1" value="2" style="width:76px;">
+                <span>개</span>
+              </div>
+              <div id="wantedZoneList" class="wanted-zone-list"></div>
+            </div>
+          </div>
+          <div class="wanted-step wanted-step-final" id="wantedStepFinal">
+            <div class="wanted-step-title">3) 최종 원티드 개시</div>
+            <div class="btn-row">
+              <button type="button" class="btn btn-primary btn-sm wanted-confirm-btn" id="wantedZoneConfirmBtn">✅ 구역 확정 및 원티드 오픈</button>
+              <button type="button" class="btn btn-sm" id="wantedZoneUnconfirmBtn">↩️ 구역 수정으로 되돌리기</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="wanted-records admin-only hidden" id="wantedRecordsBox">
+          <div class="wanted-records-head">
+            <div class="wanted-records-title">📝 신청 사유 · 기타 기록 <span class="wanted-records-count" id="wantedRecordsCount">0건</span></div>
+          </div>
+          <div class="wanted-records-list" id="wantedRecordsList"></div>
+        </div>
+      </div>
+      <div class="admin-subpanel hidden" id="adminSub-members">
+
+        <div class="card owner-only hidden" id="userManageCard">
+          <div class="card-head">
+            <div>
+              <div class="card-title">👥 회원 가입 승인 · 권한 관리</div>
+              <div class="card-desc">개인번호로 가입 신청한 팀원을 일반 팀원(조회) 또는 지정 관리자(입력·정산)로 승인합니다.</div>
+            </div>
+            <button class="btn btn-sm" id="refreshUsersBtn">새로고침</button>
+          </div>
+          <div id="userListBox" class="member-list"></div>
+        </div>
+
+        <div class="card owner-only hidden" id="adminManageCard">
+          <div class="card-head">
+            <div>
+              <div class="card-title">👑 지정 관리자 관리 (인원 제한 없음)</div>
+              <div class="card-desc">지정된 관리자는 근무표 입력·수정·엑셀 업로드·시간 정산을 할 수 있습니다. 일반 팀원은 조회만 가능합니다.</div>
+            </div>
+            <button class="btn btn-sm" id="refreshAdminsBtn">새로고침</button>
+          </div>
+          <div id="adminListBox" class="member-list"></div>
+        </div>
+
+        <div class="card admin-only hidden">
+          <div class="card-head">
+            <div>
+              <div class="card-title">👥 구역 및 팀원 관리</div>
+              <div class="card-desc">구역(총괄/A구역/B구역/C구역/술기)과 이름을 수정하거나 추가할 수 있습니다.</div>
+            </div>
+            <button class="btn btn-primary btn-sm" id="addMemberBtn">+ 팀원 추가</button>
+          </div>
+          <div class="member-list" id="memberList"></div>
+        </div>
+      </div>
+      <div class="admin-subpanel hidden" id="adminSub-sched">
+        <div id="schedRoot"></div>
       </div>
     </section>
 
@@ -4706,6 +4728,7 @@
   }
 
   function switchTab(tab) {
+    if (tab === 'admin' && !isAdmin) tab = 'calendar';   /* v1.7.0 — 🛡 관리자 전용 탭은 관리자만 */
     let needRender = false;
     if (tab === 'wanted' && activeTab !== 'wanted') {
       monthBeforeWanted = { y: currentYear, m: currentMonth };
@@ -4722,7 +4745,7 @@
     }
     activeTab = tab;
     document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
-    ['roster', 'calendar', 'stats', 'alerts', 'wanted'].forEach(t => {
+    ['roster', 'calendar', 'stats', 'alerts', 'wanted', 'admin'].forEach(t => {
       const el = document.getElementById('tab-' + t);
       if (!el) return;
       if (t === tab) {
@@ -4736,6 +4759,7 @@
     applyTabChrome();
     /* 한 화면 보기는 개인 달력 탭에서만 화면을 고정한다 */
     applyCalFitMode();
+    if (tab === 'admin' && window.__schedTabShown) { try { window.__schedTabShown(); } catch (e) {} }
   }
 
   // 원티드 신청 탭 버튼 노출 규칙: 관리자(대표·지정 관리자)는 항상 표시,
@@ -4768,7 +4792,9 @@
       el.classList.toggle('hidden', isOwner);
     });
     if (!isAdmin && activeTab === 'stats') switchTab('roster');
+    if (!isAdmin && activeTab === 'admin') switchTab('roster');
     updateWantedTabVisibility();
+    if (window.__rosterRoleNotify) { try { window.__rosterRoleNotify({ isAdmin: isAdmin, isOwner: isOwner }); } catch (e) {} }
     const descEl = document.getElementById('adminRequestDesc');
     const formEl = document.getElementById('adminRequestForm');
     if (descEl && formEl) {
@@ -4931,7 +4957,7 @@
   function applyTabChrome() {
     const onWanted = activeTab === 'wanted';
     const onCalendar = activeTab === 'calendar';
-    const hideDock = onWanted || activeTab === 'alerts';
+    const hideDock = onWanted || activeTab === 'alerts' || activeTab === 'admin';
     ['kpiStrip', 'todayBoardCard'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.classList.toggle('hidden', !onCalendar);
@@ -4945,7 +4971,7 @@
     document.body.classList.toggle('tab-wanted', onWanted);
     const sub = document.getElementById('subSummary');
     if (sub) {
-      sub.textContent = onWanted ? `원티드 신청 · ${monthKey(currentYear, currentMonth)}` : stdSubSummaryText;
+      sub.textContent = onWanted ? `원티드 신청 · ${monthKey(currentYear, currentMonth)}` : (activeTab === 'admin' ? '🛡 관리자 전용' : stdSubSummaryText);
     }
     updateWantedTabVisibility();
   }
@@ -5174,6 +5200,19 @@
     boardOffsetDays = 1; renderTodayBoard(getDateShifts(), getDateOvertimes(), getRules());
   });
   document.querySelectorAll('.tab-btn').forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
+  /* v1.7.0 — 🛡 관리자 전용 하위 탭 전환 */
+  (function () {
+    const subBtns = document.querySelectorAll('#adminSubTabs .subtab-btn');
+    subBtns.forEach(btn => btn.addEventListener('click', () => {
+      const key = btn.dataset.subtab;
+      subBtns.forEach(b => b.classList.toggle('active', b === btn));
+      ['wanted', 'members', 'sched'].forEach(k => {
+        const el = document.getElementById('adminSub-' + k);
+        if (el) el.classList.toggle('hidden', k !== key);
+      });
+      if (key === 'sched' && window.__schedTabShown) { try { window.__schedTabShown(); } catch (e) {} }
+    }));
+  })();
   document.getElementById('calFitToggleBtn').addEventListener('click', () => setCalFitMode(!calFitMode));
   document.getElementById('todayBoardToggleBtn').addEventListener('click', () => setBoardCollapsed(!boardCollapsed));
   /* v1.6.2 — 상단 월 이동과 정산표 월 이동을 같은 상태(currentYear·currentMonth)로 묶는다.
@@ -6468,6 +6507,12 @@
     try { renderAll(false); } catch (e) {}
   };
   window.showToast = showToast;
+  window.RosterBridge = {
+    isAdmin: function () { return !!isAdmin; },
+    isOwner: function () { return !!isOwner; },
+    role: function () { return { isAdmin: !!isAdmin, isOwner: !!isOwner }; },
+    switchTab: function (t) { try { switchTab(t); } catch (e) {} }
+  };
 
   /* 화면 크기가 바뀌면(태블릿 가로↔세로) 한 화면 맞춤을 다시 계산한다 */
   let fitResizeTimer = null;
@@ -6491,6 +6536,8 @@
   }).catch(() => {});
 })();
 </script>
+<script src="scheduler-engine.js"></script>
+<script src="scheduler-ui.js"></script>
 <script id="pwa-boot">
 /* PWA(GitHub Pages) — 서비스 워커 등록 + 아이폰 Safari 설치 안내 1줄 배너 */
 (function () {

@@ -1,6 +1,7 @@
 /*!
- * 서울대학교병원 응급구조사 근무표 — 안드로이드 클라우드 동기화 어댑터 (offline-shim.js) v1.6.20
+ * 서울대학교병원 응급구조사 근무표 — 안드로이드 클라우드 동기화 어댑터 (offline-shim.js) v1.7.0
  * ---------------------------------------------------------------------------
+ * [v1.7.0] 🛡 관리자 전용 탭(v1.7.0) — 원티드 설정·승인/명단·🤖 근무표 자동 편성 탭이 Firebase Auth 세션으로 RTDB 직결하도록 window.__rosterCloud 브리지 추가
  * [v1.6.20] 🕥 10A·12P 종료 시각 통일 — 10A 10:00~18:30 · 12P 12:00~20:30 · 9A 09:00~18:00 (기본 규칙·SEED.rules)
  *   · DEFAULT_RULES·SEED.rules 의 10A end '19:00' → '18:30', 12P end '21:00' → '20:30'. 9A(09:00~18:00)·11A(11:00~19:30) 그대로.
  *   · 11A(11:00~19:30) · 시작 시각 4종 · 인정 8시간 · 알람 기본 시각은 그대로. .ics DTEND 도 규칙 end 를 그대로 따른다.
@@ -128,7 +129,7 @@
 (function () {
   'use strict';
 
-  var APP_VERSION = '1.6.20';
+  var APP_VERSION = '1.7.0-pwa-1';
   var registerInFlight = {};   /* 가입 요청이 진행 중인 uid — 중복 클릭으로 두 번째 요청이 끼어들지 못하게 막는다(v1.6.6) */
   var CLOUD_BASE = 'https://snuh-ems-roster-default-rtdb.asia-southeast1.firebasedatabase.app';
   var PROJECT_ID = 'snuh-ems-roster';
@@ -3238,4 +3239,19 @@
   /* 페이지가 앱 모드임을 알 수 있게 표시 */
   try { document.documentElement.setAttribute('data-android-app', '1'); } catch (e) {}
   try { document.documentElement.setAttribute('data-app-version', APP_VERSION); } catch (e) {}
+
+  /* v1.7.0 — 🤖 근무표 자동 편성(🛡 관리자 전용 탭)이 앱의 Firebase Auth 세션·RTDB 를 그대로 쓰도록 여는 최소 브리지 */
+  try {
+    window.__rosterCloud = {
+      base: CLOUD_BASE,
+      request: cloudRequest,   /* (method, path, body, query) → Promise<data> · ?auth=idToken 자동·만료 시 갱신 1회 */
+      token: function () { return ensureToken(false); },
+      session: function () {
+        var s = state.session;
+        if (!s) return null;
+        return { uid: s.uid, emp_no: s.emp_no, name: s.name, email: s.authEmail || '', is_admin: !!s.is_admin, is_owner: !!s.is_owner, status: s.status || '' };
+      },
+      isAdmin: hasWriteRight
+    };
+  } catch (e) {}
 })();
