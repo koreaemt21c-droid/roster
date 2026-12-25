@@ -3204,6 +3204,7 @@
             if (ch5 === '9') { /* ok */ }
             else if (ch5 === 'D' || ch5 === 'E') addBadge(mid, dstr(d5), '대타', 'sub', name + ' 대타 근무(' + ch5 + ') — 평일 9 대신');
             else if (ch5 === '10') addBadge(mid, dstr(d5), '대타', 'sub', name + ' E 대타 후 10시 출근 — ' + ws(d5));
+            else if (ch5 === 'OFF' && c.etc[mid][d5]) { /* v1.7.2 — 시간 지정 기타 원티드(회의·점검 등)로 그날 평일 9를 비운 것은 고정규칙 예외 */ }
             else if (ch5 === 'OFF') hard.push({ type: '고정규칙위반', memberId: mid, name: name, date: dstr(d5), message: name + ' · 평일 ' + ws(d5) + ' OFF (평일 9 고정 · 원티드 휴가가 아니면 위반)' });
             else hard.push({ type: '고정규칙위반', memberId: mid, name: name, date: dstr(d5), message: name + ' · 평일 ' + ws(d5) + '에 ' + ch5 + ' (평일 9 고정, 대타는 D/E·E대타 다음 날 10만)' });
           }
@@ -3211,7 +3212,7 @@
       } else if (role === 'fixed9') {
         for (var d6 = 0; d6 < N; d6++) {
           var ch6 = seq[d6];
-          if (c.leave[mid][d6]) continue;
+          if (c.leave[mid][d6] || c.etc[mid][d6]) continue;   /* v1.7.2 — 시간 지정 기타 원티드도 고정 예외 */
           if (c.is_hol[d6]) { if (ch6 !== 'OFF') hard.push({ type: '고정규칙위반', memberId: mid, name: name, date: dstr(d6), message: name + ' · 토·일·공휴일 ' + ws(d6) + '에 ' + ch6 + ' (OFF 고정)' }); }
           else if (ch6 !== '9') hard.push({ type: '고정규칙위반', memberId: mid, name: name, date: dstr(d6), message: name + ' · 평일 ' + ws(d6) + '에 ' + ch6 + ' (평일 9 고정)' });
         }

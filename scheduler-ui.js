@@ -19,7 +19,7 @@
   var STAFF_KEY = 'roster_sched_staff_v1';
   var FB_MODES = { staging: 'roster_staging', live: 'roster' };
   var FB_SPLIT_NOTES = { 'E앞': 'E앞 분할 커버', 'E뒤': 'E뒤 분할 커버' };
-  var BACKUP_KEEP = 5;
+  var BACKUP_KEEP = 15;   /* v1.7.2 — /backups 최근 15개 보관(넘는 오래된 백업은 전송·되돌리기 때 자동 삭제) */
   var SHIFT_TIMES = { '9': ['09:00', '18:00'], '10': ['10:00', '18:30'], '11': ['11:00', '19:30'], '12': ['12:00', '20:30'], D: ['07:00', '15:00'], E: ['15:00', '22:30'], N: ['22:30', '07:00'] };
 
   var SC = null;        /* 상태 */
@@ -29,6 +29,210 @@
   var rulesDraft = null;      /* 편집 중 초안 — 저장 후 잠그기 때 SC.rules 로 확정 */
   var staffAddOpen = false;
   var staffDelPending = null; /* 삭제 확인 시트 대기 */
+
+  /* ---------------- v1.7.2 — 정적 공휴일 파일 · 비공개 memberMeta · JSON 내보내기/불러오기 ---------------- */
+  var HOLIDAYS_FILE = 'holidays.json';
+  var holidaysJson = null;       /* holidays.json 에서 읽은 { 'YYYY-MM-DD': '이름' } · 실패하면 null(엔진 내장 공휴일로 폴백) */
+  var holidaysLoadStarted = false;
+  var STAFF_ADD_NOTE = '휴직 복귀자·신규 입사자 — 이 기기의 편성용 명단에 추가되고, [명단 저장] 시 임용일·소아 자격이 Firebase /roster/memberMeta 에 공유돼요 (근무표는 바뀌지 않아요).';
+
+  function parseHolidaysJson(j) {
+    var out = {};
+    try {
+      var src = (j && typeof j === 'object') ? (j.holidays || j) : null;
+      if (!src || typeof src !== 'object') return out;
+      Object.keys(src).forEach(function (k) {
+        if (/^\d{4}-\d{2}-\d{2}$/.test(k) && typeof src[k] === 'string' && src[k]) out[k] = src[k];
+      });
+    } catch (e) {}
+    return out;
+  }
+  function loadHolidaysJson() {
+    return new Promise(function (resolve) {
+      try {
+        if (typeof fetch !== 'function') return resolve(null);
+        fetch(HOLIDAYS_FILE, { cache: 'no-store' }).then(function (r) {
+          if (!r || !r.ok) return null;
+          return r.json();
+        }).then(function (j) {
+          var h = parseHolidaysJson(j);
+          if (Object.keys(h).length) { holidaysJson = h; resolve(h); }
+          else { holidaysJson = null; resolve(null); }
+        }).catch(function () { holidaysJson = null; resolve(null); });
+      } catch (e) { holidaysJson = null; resolve(null); }
+    });
+  }
+  function mergedHolidays(year) {
+    var out = {};
+    try {
+      var bi = E.builtinHolidays(year) || {};
+      Object.keys(bi).forEach(function (k) { out[k] = bi[k]; });
+    } catch (e) {}
+    Object.keys(holidaysJson || {}).forEach(function (k) { if (k.indexOf(String(year) + '-') === 0) out[k] = holidaysJson[k]; });
+    return out;
+  }
+  function ensureHolidaysLoaded() {
+    if (holidaysLoadStarted) return;
+    holidaysLoadStarted = true;
+    loadHolidaysJson().then(function (h) {
+      if (!h) return;
+      try {
+        /* 아직 손대지 않은 기본 공휴일이면 파일 기준으로 다시 맞춘다(파일에만 있는 공휴일도 반영) */
+        if (SC && SC.rules && SC.rules._target === SC.target && !rulesEditing) {
+          var y = parseInt(String(SC.target).slice(0, 4), 10);
+          var bi = E.builtinHolidays(y) || {};
+          var baseKeys = Object.keys(bi).filter(function (k) { return k.indexOf(SC.target + '-') === 0; }).sort();
+          var curKeys = (SC.rules.holidays || []).slice().sort();
+          if (JSON.stringify(baseKeys) === JSON.stringify(curKeys)) {
+            var m = mergedHolidays(y);
+            SC.rules.holidays = Object.keys(m).filter(function (k) { return k.indexOf(SC.target + '-') === 0; }).sort();
+            saveState(); renderAll();
+          }
+        }
+      } catch (e) {}
+    });
+  }
+
+  /* ---- /roster/memberMeta — 임용일·소아 자격(개인정보) 공유. 공개 PWA 코드에는 시드를 넣지 않는다 ---- */
+  function mergeMemberMeta(meta) {
+    if (!meta || typeof meta !== 'object') return 0;
+    var list = fbList(meta);
+    if (!list.length) return 0;
+    var staff = loadStaff(); var used = 0;
+    list.forEach(function (r) {
+      if (!r || typeof r !== 'object') return;
+      var k = normEmp(r.empNo || '') || normName(r.name || '');
+      if (!k) return;
+      var cur = staff[k] || staff[normName(r.name || '')] || {};
+      var next = Object.assign({}, cur);
+      ['name', 'empNo', 'hireDate', 'rank', 'memo'].forEach(function (f) { if (r[f] !== undefined) next[f] = r[f]; });
+      if (r.sonaOk !== undefined) next.sonaOk = !!r.sonaOk;
+      ['attendanceCount', 'swapReqCount'].forEach(function (f) { if (r[f] !== undefined) next[f] = parseInt(r[f] || 0, 10) || 0; });
+      staff[k] = next; used++;
+    });
+    if (used) saveStaff(staff);
+    return used;
+  }
+  function pushMemberMeta() {
+    if (!isAdmin()) return Promise.resolve(false);
+    var staff = loadStaff(); var out = {};
+    Object.keys(staff).forEach(function (k) {
+      var st = staff[k] || {};
+      var key = normEmp(st.empNo || '') || normName(st.name || k) || k;
+      if (!key) return;
+      var rec = { name: st.name || '', empNo: st.empNo || '', hireDate: st.hireDate || '', sonaOk: !!st.sonaOk };
+      if (st.rank) rec.rank = st.rank;
+      if (st.memo) rec.memo = st.memo;
+      if (st.attendanceCount) rec.attendanceCount = parseInt(st.attendanceCount, 10) || 0;
+      if (st.swapReqCount) rec.swapReqCount = parseInt(st.swapReqCount, 10) || 0;
+      out[key] = rec;
+    });
+    return req('PUT', 'roster/memberMeta', out).then(function () { return true; }, function () { return false; });
+  }
+
+  /* ---- JSON 내보내기 / 불러오기 (자동 편성 ⚙ 규칙 · 👥 직원 명단) ---- */
+  function downloadBlob(blob, filename) {
+    try {
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a'); a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click();
+      setTimeout(function () { try { document.body.removeChild(a); } catch (e) {} try { URL.revokeObjectURL(url); } catch (e) {} }, 500);
+    } catch (e) { toast('파일을 만들지 못했어요: ' + errText(e), 2800); }
+  }
+  function exportRulesJson() {
+    if (!guardAdmin()) return;
+    var data = { type: 'snuh-ems-sched-rules', version: 1, target: SC.target, exported_at_kst: kstLabel(), rules: currentRules() };
+    downloadBlob(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json;charset=utf-8' }), '자동편성_규칙_' + SC.target + '.json');
+    toast('규칙 JSON을 내보냈어요', 2200);
+  }
+  function validateRulesJson(obj) {
+    var r = (obj && typeof obj === 'object' && obj.rules && typeof obj.rules === 'object') ? obj.rules : obj;
+    if (!r || typeof r !== 'object' || Array.isArray(r)) return { error: '규칙 JSON은 객체여야 해요' };
+    if (r.maxStreak === undefined && r.nMax === undefined && !r.shiftTimes && !r.holidays) return { error: 'maxStreak·nMax·shiftTimes·holidays 가 하나도 없어요' };
+    var out = clone(r);
+    var maxStreak = parseInt(out.maxStreak, 10), nMax = parseInt(out.nMax, 10);
+    if (out.maxStreak !== undefined && (!isFinite(maxStreak) || maxStreak < 1 || maxStreak > 14)) return { error: 'maxStreak 는 1~14 사이여야 해요' };
+    if (out.nMax !== undefined && (!isFinite(nMax) || nMax < 1 || nMax > 7)) return { error: 'nMax 는 1~7 사이여야 해요' };
+    if (out.shiftTimes !== undefined) {
+      if (!out.shiftTimes || typeof out.shiftTimes !== 'object' || Array.isArray(out.shiftTimes)) return { error: 'shiftTimes 형식이 올라요' };
+      var keys = rulesTimeKeys();
+      for (var i = 0; i < keys.length; i++) {
+        var k = keys[i], t = out.shiftTimes[k];
+        if (t === undefined) continue;
+        if (!Array.isArray(t) || t.length !== 2 || !/^\d{2}:\d{2}$/.test(String(t[0])) || !/^\d{2}:\d{2}$/.test(String(t[1]))) return { error: rulesTimeLabel(k) + ' 시각이 HH:MM~HH:MM 형식이 아니에요' };
+      }
+    }
+    if (out.holidays !== undefined) {
+      if (!Array.isArray(out.holidays) || out.holidays.some(function (x) { return !/^\d{4}-\d{2}-\d{2}$/.test(String(x)); })) return { error: 'holidays 는 YYYY-MM-DD 날짜 배열이어야 해요' };
+    }
+    return { rules: out };
+  }
+  function importRulesJsonFile(file) {
+    if (!file || !guardAdmin()) return;
+    var fr = new FileReader();
+    fr.onload = function () {
+      var obj;
+      try { obj = JSON.parse(String(fr.result || '')); } catch (e) { toast('규칙 JSON 형식이 올라요 — JSON 을 읽지 못했어요', 3200); return; }
+      var v = validateRulesJson(obj);
+      if (v.error) { toast('규칙 JSON 형식이 올라요 — ' + v.error, 3600); return; }
+      var base = rulesForTarget(SC.target);
+      var inc = v.rules;
+      rulesDraft = Object.assign({}, base, inc);
+      rulesDraft._target = SC.target;
+      rulesDraft.shiftTimes = Object.assign({}, base.shiftTimes, inc.shiftTimes || {});
+      rulesDraft.holidays = (inc.holidays || base.holidays || []).filter(function (x) { return String(x).indexOf(SC.target + '-') === 0; }).sort();
+      rulesEditing = true;
+      renderAll();
+      toast('규칙 JSON을 불러왔어요 — 내용을 확인하고 [🔒 저장 후 잠그기]를 눌러 주세요', 3400);
+    };
+    fr.onerror = function () { toast('JSON 파일을 읽지 못했어요', 2800); };
+    fr.readAsText(file, 'utf-8');
+  }
+  function exportStaffJson() {
+    if (!guardAdmin()) return;
+    var staff = loadStaff();
+    var data = { type: 'snuh-ems-sched-staff', version: 1, target: SC.target, exported_at_kst: kstLabel(), staff: staff };
+    downloadBlob(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json;charset=utf-8' }), '자동편성_직원명단_' + SC.target + '.json');
+    toast('직원 명단 JSON을 내보냈어요 · ' + Object.keys(staff).length + '명', 2200);
+  }
+  function validateStaffJson(obj) {
+    var st = (obj && typeof obj === 'object' && obj.staff && typeof obj.staff === 'object' && !Array.isArray(obj.staff)) ? obj.staff : obj;
+    if (!st || typeof st !== 'object' || Array.isArray(st)) return { error: '명단 JSON은 { "사번": { name, empNo, hireDate, sonaOk } } 객체여야 해요' };
+    var keys = Object.keys(st);
+    if (!keys.length) return { error: '명단이 비어 있어요' };
+    var out = {};
+    for (var i = 0; i < keys.length; i++) {
+      var k = keys[i], r = st[k];
+      if (!r || typeof r !== 'object' || Array.isArray(r)) return { error: '직원 기록(' + k + ')이 객체가 아니에요' };
+      var name = String(r.name || '').trim(), empNo = String(r.empNo || '').replace(/\s+/g, '').trim();
+      if (!name) return { error: '이름이 비어 있는 기록(' + k + ')이 있어요' };
+      if (!empNo) return { error: (name || k) + ' 의 사번이 비어 있어요' };
+      if (r.hireDate !== undefined && r.hireDate !== null && r.hireDate !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(String(r.hireDate))) return { error: (name || k) + ' 의 임용일 형식이 올라요 (YYYY-MM-DD)' };
+      var key = normEmp(empNo) || normName(name) || normName(k);
+      var rec = Object.assign({}, r); rec.name = name; rec.empNo = empNo; rec.sonaOk = !!r.sonaOk;
+      out[key] = rec;
+    }
+    return { staff: out };
+  }
+  function importStaffJsonFile(file) {
+    if (!file || !guardAdmin()) return;
+    var fr = new FileReader();
+    fr.onload = function () {
+      var obj;
+      try { obj = JSON.parse(String(fr.result || '')); } catch (e) { toast('명단 JSON 형식이 올라요 — JSON 을 읽지 못했어요', 3200); return; }
+      var v = validateStaffJson(obj);
+      if (v.error) { toast('명단 JSON 형식이 올라요 — ' + v.error, 3600); return; }
+      var cur = loadStaff();
+      var merged = Object.assign({}, cur, v.staff);
+      saveStaff(merged);
+      var n = Object.keys(v.staff).length;
+      pushMemberMeta();
+      renderAll();
+      toast('직원 명단 JSON을 불러왔어요 · ' + n + '명 반영 (임용일·소아 자격)', 3200);
+    };
+    fr.onerror = function () { toast('JSON 파일을 읽지 못했어요', 2800); };
+    fr.readAsText(file, 'utf-8');
+  }
 
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
@@ -111,7 +315,20 @@
   }
   function saveStaff(m) { try { localStorage.setItem(STAFF_KEY, JSON.stringify(m)); } catch (e) {} }
   function staffKeyOf(m) { return normEmp(m.empNo) || normName(m.name); }
-  function staffRecordFor(m, staff) { return staff[staffKeyOf(m)] || staff[normName(m.name)] || null; }
+  function staffRecordFor(m, staff) {
+    var direct = staff[staffKeyOf(m)] || staff[normName(m.name)];
+    if (direct) return direct;
+    /* v1.7.2 — 웹 명단에 사번이 없고 기록이 사번 키로 저장된 경우(신규 입사자): 이름/사번으로 한 번 더 찾는다 */
+    var nm = normName(m && m.name), em = normEmp(m && m.empNo);
+    if (nm || em) {
+      var ks = Object.keys(staff || {});
+      for (var i = 0; i < ks.length; i++) {
+        var st0 = staff[ks[i]] || {};
+        if ((em && normEmp(st0.empNo || '') === em) || (nm && normName(st0.name || '') === nm)) return st0;
+      }
+    }
+    return null;
+  }
   /* v1.7.1 — 휴직/편성 제외(staff.excluded) 인원은 명단에 남기고 buildMembers() 에서만 뺀다 */
   function isStaffExcluded(m, staff) { var st = staffRecordFor(m, staff || loadStaff()); return !!(st && st.excluded); }
   /* v1.7.1 — 이 기기에서 ➕ 직원 추가한 인원(custom)을 웹 불러오기 명단에 병합 */
@@ -130,7 +347,7 @@
     var r = clone(E.DEFAULT_RULES);
     r.shiftTimes = clone(SHIFT_TIMES);
     var y = parseInt(String(target).slice(0, 4), 10);
-    var hol = withHolidays || E.builtinHolidays(y);
+    var hol = withHolidays || mergedHolidays(y);
     r.holidays = Object.keys(hol).filter(function (ds) { return ds.indexOf(target + '-') === 0; }).sort();
     return r;
   }
@@ -329,7 +546,8 @@
     var root = FB_MODES[mode];
     var specs = {
       meta: root + '/meta', members: root + '/members', shifts: root + '/shifts', ots: root + '/ots',
-      layout: root + '/layout', wanted: root + '/wanted', locks: root + '/roster_locks'
+      layout: root + '/layout', wanted: root + '/wanted', locks: root + '/roster_locks',
+      memberMeta: 'roster/memberMeta'   /* v1.7.2 — 임용일·소아 자격 공유(테스트/실서버 모드 공통 · 경로 하나) */
     };
     var keys = Object.keys(specs);
     return Promise.all(keys.map(function (k) { return req('GET', specs[k]).catch(function (e) { throw e; }); }).concat([
@@ -358,6 +576,7 @@
           members: members.map(function (m) { return { id: String(m.id || ''), zone: m.zone || '', name: m.name || '', empNo: String(m.empNo || m.empId || ''), carryNight: m.carryNight }; }),
           layout: { month: lytPair[0] || '', order: (lytPair[1] && lytPair[1].order) || [], zones: (lytPair[1] && lytPair[1].zones) || {} },
           wanted: wantedNorm, boundary: bnd.boundary, prevTail: bnd.prevTail, prevMonth: bnd.prevMonth, prevDays: bnd.prevDays, prevMissing: bnd.prevMissing,
+          memberMeta: got.memberMeta || null,
           lock: { locked: locked, info: lockEntry }, existing: { shifts: existingShifts, ots: existingOts, shift_count: Object.keys(existingShifts).length, ots_count: Object.keys(existingOts).length },
           backups: backups
         };
@@ -697,7 +916,7 @@
       SC.preview = null;
       SC.busy = false;
       closePreviewModal();
-      setSendResult('✅ 전송 완료 · rev ' + (res.rev_before || '-') + ' → ' + (res.rev_after || '-') + ' · 바뀐 칸 ' + (res.changed_cells || []).length + ' · +4h ' + (res.ots || []).length + '건 · 백업 ' + ((res.backup && res.backup.created_at_kst) || '') + ' (최근 5회 보관)');
+      setSendResult('✅ 전송 완료 · rev ' + (res.rev_before || '-') + ' → ' + (res.rev_after || '-') + ' · 바뀐 칸 ' + (res.changed_cells || []).length + ' · +4h ' + (res.ots || []).length + '건 · 백업 ' + ((res.backup && res.backup.created_at_kst) || '') + ' (최근 ' + BACKUP_KEEP + '회 보관)');
       saveState(); renderStep4();
       toast('웹으로 보냈어요 · rev ' + (res.rev_after || '-'), 3000);
       return fbPull(SC.mode, SC.target).then(function (pr) { if (SC.mode === pr.mode) { applyPull(pr, true); } }).catch(function () {});
@@ -940,7 +1159,7 @@
     var st = r.shiftTimes || {};
     var tv = function (k, i) { return (st[k] && st[k][i]) || (SHIFT_TIMES[k] && SHIFT_TIMES[k][i]) || ''; };
     var y = parseInt(String(SC.target).slice(0, 4), 10);
-    var builtin = E.builtinHolidays ? E.builtinHolidays(y) : {};
+    var builtin = mergedHolidays(y);
     var hols = (r.holidays || []).slice().sort();
     var chips = hols.length ? hols.map(function (ds) {
       return '<span class="sched-hol-chip">' + esc(ds) + (builtin[ds] ? ' ' + esc(builtin[ds]) : '') + '<button type="button" data-sched-hol-del="' + esc(ds) + '" title="공휴일 삭제" aria-label="' + esc(ds) + ' 공휴일 삭제">✕</button></span>';
@@ -1049,9 +1268,22 @@
     var zone = E.internals.normZone(zoneEl && zoneEl.value || 'A구역');
     var hire = hireEl ? String(hireEl.value || '') : '';
     var sona = !!(sonaEl && sonaEl.checked);
-    if (!name) { toast('직원 이름을 입력해 주세요', 2200); return; }
-    var dup = (SC.members || []).some(function (m) { return normName(m.name) === normName(name) || (empNo && normEmp(m.empNo) === normEmp(empNo)); });
-    if (dup) { toast('이미 명단에 있는 직원이에요', 2400); return; }
+    function addErr(msg) {
+      toast(msg, 2600);
+      var n = $('schedAddNote');
+      if (n) { n.textContent = '⚠ ' + msg; n.style.color = '#b91c1c'; n.style.fontWeight = '800'; }
+    }
+    function addErrClear() {
+      var n = $('schedAddNote');
+      if (n) { n.textContent = STAFF_ADD_NOTE; n.style.color = ''; n.style.fontWeight = ''; }
+    }
+    if (!name) { addErr('직원 이름을 입력해 주세요'); return; }
+    if (!empNo) { addErr('사번을 입력해 주세요 (사번은 필수예요)'); var ee = $('schedAddEmpNo'); if (ee) { try { ee.focus(); } catch (e2) {} } return; }
+    var staffNow = loadStaff();
+    var dupEmp = (SC.members || []).some(function (m) { return normEmp(m.empNo) === normEmp(empNo); }) ||
+      Object.keys(staffNow).some(function (k) { var st0 = staffNow[k] || {}; return normEmp(k) === normEmp(empNo) || normEmp(st0.empNo || '') === normEmp(empNo); });
+    if (dupEmp) { addErr('이미 같은 사번(' + empNo + ')이 명단에 있어요 — 사번은 겹칠 수 없어요'); return; }
+    if ((SC.members || []).some(function (m) { return normName(m.name) === normName(name); })) { addErr('이미 같은 이름(' + name + ')이 명단에 있어요'); return; }
     var id = 'm' + Date.now();
     var m = { id: id, zone: zone, name: name, empNo: empNo };
     SC.members = (SC.members || []).concat([m]);
@@ -1062,7 +1294,9 @@
     saveStaff(staff);
     staffAddOpen = false;
     if (nameEl) nameEl.value = ''; if (empEl) empEl.value = ''; if (hireEl) hireEl.value = ''; if (sonaEl) sonaEl.checked = false;
+    var noteEl = $('schedAddNote'); if (noteEl) { noteEl.textContent = STAFF_ADD_NOTE; noteEl.style.color = ''; noteEl.style.fontWeight = ''; }
     saveState(); renderAll();
+    if (empNo) pushMemberMeta();
     toast(name + '님을 편성 명단에 추가했어요 (' + zone + (empNo ? ' · ' + empNo : '') + ')', 2800);
   }
   function openStaffDelete(id) {
@@ -1087,7 +1321,8 @@
       if (normName(st.name || '') === normName(m.name) || (m.empNo && normEmp(st.empNo || '') === normEmp(m.empNo)) || k === staffKeyOf(m)) delete staff[k];
     });
     saveStaff(staff); saveState(); renderAll();
-    toast(m.name + '님을 편성용 명단에서 삭제했어요 (실서버 /roster/ 는 그대로예요)', 2800);
+    pushMemberMeta();   /* v1.7.2 — /roster/memberMeta 에서도 빠지게 */
+    toast(m.name + '님을 편성용 명단에서 삭제했어요 (근무표 데이터는 그대로예요)', 2800);
   }
   function clearPulledData() {
     if (!guardAdmin()) return;
@@ -1304,6 +1539,7 @@
     var keepPlan = !!(SC.plan && SC.plan.target === res.target);
     SC.target = res.target;
     SC.members = mergeCustomStaff(res.members.map(function (m) { return { id: m.id, zone: m.zone, name: m.name, empNo: m.empNo || '' }; }));
+    try { if (res.memberMeta) mergeMemberMeta(res.memberMeta); } catch (e) {}   /* v1.7.2 — Firebase /roster/memberMeta 임용일·소아 자격 */
     SC.boundary = res.boundary || {};
     SC.prevMonth = res.prevMonth || prevYmOf(SC.target);
     SC.prevTail = res.prevTail || [];
@@ -1619,6 +1855,9 @@
       '    <div class="sched-note" id="schedFileInfo"></div></div>',
       '  <details class="sched-card sched-fold" id="schedStaffFold"><summary>👥 직원 명단 (임용일 · 소아 자격) — A구역 2년 · C구역 1년 판정</summary>',
       '    <div class="sched-row"><button type="button" class="btn btn-primary btn-sm" id="schedStaffAddBtn">➕ 직원 추가</button><span class="sched-note" id="schedStaffSummary"></span></div>',
+      '    <div class="sched-row"><button type="button" class="btn btn-sm" id="schedStaffExportBtn">⬇ 명단 JSON</button>',
+      '      <button type="button" class="btn btn-sm" id="schedStaffImportBtn">📤 명단 JSON 불러오기</button>',
+      '      <input type="file" id="schedStaffJsonFile" accept=".json,application/json" class="hidden"></div>',
       '    <div id="schedStaffAddBox" class="sched-addbox hidden">',
       '      <div class="sched-row"><input class="input" id="schedAddName" placeholder="이름" style="max-width:110px">',
       '        <input class="input" id="schedAddEmpNo" placeholder="사번" style="max-width:92px">',
@@ -1627,7 +1866,7 @@
       '        <label class="sched-chk"><input type="checkbox" id="schedAddSona"> 소아 가능</label>',
       '        <button type="button" class="btn btn-primary btn-sm" id="schedAddSaveBtn">추가</button>',
       '        <button type="button" class="btn btn-sm" id="schedAddCancelBtn">취소</button></div>',
-      '      <div class="sched-note" id="schedAddNote">휴직 복귀자·신규 입사자 — 이 기기의 편성용 명단에만 추가돼요. 실서버 /roster/ 는 바뀌지 않아요.</div></div>',
+      '      <div class="sched-note" id="schedAddNote">휴직 복귀자·신규 입사자 — 이 기기의 편성용 명단에 추가되고, [명단 저장] 시 임용일·소아 자격이 Firebase /roster/memberMeta 에 공유돼요 (근무표는 바뀌지 않아요).</div></div>',
       '    <div id="schedStaffBox" class="sched-scroll"></div><div class="sched-row"><button type="button" class="btn btn-sm" id="schedStaffSaveBtn">명단 저장</button><span class="sched-note" id="schedStaffNote"></span></div></details>',
       '  <details class="sched-card sched-fold" id="schedRulesFold"><summary>⚙ 규칙 (잠금 보호 · 편집 가능)</summary>',
       '    <div class="sched-note" id="schedRulesBox"></div>',
@@ -1637,6 +1876,9 @@
       '      <button type="button" class="btn btn-primary btn-sm hidden" id="schedRulesSaveLockBtn">🔒 저장 후 잠그기</button>',
       '      <button type="button" class="btn btn-sm hidden" id="schedRulesResetBtn">기본값 복원</button>',
       '      <button type="button" class="btn btn-sm hidden" id="schedRulesCancelBtn">취소</button>',
+      '      <button type="button" class="btn btn-sm" id="schedRulesExportBtn">⬇ 규칙 JSON</button>',
+      '      <button type="button" class="btn btn-sm" id="schedRulesImportBtn">📤 규칙 JSON 불러오기</button>',
+      '      <input type="file" id="schedRulesJsonFile" accept=".json,application/json" class="hidden">',
       '    </div>',
       '    <div class="sched-note hidden" id="schedRulesWarn" style="color:#b45309;font-weight:700"></div>',
       '    <div id="schedRulesEdit" class="hidden"></div>',
@@ -1732,7 +1974,12 @@
       Object.keys(old).forEach(function (k) { if (!staff[k] && old[k] && (old[k].custom || old[k].excluded)) staff[k] = old[k]; });
       saveStaff(staff);
       var note = $('schedStaffNote'); if (note) note.textContent = '저장됨 · ' + Object.keys(staff).length + '명 (이 기기에만 저장)';
-      toast('직원 명단(임용일·소아 자격)을 이 기기에 저장했어요', 2400);
+      toast('직원 명단(임용일·소아 자격)을 저장했어요', 2400);
+      /* v1.7.2 — 관리자 저장 시 비공개 Firebase /roster/memberMeta 에도 공유 */
+      pushMemberMeta().then(function (ok) {
+        if (note) note.textContent = ok ? ('저장됨 · ' + Object.keys(staff).length + '명 · Firebase /roster/memberMeta 공유') : ('저장됨 · ' + Object.keys(staff).length + '명 (이 기기에만 저장 — 공유 실패)');
+        if (ok) toast('직원 명단을 Firebase /roster/memberMeta 에 공유했어요', 2600);
+      });
       if (SC.plan) renderStep2();
     });
     /* v1.7.1 — ⚙ 규칙 잠금/편집 · 직원 추가/삭제 · 불러온 자료 비우기 */
@@ -1751,6 +1998,13 @@
       rulesEditing = false; rulesDraft = null; renderAll();
       toast('변경을 저장하지 않고 규칙을 다시 잠갔어요', 2200);
     });
+    /* v1.7.2 — 규칙·명단 JSON 내보내기/불러오기 */
+    $('schedRulesExportBtn').addEventListener('click', exportRulesJson);
+    $('schedRulesImportBtn').addEventListener('click', function () { var f = $('schedRulesJsonFile'); if (f) { f.value = ''; f.click(); } });
+    $('schedRulesJsonFile').addEventListener('change', function (e) { var f = e.target.files && e.target.files[0]; importRulesJsonFile(f); e.target.value = ''; });
+    $('schedStaffExportBtn').addEventListener('click', exportStaffJson);
+    $('schedStaffImportBtn').addEventListener('click', function () { var f = $('schedStaffJsonFile'); if (f) { f.value = ''; f.click(); } });
+    $('schedStaffJsonFile').addEventListener('change', function (e) { var f = e.target.files && e.target.files[0]; importStaffJsonFile(f); e.target.value = ''; });
     $('schedRunDraftBtn').addEventListener('click', doRunDraft);
     $('schedRunStage2Btn').addEventListener('click', doRunStage2);
     $('schedFastConfirmBtn').addEventListener('click', doFastConfirm);
@@ -1849,11 +2103,12 @@
       else renderAll();
     } catch (e) {}
   };
-  window.__schedDebug = function () { return { stage: SC.stage, target: SC.target, mode: SC.mode, busy: SC.busy, plan: SC.plan, preview: SC.preview, pulled: SC.pulled, members: SC.members, membersAll: (SC.members || []).length, includedNames: buildMembers().map(function (m) { return m.name; }), wanted: SC.wanted, lastPush: SC.lastPush, rules: SC.rules, rulesEditing: rulesEditing, rulesDraft: rulesDraft }; };
+  window.__schedDebug = function () { return { stage: SC.stage, target: SC.target, mode: SC.mode, busy: SC.busy, plan: SC.plan, preview: SC.preview, pulled: SC.pulled, members: SC.members, membersAll: (SC.members || []).length, includedNames: buildMembers().map(function (m) { return m.name; }), wanted: SC.wanted, lastPush: SC.lastPush, rules: SC.rules, rulesEditing: rulesEditing, rulesDraft: rulesDraft, backupKeep: BACKUP_KEEP, holidaysSource: holidaysJson ? 'holidays.json' : 'builtin', holidaysJsonCount: Object.keys(holidaysJson || {}).length, staff: loadStaff() }; };
 
   /* 탭이 열려 있을 때만(관리자) 마운트 */
   function boot() {
     try {
+      ensureHolidaysLoaded();
       if (!isAdmin()) return;
       if (document.querySelector('.tab-btn[data-tab="admin"].active, .tab-btn[data-tab="admin"].active')) { window.__schedTabShown(); }
       if ((location.hash || '').indexOf('admin') >= 0) window.__schedTabShown();

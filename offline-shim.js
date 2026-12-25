@@ -129,7 +129,7 @@
 (function () {
   'use strict';
 
-  var APP_VERSION = '1.7.1-pwa-1';
+  var APP_VERSION = '1.7.2-pwa-1';
   var registerInFlight = {};   /* 가입 요청이 진행 중인 uid — 중복 클릭으로 두 번째 요청이 끼어들지 못하게 막는다(v1.6.6) */
   var CLOUD_BASE = 'https://snuh-ems-roster-default-rtdb.asia-southeast1.firebasedatabase.app';
   var PROJECT_ID = 'snuh-ems-roster';
@@ -150,6 +150,7 @@
 
   var SESSION_KEY = 'roster_cloud_session';       /* 로그인 세션(기기 유지) */
   var LAST_REV_KEY = 'roster_cloud_last_rev';     /* 마지막으로 맞춘 서버 리비전 */
+  var SERVER_TIME_KEY = 'roster_server_time_offset';   /* v1.7.2 — Firebase Date 헤더 기준 서버 시각 오프셋(ms) */
   var SHARED_PREFS_KEY = 'roster_shared_prefs_cache';
   var EMP_DIR_KEY = 'roster_emp_dir';          /* /users 의 이름→사번 표 캐시(정산표 사원번호) */
   var DEVICE_MEMBER_KEY = 'roster_device_member_id';
@@ -423,6 +424,7 @@
     }, 12000);
     return realFetch(url, opt).then(function (res) {
       clearTimeout(timer);
+      noteServerTimeFromResponse(res);   /* v1.7.2 — Date 헤더로 서버 시각 오프셋 갱신 */
       return res.text().then(function (txt) {
         var data = null;
         if (txt) {
@@ -440,6 +442,48 @@
       clearTimeout(timer);
       throw e;
     });
+  }
+
+  /* v1.7.2 — Firebase 응답의 Date 헤더(UTC, 초 단위)로 서버 시각 오프셋을 계산해 저장한다.
+     원티드 오픈/마감은 이 오프셋을 더한 KST 시각으로 판정한다. 헤더가 없으면 앱은 기기 시각으로 폴백. */
+  function setServerTimeOffset(off, serverMs) {
+    if (typeof off !== 'number' || !isFinite(off)) return;
+    var prev = window.__rosterServerTimeOffsetMs;
+    /* Date 헤더·JWT iat 는 초 단위 → 요청마다 ±1초 흔들린다. 처음 잡은 값에서 크게 안 벗어나면 유지 */
+    if (typeof prev === 'number' && Math.abs(prev - off) < 1500) off = prev;
+    window.__rosterServerTimeOffsetMs = off;
+    var rec = JSON.stringify({ offsetMs: off, serverMs: serverMs || (Date.now() + off), fetchedAt: Date.now(), source: window.__rosterServerTimeSource || '' });
+    if (lsGet(SERVER_TIME_KEY) !== rec) lsSet(SERVER_TIME_KEY, rec);
+  }
+  function noteServerTimeFromResponse(res) {
+    try {
+      if (!res || !res.headers || typeof res.headers.get !== 'function') return;
+      var dh = res.headers.get('Date');
+      if (!dh) return;
+      var t = Date.parse(dh);
+      if (!isFinite(t)) return;
+      window.__rosterServerTimeSource = 'date-header';
+      setServerTimeOffset(t - Date.now(), t);
+    } catch (e) {}
+  }
+  /* Date 헤더가 CORS 로 가려져 있을 때(브라우저가 노출하지 않을 때) 대비: Firebase Auth 가 발급한 idToken(JWT)의
+     iat(발급 시각 = Google 서버 시각)으로 오프셋을 잡는다. 둘 다 없으면 앱은 기기 시각으로 폴백한다. */
+  function noteServerTimeFromToken(idToken) {
+    try {
+      if (!idToken || typeof idToken !== 'string') return;
+      var parts = idToken.split('.');
+      if (parts.length < 2) return;
+      var b64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+      while (b64.length % 4) b64 += '=';
+      var bin = window.atob(b64);
+      var txt = '';
+      for (var i = 0; i < bin.length; i++) txt += '%' + ('00' + bin.charCodeAt(i).toString(16)).slice(-2);
+      var p = JSON.parse(decodeURIComponent(txt));
+      var t = p && (p.iat || p.auth_time);
+      if (!t) return;
+      if (window.__rosterServerTimeSource !== 'date-header') window.__rosterServerTimeSource = 'idtoken-iat';
+      setServerTimeOffset(t * 1000 - Date.now(), t * 1000);
+    } catch (e) {}
   }
 
   function withAuthParam(query, token) {
@@ -549,6 +593,7 @@
     s.expiresAt = Date.now() + ttl * 1000;
     s.authUid = res.localId || res.user_id || s.authUid || '';
     s.authEmail = res.email || s.authEmail || '';
+    try { noteServerTimeFromToken(s.idToken); } catch (e) {}   /* v1.7.2 — 서버 시각 오프셋(없으면 무시) */
     return s;
   }
 
@@ -919,6 +964,44 @@
     schedulePushKey(child);
   }
 
+  /* v1.7.2 — 구역명 '슬기' → '술기' 자동 정규화(서버 수신값·기존 기기 저장값 공통) */
+  function normZoneKo(z) { var v = String(z === undefined || z === null ? '' : z).trim(); return v === '슬기' ? '술기' : v; }
+  function normLayoutZones(layout) {
+    if (!layout || typeof layout !== 'object') return layout;
+    Object.keys(layout).forEach(function (k) {
+      var arr = layout[k];
+      if (Array.isArray(arr)) arr.forEach(function (e) { if (e && e.zone !== undefined) e.zone = normZoneKo(e.zone); });
+      else if (arr && typeof arr === 'object' && arr.zones && typeof arr.zones === 'object') {
+        Object.keys(arr.zones).forEach(function (id) { arr.zones[id] = normZoneKo(arr.zones[id]); });
+      }
+    });
+    return layout;
+  }
+  function normWantedZones(w) {
+    if (!w || typeof w !== 'object') return w;
+    Object.keys(w).forEach(function (mk) {
+      var md = w[mk];
+      if (md && typeof md === 'object' && md.layout && md.layout.zones && typeof md.layout.zones === 'object') {
+        Object.keys(md.layout.zones).forEach(function (id) { md.layout.zones[id] = normZoneKo(md.layout.zones[id]); });
+      }
+    });
+    return w;
+  }
+  function normalizeZoneStorage() {
+    try {
+      var mraw = lsGet(DATA_PREFIX + 'members');
+      if (mraw) {
+        var ms = JSON.parse(mraw); var ch = false;
+        (Array.isArray(ms) ? ms : []).forEach(function (m) { if (m && m.zone === '슬기') { m.zone = '술기'; ch = true; } });
+        if (ch) lsSet(DATA_PREFIX + 'members', JSON.stringify(ms));
+      }
+      var lraw = lsGet(DATA_PREFIX + 'layout');
+      if (lraw) { var lay = JSON.parse(lraw); var c2 = JSON.stringify(lay); normLayoutZones(lay); if (JSON.stringify(lay) !== c2) lsSet(DATA_PREFIX + 'layout', JSON.stringify(lay)); }
+      var wraw = lsGet(DATA_PREFIX + 'wanted');
+      if (wraw) { var w = JSON.parse(wraw); var c3 = JSON.stringify(w); normWantedZones(w); if (JSON.stringify(w) !== c3) lsSet(DATA_PREFIX + 'wanted', JSON.stringify(w)); }
+    } catch (e) {}
+  }
+
   /* =====================================================================
    * 5. 서버 → 기기 반영 / 최초 시드
    * =================================================================== */
@@ -927,6 +1010,7 @@
     if (remote.members !== undefined && remote.members !== null) {
       var members = toArray(remote.members);
       if (members.length) {
+        members.forEach(function (m) { if (m && m.zone === '슬기') m.zone = '술기'; });   /* v1.7.2 — '슬기' → '술기' */
         var txt = JSON.stringify(members);
         if (lsGet(DATA_PREFIX + 'members') !== txt) { lsSet(DATA_PREFIX + 'members', txt); changed.push('members'); }
       }
@@ -963,10 +1047,12 @@
       }
     }
     if (remote.layout !== undefined && remote.layout !== null && typeof remote.layout === 'object') {
+      normLayoutZones(remote.layout);   /* v1.7.2 — layout.zones '슬기' → '술기' */
       var lytxt = JSON.stringify(remote.layout);
       if (lsGet(DATA_PREFIX + 'layout') !== lytxt) { lsSet(DATA_PREFIX + 'layout', lytxt); changed.push('layout'); }
     }
     if (remote.wanted !== undefined && remote.wanted !== null && typeof remote.wanted === 'object') {
+      normWantedZones(remote.wanted);   /* v1.7.2 — wanted.*.layout.zones '슬기' → '술기' */
       var wtx = JSON.stringify(remote.wanted);
       if (lsGet(DATA_PREFIX + 'wanted') !== wtx) { lsSet(DATA_PREFIX + 'wanted', wtx); changed.push('wanted'); }
     }
@@ -1043,6 +1129,15 @@
     });
   }
 
+  /* v1.7.2 — 로그인·가입 직후 첫 동기화가 끝난 뒤에만 새로고침한다.
+     pull 이 오래 걸리거나 응답이 없을 때를 위한 안전망(9초)만 둔다. */
+  function reloadWhenPullSettled(p) {
+    var done = false;
+    function go() { if (done) return; done = true; try { location.reload(); } catch (e) {} }
+    try { Promise.resolve(p).then(go, go); } catch (e) { go(); return; }
+    setTimeout(go, 9000);
+  }
+
   function syncNow(reason) {
     if (state.syncing) return state.syncing;
     /* 로그인 전(idToken 없음)에는 RTDB 에 요청하지 않는다 — 401 대신 로그인 안내만 */
@@ -1085,6 +1180,7 @@
   function pullWantedOnly() {
     return cloudRequest('GET', 'roster/wanted').catch(function () { return undefined; }).then(function (w) {
       if (w === undefined || w === null || typeof w !== 'object') return { unchanged: true };
+      normWantedZones(w);   /* v1.7.2 — 가볍게 다시 읽은 wanted 의 layout.zones 도 '슬기' → '술기' */
       var t = JSON.stringify(w);
       if (lsGet(DATA_PREFIX + 'wanted') === t) return { unchanged: true };
       lsSet(DATA_PREFIX + 'wanted', t);
@@ -1590,8 +1686,10 @@
       syncMyMemberFromUser(s.name, s.emp_no);
       refreshEmpDirectory();
       startCloud();
-      syncNow('login');
-      setTimeout(function () { try { location.reload(); } catch (e) {} }, 700);
+      /* v1.7.2 — 첫 로그인 직후 동기화 끊김 수정: 700ms 타이머로 곧바로 reload 하면
+         진행 중인 GET(sharedPrefs·layout·wanted·roster_locks·ots)이 net::ERR_ABORTED 로 끊겨
+         첫 로그인에 그 값들이 반영되지 않았다. 초기 pull(성공·실패 모두)이 끝난 뒤에만 reload 한다. */
+      reloadWhenPullSettled(syncNow('login'));
       return jsonResponse({ ok: true, token: s.idToken, user: userPayload(s) });
     }, function () {
       clearSession();
@@ -1745,8 +1843,7 @@
               syncMyMemberFromUser(name, empNo);
               refreshEmpDirectory();
               startCloud();
-              syncNow('register');
-              setTimeout(function () { try { location.reload(); } catch (e) {} }, 1100);
+              reloadWhenPullSettled(syncNow('register'));   /* v1.7.2 — pull 완료 후 reload */
               return jsonResponse({
                 ok: true, status: 'approved', token: draft.idToken, user: userPayload(draft),
                 message: '대표 관리자로 등록되었습니다. 잠시 후 자동으로 입장합니다.'
@@ -3188,6 +3285,7 @@
 
   /* ---------- 첫 실행 준비 ---------- */
   seedLocalIfNeeded();
+  normalizeZoneStorage();   /* v1.7.2 — 기기에 이미 저장된 '슬기' 구역명을 '술기'로 정규화(서버 쓰기 없음) */
   loadEmpDirCache();
   restoreDeviceMember();
   injectStyle();
@@ -3198,6 +3296,7 @@
       mirrorRoleToSessionStorage();
       if (s.idToken) {
         syncMyMemberFromUser(s.name, s.emp_no);
+        if (!lsGet(SERVER_TIME_KEY)) { try { noteServerTimeFromToken(s.idToken); } catch (e) {} }
       } else {
         /* v1.3 세션 — Firebase Auth 토큰이 없다. 개인번호만 미리 채워 둔다 */
         state.migrationNeeded = true;

@@ -140,6 +140,22 @@
     white-space: nowrap;
   }
   .logout-btn:active { background: rgba(255, 255, 255, 0.20); }
+  /* v1.7.2 — ❓ 사용 설명서 버튼(헤더 오른쪽) · 모달 */
+  .help-top-btn { margin-left: auto; }
+  .help-top-btn + .logout-btn { margin-left: 6px; }
+  .help-sheet { max-width: 720px; }
+  .help-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 8px; }
+  .help-tab { border-radius: 999px; padding: 6px 10px; font-size: 12px; }
+  .help-tab.active { background: #1d4ed8; border-color: #1d4ed8; color: #fff; font-weight: 800; }
+  .help-search { margin: 0 0 8px; }
+  .help-search .input { width: 100%; }
+  .help-body { display: flex; flex-direction: column; gap: 8px; }
+  .help-item { border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; background: var(--surface-alt); }
+  .help-item h4 { margin: 0 0 4px; font-size: 13px; font-weight: 800; }
+  .help-item ul { margin: 0; padding-left: 18px; font-size: 12.5px; line-height: 1.6; }
+  .help-item p { margin: 0; font-size: 12.5px; line-height: 1.6; }
+  .help-item code { font-family: var(--font-mono); font-size: 11.5px; background: rgba(100,116,139,0.14); padding: 0 3px; border-radius: 4px; }
+  .help-empty { font-size: 12.5px; color: var(--text-muted); padding: 6px 2px; }
 
   .month-row {
     max-width: 1360px;
@@ -604,6 +620,11 @@
   .wanted-badge-line1 { font-weight: 800; }
   .wanted-badge-off { white-space: nowrap; }
   .wanted-badge-line2 { font-size: 11.5px; font-weight: 600; opacity: 0.92; margin-top: 2px; }
+  .wanted-save-notice {
+    margin: 0 0 8px; padding: 7px 10px; border-radius: 9px;
+    background: #fef3c7; border: 1px solid #f59e0b; color: #78350f;
+    font-size: 12px; font-weight: 700; line-height: 1.45;
+  }
   .wanted-admin-box {
     border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px;
     background: var(--surface-alt); margin-bottom: 10px;
@@ -1113,6 +1134,7 @@
         <div class="brand-title">서울대학교병원 응급구조사 근무표</div>
         <div class="brand-sub" id="subSummary">로딩 중...</div>
       </div>
+      <button type="button" class="logout-btn help-top-btn" id="helpOpenBtn" aria-haspopup="dialog" aria-controls="helpSheet">❓ 사용 설명서</button>
       <button type="button" class="logout-btn hidden" id="logoutBtn">로그아웃</button>
     </div>
     <div class="month-row">
@@ -1189,6 +1211,7 @@
           <button class="btn btn-sm admin-only hidden" id="wantedExportCsvBtn">CSV</button>
         </div>
       </div>
+      <div class="wanted-save-notice" id="wantedSaveNotice" role="note">⚠ 원티드 설정·신청은 실제 근무표에 저장돼요 (자동 편성만 테스트 서버 분리)</div>
       <div class="wanted-badge" id="wantedStatusBadge" data-state="before" data-open="0" role="status"></div>      <div class="matrix-wrap">
         <table class="roster-table wanted-table" id="wantedTable"></table>
       </div>
@@ -1342,7 +1365,7 @@
       <div id="settingsCopyright" class="copyright-notice" role="note">
         <div>© 2026 최명재. All rights reserved.</div>
         <div>본 앱의 화면 구성·계산 규칙·기능의 무단 복제 및 외부 배포를 금합니다. (서울대학교병원 응급의학과 응급구조사 내부 업무용)</div>
-        <div class="app-version-line">앱 버전 <span id="settingsAppVersion" class="app-version-label">v1.7.1-pwa-1</span></div>
+        <div class="app-version-line">앱 버전 <span id="settingsAppVersion" class="app-version-label">v1.7.2-pwa-1</span></div>
       </div>
     </section>
 
@@ -1361,6 +1384,7 @@
               <div class="card-desc" id="wantedAdminDesc"></div>
             </div>
           </div>
+          <div class="wanted-save-notice" id="wantedAdminSaveNotice" role="note">⚠ 원티드 설정·신청은 실제 근무표에 저장돼요 (자동 편성만 테스트 서버 분리)</div>
           <div class="wanted-step wanted-step-first" id="wantedStepPeriod">
             <div class="wanted-step-title">1) 신청 기간 · 대상 월</div>
             <div class="wanted-date-row" id="wantedDateRow" role="group" aria-label="원티드 신청 기간 설정">
@@ -1460,7 +1484,7 @@
     <footer id="mainCopyright" class="copyright-notice" role="note">
       <div>© 2026 최명재. All rights reserved.</div>
       <div>본 앱의 화면 구성·계산 규칙·기능의 무단 복제 및 외부 배포를 금합니다. (서울대학교병원 응급의학과 응급구조사 내부 업무용)</div>
-      <div class="app-version-line">앱 버전 <span id="mainAppVersion" class="app-version-label">v1.7.1-pwa-1</span></div>
+      <div class="app-version-line">앱 버전 <span id="mainAppVersion" class="app-version-label">v1.7.2-pwa-1</span></div>
     </footer>
   </main>
 
@@ -1542,10 +1566,174 @@
       <div class="sheet-title">🔓 시간 계산 규칙 잠금 해제</div>
       <button class="btn btn-sm" id="rulesLockConfirmX">닫기</button>
     </div>
-    <p id="rulesLockConfirmDesc" style="margin:8px 0 16px;font-size:13.5px;line-height:1.5;color:var(--text-muted)"></p>
+    <p id="rulesLockConfirmDesc" style="margin:8px 0 16px;font-size:13.5px;line-height:1.5;color:var(--text-muted);"></p>
     <div style="display:flex;justify-content:flex-end;gap:8px;">
       <button class="btn btn-sm" id="rulesLockConfirmCancel">취소</button>
       <button class="btn btn-primary btn-sm" id="rulesLockConfirmOk">🔓 잠금 해제</button>
+    </div>
+  </div>
+</div>
+
+
+<div class="sheet-backdrop" id="helpSheet">
+  <div class="sheet help-sheet" role="dialog" aria-modal="true" aria-labelledby="helpSheetTitle">
+    <div class="sheet-head">
+      <div>
+        <div class="sheet-title" id="helpSheetTitle">❓ 사용 설명서</div>
+        <div class="card-desc" style="margin:2px 0 0;font-size:11.5px;">제1권 근무표 앱 · 제2권 자동 편성기 · 제3권 안전 연동 — 핵심 요약 · 체크리스트 · FAQ</div>
+      </div>
+      <button class="btn btn-sm" id="helpSheetClose">닫기</button>
+    </div>
+      <div class="help-tabs" id="helpSheetTabs" role="tablist" aria-label="사용 설명서 목차">
+        <button type="button" class="btn btn-sm help-tab active" role="tab" data-help-tab="book1" aria-selected="true">1권 근무표 앱</button>
+        <button type="button" class="btn btn-sm help-tab" role="tab" data-help-tab="book2" aria-selected="false">2권 자동 편성기</button>
+        <button type="button" class="btn btn-sm help-tab" role="tab" data-help-tab="book3" aria-selected="false">3권 안전 연동</button>
+        <button type="button" class="btn btn-sm help-tab" role="tab" data-help-tab="checklist" aria-selected="false">✅ 체크리스트</button>
+        <button type="button" class="btn btn-sm help-tab" role="tab" data-help-tab="faq" aria-selected="false">FAQ</button>
+      </div>
+      <div class="help-search"><input type="search" class="input" id="helpSheetQuery" placeholder="검색: 예) 원티드, 잠금, 되돌리기, +4h, 기타, memberMeta, 공휴일" aria-label="사용 설명서 검색"></div>
+      <div class="help-empty" id="helpSheetEmpty" hidden>검색 결과가 없어요. 다른 단어로 찾아보세요 (예: 원티드, 잠금, 되돌리기, +4h).</div>
+      <div class="help-body" id="helpSheetBody">
+        <!-- ===== 제1권 · 근무표 앱 ===== -->
+        <section class="help-pane" data-help-pane="book1">
+          <div class="help-item"><h4>📱 근무표 앱 3종</h4><ul>
+            <li>피클 미니앱 · Android APK(이 앱) · 아이폰 웹앱(PWA, <code>koreaemt21c-droid.github.io/roster/</code>) — 셋은 화면·시간 계산 규칙이 같습니다.</li>
+            <li>APK·PWA는 Firebase <code>/roster/</code> 를 함께 씁니다. 자동 편성의 🟢 실서버와 같은 곳이고, 🧪 테스트 서버는 <code>/roster_staging/</code> 로 따로 있습니다.</li>
+            <li>잠금화면 알람·홈 화면 위젯·백그라운드 진동은 Android APK 에서만 됩니다.</li>
+          </ul></div>
+          <div class="help-item"><h4>🔐 로그인 · 가입 승인 · 비밀번호</h4><ul>
+            <li>처음: [가입 신청(첫방문)] → 개인번호(사번)·이름·비밀번호 → 대표 관리자 승인 후 로그인.</li>
+            <li>🛡 관리자 전용 → <b>승인·명단</b>: 대표 관리자가 팀원 승인 · 관리자 승인(지정 관리자) · 비번 초기화 · 팀원 추가/삭제.</li>
+            <li>비밀번호 분실: [🔑 비밀번호를 잊으셨나요?] → 사번 → 요청 문구 복사 → 대표 관리자에게 전달 → 초기화 승인 뒤 새 비밀번호로 다시 가입.</li>
+          </ul></div>
+          <div class="help-item"><h4>🧭 화면 탭</h4><ul>
+            <li><b>개인 달력 · 전체 근무표 · 원티드 신청 · 시간 계산 · 정산 · 알림 · 설정</b> 그리고 관리자에게만 <b>🛡 관리자 전용</b>(원티드 설정 · 승인·명단 · 자동 편성)이 보입니다.</li>
+            <li>월 넘김은 <code>‹ 2026-12 ›</code> 줄에서 합니다. 로그아웃은 맨 위 브랜드 줄 오른쪽.</li>
+          </ul></div>
+          <div class="help-item"><h4>✏️ 전체 근무표 — 칸 편집 · 시간외(15분 단위)</h4><ul>
+            <li>관리자 툴바: <b>🔓 이 달 잠금 / 🔒 잠금 해제</b> · 📤 엑셀 업로드 · 🖌️ 연속 입력 · 🗑️ 근무 비우기.</li>
+            <li>칸을 누르면 <b>근무 선택</b> 시트: 34종 코드(연차 (24/25) 같은 한도 표시) → 코드를 누르면 바로 저장.</li>
+            <li>시간외: +15분 · +30분 · +1시간 · +2시간 · +3시간 · +4시간 또는 직접 입력(0.25 = 15분) + 사유/메모 → <b>시간외만 저장</b>. 화면은 <code>+1시간 30분</code> 처럼 시간/분으로 보이고 저장값·엑셀 <code>시간외(h)</code> 열은 숫자(1.5)입니다.</li>
+            <li>근무 시각: D 07:00~15:00 · E 15:00~22:30 · N 22:30~07:00 · 9A 09:00~18:00 · 10A 10:00~18:30 · 11A 11:00~19:30 · 12P 12:00~20:30.</li>
+          </ul></div>
+          <div class="help-item"><h4>🚨 당일 돌발 상황 — 병가 · 청가 · 시간외 즉시 수정</h4><ul>
+            <li>전체 근무표 → 그 팀원·그 날짜 칸 → <b>병가</b>(8h) 또는 <b>청가</b>(8h) → 바로 저장(원래 휴무일이면 병가OFF 0h).</li>
+            <li>그날 기존 시간외가 있으면 다시 칸을 눌러 없음 → 시간외만 저장, 또는 근무·시간외 비우기.</li>
+            <li>잠긴 달은 먼저 🔒 잠금 해제 → 수정 → 🔓 이 달 잠금 → 🔒 잠그기.</li>
+          </ul></div>
+          <div class="help-item"><h4>🔒 월별 잠금</h4><ul>
+            <li>🔓 이 달 잠금 → 확인 시트 → 🔒 잠그기. 잠기면 그 달의 근무·시간외 입력, 엑셀 업로드(덮어쓰기), 구역 수정이 막힙니다. 조회·정산·다운로드는 그대로.</li>
+            <li>대표·지정 관리자만 잠금/해제를 할 수 있습니다.</li>
+          </ul></div>
+          <div class="help-item"><h4>🗓️ 원티드 신청 · 관리</h4><ul>
+            <li>관리자: 🛡 관리자 전용 → <b>원티드 설정</b> — ① 신청 기간(시작일·차단일)·대상 월 ② OFF 개수·구역 배치(구역 설정 열기 · 전월 배치 불러오기) ③ ✅ 구역 확정 및 원티드 오픈.</li>
+            <li>팀원: <b>원티드 신청</b> 탭 → 칸 → 항목 선택 → 설명 확인 → 하단 [저장]. OFF 는 사유 필수, 기타 는 내용(필수)+시간(필수 · 시작~종료).</li>
+            <li>기타는 0h 라 시간외·인정 합산과 OFF 한도에서 빠지고, 근무 시간과 겹치면 자동 편성에서 시간 충돌로 처리됩니다.</li>
+            <li>⚠ 원티드 설정·신청은 <b>실제 근무표</b>에 저장됩니다. 테스트 서버로 분리되는 것은 자동 편성뿐입니다.</li>
+            <li>📝 신청 사유 · 기타 기록: 관리자가 모든 신청의 사유·기타 내용을 한 목록으로 보고 엑셀/CSV 로 받습니다.</li>
+          </ul></div>
+          <div class="help-item"><h4>📊 시간 계산 · 정산 · 엑셀/CSV</h4><ul>
+            <li>기준(h) = 평일 수 × 8h · 인정(h) = 시간외를 뺀 기본 근무 인정 · 시간외 = 별도(인정에 미포함) · 초과 = 인정 − 기준.</li>
+            <li>법정(h): 공휴일 당일 8h(당일 N 1h · 전날 N 이 넘어온 시간 7h) · 통상야근: E 1h · N 7h · 리오: 누적 N 20개마다 1개.</li>
+            <li>📊 엑셀(.xlsx) 다운로드(월간근무표 · 시간정산_내역) / CSV, ✏️ 사번 입력 · ✏️ 이월N 입력.</li>
+          </ul></div>
+        </section>
+        <!-- ===== 제2권 · 자동 편성기 ===== -->
+        <section class="help-pane" data-help-pane="book2" hidden>
+          <div class="help-item"><h4>🤖 자동 편성 4단계 (🛡 관리자 전용 → 자동 편성)</h4><ul>
+            <li><b>1 자료</b> 대상 월 · 🌐 웹에서 불러오기(또는 엑셀) · 👥 직원 명단(임용일·소아 자격) · ⚙ 규칙 → <b>2 초안</b> 초안 편성 · 총괄 투입 체크 → <b>3 확정</b> 재편성 · 배제 확인 · 최종 확정 → <b>4 전송</b> 미리보기 · 보내기 · 되돌리기.</li>
+            <li>맨 위 모드 배너는 열 때마다 🧪 테스트 서버 <code>/roster_staging/</code> 로 시작합니다. 🟢 실서버는 버튼을 눌러 바꾸고, 전송할 때 확인 모달이 한 번 더 뜹니다.</li>
+            <li>임시 저장은 이 기기의 localStorage 에만 합니다.</li>
+          </ul></div>
+          <div class="help-item"><h4>1️⃣ 자료 · 👥 직원 명단 · 📄 엑셀</h4><ul>
+            <li>🌐 웹에서 불러오기: 명단·원티드·전달 경계(전달 말일 N·연속)·월 잠금·최근 백업을 함께 읽습니다.</li>
+            <li>👥 직원 명단: 임용일·소아 자격(A구역 2년 · C구역 1년 판정), ➕ 직원 추가(사번 필수 · 같은 사번/이름 중복 차단), 휴직 제외(명단 기록 유지 · 이번 편성에서만 제외), 삭제(확인 시트).</li>
+            <li>[명단 저장] 을 누르면 이 기기에 저장하고 비공개 Firebase <code>/roster/memberMeta</code> 에 임용일·소아 자격을 공유합니다(다른 관리자 기기에서도 불러오면 반영).</li>
+            <li>⬇ 규칙 JSON / 📤 규칙 JSON 불러오기 · ⬇ 명단 JSON / 📤 명단 JSON 불러오기 로 백업·이동할 수 있습니다(형식이 틀리면 오류 안내).</li>
+          </ul></div>
+          <div class="help-item"><h4>⚙ 규칙 (🔒 잠금 보호 · 편집 가능)</h4><ul>
+            <li>기본은 <b>🔒 규칙 잠김</b>. 🔓 수정하기 → 값을 고치고 → 🔒 저장 후 잠그기. 기본값 복원으로 언제든 원복.</li>
+            <li>편집: 최대 연속 근무일(기본 5) · N 최대 연속(기본 3 · 4연속 금지) · 근무 시각 7종 · 공휴일 추가/삭제/기본 공휴일 불러오기.</li>
+            <li>기본 공휴일은 <code>holidays.json</code>(2026~2028 공휴일 + 대체공휴일 + 10/15 개원기념일)을 읽고, 못 읽으면 내장 공휴일로 폴백합니다.</li>
+          </ul></div>
+          <div class="help-item"><h4>🚫 금지 패턴 (하드)</h4><ul>
+            <li>11 → D 금지(D → 11 → D 포함) · E → 11 금지 · E → D 금지</li>
+            <li>N 다음 날은 OFF/리오만 · N 블록 뒤 2일 이상 휴식 후 D/E 복귀 · N 4연속 금지</li>
+            <li>연속 근무 5일 초과 금지 · 주 52h 초과 금지 · 월 N 8개 초과 금지</li>
+            <li>토·일·공휴일 OFF 고정 · 총괄 N=0 · C구역(소아) 미자격 배정 금지 · A구역 2년 미만 배정 금지</li>
+            <li>총괄(평일 9 고정)의 평일 <b>기타</b> 원티드(예: 09:00~11:00)는 고정규칙 예외로 인정해 그 날 9 를 비웁니다.</li>
+          </ul></div>
+          <div class="help-item"><h4>🪜 편성 순서 · 원티드 충돌 1~3순위</h4><ul>
+            <li>구역 기본 배치 → 타 구역 11 지원 → 결원 D/E/N 지원 → 총괄 E 대타 후보 → E 공석 분할(+4h 시간외) → 그래도 안 되면 원티드 우선순위 강제 미반영.</li>
+            <li>1순위 회의(기타)·교육·훈련 · 2순위 연차·출장·예비군 · 3순위 교연·생휴·필교·검진 등 · 최하 일반 OFF.</li>
+            <li>동순위: 당해연도 근태 수 + 최근 6개월 근무교환 요청 수가 많은 순. 병가·병가OFF·청가·돌봄·결근은 자동으로 자르지 않고 <b>담당자 조정 필요</b>로 표시합니다.</li>
+          </ul></div>
+          <div class="help-item"><h4>🙋 총괄 투입 체크 · E 공석 분할</h4><ul>
+            <li>1단계 확인 패널의 빈칸 중 ☑ 이날 총괄 투입 — A·B구역 D·E 만(N·C구역 제외 · E 대타 다음 날 10A·그다음 날 9A 연계).</li>
+            <li>E 공석은 D +4h(E앞) / N 첫날 +4h(E뒤) 분할 시간외로 커버하고, 불필요해진 자동 분할만 제거하며 사람이 넣은 시간외는 보존합니다.</li>
+          </ul></div>
+        </section>
+        <!-- ===== 제3권 · 안전 연동 ===== -->
+        <section class="help-pane" data-help-pane="book3" hidden>
+          <div class="help-item"><h4>🧪 테스트 ↔ 🟢 실서버</h4><ul>
+            <li>🧪 테스트 서버(노랑 · 기본) <code>/roster_staging/</code> — 연습·검증용. 🟢 실서버(초록) <code>/roster/</code> — APK·PWA 가 쓰는 실제 근무표.</li>
+            <li>모드를 바꾸면 미리보기·불러온 데이터가 초기화됩니다. 실서버 쓰기는 🟢 모드 + 확인 모달 없이는 할 수 없습니다.</li>
+            <li>📋 실서버 → 테스트 새로 복사: 실서버는 읽기만 하고 테스트로 복사합니다.</li>
+          </ul></div>
+          <div class="help-item"><h4>🔄 5단계 안전 흐름</h4><ul>
+            <li>모드 배너 확인 → (처음 한 번) 실서버 → 테스트 새로 복사 → 🌐 웹에서 불러오기 → 1 자료·규칙 확인 → 2 초안 → (총괄 체크) → 3 재편성 · 확정 → 4 미리보기 → 웹으로 보내기.</li>
+          </ul></div>
+          <div class="help-item"><h4>👀 미리보기 모달 — 전송 전 비교</h4><ul>
+            <li>요약 칩: 바뀐 근무 칸 · +4h 시간외(제거) · 미매칭 인원 · 웹 원티드 변경 · rev 일치/불일치 · 잠금.</li>
+            <li>표: ① 바뀐 근무 칸(웹 현재 → 새 값) ② +4h(E앞/E뒤) 분할 시간외 ③ 미매칭 인원 ④ 웹에서 새로 바뀐 원티드.</li>
+            <li>코드 변환 9/10/11/12 → 9A/10A/11A/12P. 잠긴 달 · rev 불일치 · 미매칭 1명 이상 · 변경 0칸이면 보내기 버튼이 비활성됩니다.</li>
+          </ul></div>
+          <div class="help-item"><h4>↩️ 전송 · 되돌리기 · 백업</h4><ul>
+            <li>전송은 단일 원자적 PATCH, rev +1. 결과 줄: ✅ 전송 완료 · rev N → N+1 · 바뀐 칸 · +4h 건수 · 백업 시각 (최근 15회 보관).</li>
+            <li>↩️ 되돌리기: 최근 백업 시점으로 원복하고, 되돌리기 전 상태도 새 백업으로 남깁니다. 원래 비어 있던 달의 첫 전송도 되돌릴 수 있습니다.</li>
+            <li><code>/backups</code> 가 15개를 넘으면 오래된 백업은 전송·되돌리기 때 자동 삭제됩니다.</li>
+          </ul></div>
+          <div class="help-item"><h4>🛠️ 오류 대처 · 특수 케이스</h4><ul>
+            <li>401 로그인 만료 → 다시 로그인(작업 유지). 409 잠긴 달 → 근무표 앱에서 잠금 해제. rev 충돌 → 🌐 웹에서 불러오기 후 다시 편성·비교.</li>
+            <li>매칭: 사번 우선 → 이름(공백 제거). 사번이 둘 다 있는데 다르면 미매칭(전송 차단). 윤년 2028-02-29 · 말일 경계 자동 계산.</li>
+            <li>구역명 <b>슬기</b> 는 <b>술기</b> 로 자동 정규화되어 표시·편성됩니다.</li>
+            <li>비상: 근무표 앱 전체 근무표 → 📊 엑셀 다운로드 → 수정 → 📤 엑셀 업로드(잠긴 달은 잠금 해제 먼저).</li>
+          </ul></div>
+        </section>
+        <!-- ===== 체크리스트 ===== -->
+        <section class="help-pane" data-help-pane="checklist" hidden>
+          <div class="help-item"><h4>✅ 편성 전</h4><ul>
+            <li>대상 월과 기준 시간·공휴일을 확인했어요.</li>
+            <li>모드 배너가 🧪 테스트 서버 인지 확인했어요.</li>
+            <li>🌐 웹에서 불러오기로 명단·원티드·전달 경계를 불러왔어요. 규칙은 🔒 잠김 그대로인지 확인했어요.</li>
+          </ul></div>
+          <div class="help-item"><h4>✅ 편성</h4><ul>
+            <li>1단계 초안 → 2단계 재편성 → 최종 확정 후 <b>하드 위반 0건</b>을 확인했어요.</li>
+            <li>원티드 미반영 목록과 담당자 조정 필요를 확인했어요.</li>
+            <li>E 공석 분할 +4h 는 총괄 E 대타 또는 D·N 분할 중 하나를 정했어요.</li>
+          </ul></div>
+          <div class="help-item"><h4>✅ 전송 전 · 후</h4><ul>
+            <li>그사이 웹이 바뀌지 않았는지 다시 확인했어요. 대상 월이 잠겨 있지 않아요. 미리보기의 미매칭 0명을 확인했어요.</li>
+            <li>보낼 서버가 🧪 테스트 인지 🟢 실서버 인지 한 번 더 확인했어요.</li>
+            <li>전송 후: rev 증가 · 바뀐 칸 · +4h 건수 확인 → 근무표 앱에서 반영 확인 → 문제가 있으면 되돌리기 → 월 확정 후 🔓 이 달 잠금 → 🔒 잠그기.</li>
+          </ul></div>
+        </section>
+        <!-- ===== FAQ ===== -->
+        <section class="help-pane" data-help-pane="faq" hidden>
+          <div class="help-item"><h4>🧪 테스트에 보냈는데 실제 근무표가 안 바뀌어요</h4><p>테스트 서버는 <code>/roster_staging/</code>, 실제 근무표(APK·PWA)는 <code>/roster/</code> 입니다. 배너에서 🟢 실서버로 바꾸고 같은 흐름으로 보내야 반영됩니다.</p></div>
+          <div class="help-item"><h4>실서버에 잘못 보냈어요</h4><p>↩️ 되돌리기를 누르면 직전 백업으로 원복됩니다. 최근 15회 백업을 보관하고, 되돌리기 전 상태도 새 백업으로 남습니다.</p></div>
+          <div class="help-item"><h4>"웹 근무표가 그사이 바뀌었어요 (rev …)" 가 떠요</h4><p>다른 관리자가 먼저 보냈습니다. 🌐 웹에서 불러오기로 최신을 다시 불러오고 다시 편성·미리보기 후 보냅니다. 덮어쓰지 않도록 자동으로 막혀 있습니다.</p></div>
+          <div class="help-item"><h4>"잠긴 달" 이라 전송이 안 돼요</h4><p>근무표 앱 전체 근무표에서 관리자가 🔒 잠금 해제로 그 달을 풀어야 합니다. 확정된 달을 실수로 바꾸지 않게 막는 장치입니다.</p></div>
+          <div class="help-item"><h4>미매칭 인원이 1명 있어 전송이 막혀요</h4><p>웹 명단에 없는 사람의 근무를 조용히 버리지 않기 위해서입니다. 이름 띄어쓰기·사번을 확인하고 다시 불러와 보세요. 사번이 둘 다 있는데 다르면 미매칭입니다.</p></div>
+          <div class="help-item"><h4>총괄 평일 기타 원티드가 왜 반영되나요?</h4><p>총괄의 평일 9 고정은 원티드 휴가뿐 아니라 시간 지정 <b>기타</b>(회의·점검 등)도 예외로 인정합니다. 그 날 9 대신 기타 일정이 표시되고 하드 위반이 되지 않습니다.</p></div>
+          <div class="help-item"><h4>사번이 겹치거나 비어 있으면 직원을 추가할 수 없어요</h4><p>➕ 직원 추가는 <b>사번 필수</b>이고, 이미 명단에 있는 사번·이름은 즉시 차단하며 입력칸 아래에 이유를 표시합니다.</p></div>
+          <div class="help-item"><h4>임용일·소아 자격은 어디에 저장되나요?</h4><p>[명단 저장] 시 이 기기(localStorage)와 비공개 Firebase <code>/roster/memberMeta</code> 에 저장되어 관리자 기기끼리 공유됩니다. 공개 웹앱(PWA) 소스에는 명단 시드가 들어 있지 않습니다.</p></div>
+          <div class="help-item"><h4>엑셀에는 7.25 인데 화면은 7시간 15분이에요</h4><p>화면은 시간/분으로 읽기 쉽게 보여 주고, 저장값과 엑셀·CSV 의 시간외(h) 열은 계산 호환을 위해 숫자(7.25)입니다. 0.25h = 15분입니다.</p></div>
+          <div class="help-item"><h4>원티드 신청 기간은 어떤 시각 기준인가요?</h4><p>Firebase 응답의 <code>Date</code> 헤더(서버 시각)를 KST 로 바꿔 오픈·마감을 판정합니다. 헤더가 없으면 기기 시각을 씁니다.</p></div>
+        </section>
+      </div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px;">
+      <button class="btn btn-primary btn-sm" id="helpSheetClose2">닫기</button>
     </div>
   </div>
 </div>
@@ -1693,7 +1881,15 @@
     '2027-09-14': '추석', '2027-09-15': '추석', '2027-09-16': '추석',
     '2027-10-03': '개천절', '2027-10-04': '대체공휴일',
     '2027-10-09': '한글날', '2027-10-11': '대체공휴일', '2027-10-15': '개원기념일',
-    '2027-12-25': '성탄절', '2027-12-27': '대체공휴일'
+    '2027-12-25': '성탄절', '2027-12-27': '대체공휴일',
+    /* v1.7.2 — 2028년(윤년) 추가: 2028-02 는 29일까지, 12/31 N → 1/1 신정 법정 7h */
+    '2028-01-01': '신정',
+    '2028-01-26': '설날', '2028-01-27': '설날', '2028-01-28': '설날',
+    '2028-03-01': '삼일절', '2028-04-12': '국회의원선거일',
+    '2028-05-01': '노동절', '2028-05-02': '부처님오신날', '2028-05-05': '어린이날',
+    '2028-06-06': '현충일', '2028-07-17': '제헌절', '2028-08-15': '광복절',
+    '2028-10-02': '추석', '2028-10-03': '개천절', '2028-10-04': '추석', '2028-10-05': '추석',
+    '2028-10-09': '한글날', '2028-10-15': '개원기념일', '2028-12-25': '성탄절'
   };
 
   function addDaysStr(dateStr, delta) {
@@ -1787,7 +1983,11 @@
   // 이름·사번 정규화 — v1.6.9 원티드 본인 행 판별(사번 또는 이름 일치)에 쓴다.
   function normMemberName(s) { return String(s == null ? '' : s).replace(/\s+/g, ''); }
   function normEmpNo(s) { return String(s == null ? '' : s).replace(/\s+/g, '').toUpperCase(); }
-  function getMembers() { return loadJson('roster_v2_members', DEFAULT_MEMBERS); }
+  /* v1.7.2 — 구역명 '슬기' → '술기' 자동 정규화(읽기·렌더 공통 안전망) */
+  function normZoneLabel(z) { const s = String(z === undefined || z === null ? '' : z).trim(); return s === '슬기' ? '술기' : s; }
+  function getMembers() {
+    return loadJson('roster_v2_members', DEFAULT_MEMBERS).map(m => (m && typeof m === 'object' && m.zone !== undefined) ? Object.assign({}, m, { zone: normZoneLabel(m.zone) }) : m);
+  }
   function saveMembers(v) { saveJson('roster_v2_members', v); }
 
   /* v1.6.3 — 월별 구역·행 순서 스냅샷.
@@ -1824,8 +2024,9 @@
       const base = byId.get(id);
       if (!base) return;
       seen.add(id);
-      const z = (entry.zone !== undefined && entry.zone !== null && String(entry.zone).trim() !== '')
+      const z0 = (entry.zone !== undefined && entry.zone !== null && String(entry.zone).trim() !== '')
         ? String(entry.zone).trim() : (base.zone || '기타');
+      const z = normZoneLabel(z0);   /* v1.7.2 — '슬기' → '술기' */
       out.push(Object.assign({}, base, { zone: z }));
     });
     if (!out.length) return all;
@@ -3555,6 +3756,14 @@
         if (!isNaN(d.getTime())) return d;
       }
     } catch (e) {}
+    /* v1.7.2 — Firebase 응답 Date 헤더로 계산한 서버 시각 오프셋(roster_server_time_offset)이 있으면 그 시각으로 KST 날짜를 판정. 없으면 기기 시각. */
+    try {
+      const raw = localStorage.getItem('roster_server_time_offset');
+      if (raw) {
+        const o = JSON.parse(raw);
+        if (o && typeof o.offsetMs === 'number' && isFinite(o.offsetMs)) return new Date(Date.now() + o.offsetMs);
+      }
+    } catch (e) {}
     return new Date();
   }
   // Asia/Seoul(UTC+9) 기준 날짜 문자열 YYYY-MM-DD
@@ -3666,6 +3875,7 @@
     if (md.layout) {
       order = md.layout.order.slice();
       zones = Object.assign({}, md.layout.zones || {});
+      Object.keys(zones).forEach(id => { zones[id] = normZoneLabel(zones[id]); });   /* v1.7.2 — layout.zones '슬기' → '술기' */
     } else {
       const pmk = wantedPrevMonthKey(mk);
       const py = parseInt(pmk.slice(0, 4), 10), pm = parseInt(pmk.slice(5, 7), 10);
@@ -3677,7 +3887,7 @@
       const base = byId.get(id);
       if (!base || used.has(id)) return;
       used.add(id);
-      const z = Object.prototype.hasOwnProperty.call(zones, id) ? zones[id] : (base.zone || '');
+      const z = normZoneLabel(Object.prototype.hasOwnProperty.call(zones, id) ? zones[id] : (base.zone || ''));   /* v1.7.2 — '슬기' → '술기' */
       out.push(Object.assign({}, base, { zone: z }));
     });
     all.forEach(m => { if (!used.has(m.id)) out.push(Object.assign({}, m)); });
@@ -6549,6 +6759,57 @@
     document.getElementById('authGate').classList.remove('hidden');
     renderAll();
   });
+
+
+  /* v1.7.2 — ❓ 사용 설명서 모달: 탭 전환 · 검색 · 닫기 */
+  (function initHelpSheet() {
+    const sheet = document.getElementById('helpSheet');
+    const openBtn = document.getElementById('helpOpenBtn');
+    if (!sheet || !openBtn) return;
+    const tabs = Array.from(sheet.querySelectorAll('#helpSheetTabs [data-help-tab]'));
+    const panes = Array.from(sheet.querySelectorAll('#helpSheetBody [data-help-pane]'));
+    const items = Array.from(sheet.querySelectorAll('#helpSheetBody .help-item'));
+    const query = document.getElementById('helpSheetQuery');
+    const emptyEl = document.getElementById('helpSheetEmpty');
+    let cur = 'book1';
+    function setTab(name) {
+      if (!tabs.some(t => t.dataset.helpTab === name)) name = 'book1';
+      cur = name;
+      tabs.forEach(t => { const on = t.dataset.helpTab === name; t.classList.toggle('active', on); t.setAttribute('aria-selected', on ? 'true' : 'false'); });
+      panes.forEach(p => { p.hidden = p.dataset.helpPane !== name; });
+    }
+    function applySearch() {
+      const q = String(query && query.value || '').trim().toLowerCase();
+      if (!q) { items.forEach(it => { it.hidden = false; }); setTab(cur); if (emptyEl) emptyEl.hidden = true; return; }
+      const toks = q.split(/\s+/).filter(Boolean);
+      let hits = [];
+      panes.forEach(p => { p.hidden = false; });
+      items.forEach(it => { const t = String(it.textContent || '').toLowerCase(); const on = toks.every(k => t.indexOf(k) >= 0); it.hidden = !on; if (on) hits.push(it); });
+      panes.forEach(p => { const any = Array.from(p.querySelectorAll('.help-item')).some(it => !it.hidden); p.hidden = !any; });
+      if (emptyEl) emptyEl.hidden = hits.length > 0;
+      tabs.forEach(t => { t.classList.remove('active'); t.setAttribute('aria-selected', 'false'); });
+    }
+    function openHelp() {
+      if (query) query.value = '';
+      items.forEach(it => { it.hidden = false; });
+      if (emptyEl) emptyEl.hidden = true;
+      setTab(cur);
+      sheet.classList.add('open');
+      try { const b = document.getElementById('helpSheetClose'); if (b) b.focus(); } catch (e) {}
+    }
+    function closeHelp() { sheet.classList.remove('open'); try { openBtn.focus(); } catch (e) {} }
+    openBtn.addEventListener('click', openHelp);
+    document.getElementById('helpSheetClose').addEventListener('click', closeHelp);
+    document.getElementById('helpSheetClose2').addEventListener('click', closeHelp);
+    sheet.addEventListener('click', e => { if (e.target === sheet) closeHelp(); });
+    sheet.querySelector('#helpSheetTabs').addEventListener('click', e => {
+      const b = e.target.closest && e.target.closest('[data-help-tab]'); if (!b) return;
+      if (query && query.value) { query.value = ''; items.forEach(it => { it.hidden = false; }); if (emptyEl) emptyEl.hidden = true; }
+      setTab(b.dataset.helpTab);
+    });
+    if (query) query.addEventListener('input', applySearch);
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && sheet.classList.contains('open')) closeHelp(); });
+  })();
 
   const initHasSplash = Boolean(window.initialData && window.initialData.has_splash);
   updateSplashUI(initHasSplash);
