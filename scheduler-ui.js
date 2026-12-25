@@ -21,6 +21,36 @@
   var FB_SPLIT_NOTES = { 'E앞': 'E앞 분할 커버', 'E뒤': 'E뒤 분할 커버' };
   var BACKUP_KEEP = 15;   /* v1.7.2 — /backups 최근 15개 보관(넘는 오래된 백업은 전송·되돌리기 때 자동 삭제) */
   var SHIFT_TIMES = { '9': ['09:00', '18:00'], '10': ['10:00', '18:30'], '11': ['11:00', '19:30'], '12': ['12:00', '20:30'], D: ['07:00', '15:00'], E: ['15:00', '22:30'], N: ['22:30', '07:00'] };
+  var SHIFT_TIMES_STORE = 'roster_sched_shift_times_v1';   /* v1.7.3 — 알림·설정 시간 계산 규칙이 저장하는 자동 편성 기본 시각 */
+  var DRAFT_KEEP_KEYS = ['target', 'stage', 'members', 'wanted', 'wantedMeta', 'boundary', 'prevMonth', 'prevTail', 'rules', 'plan', 'pulled'];
+  function globalMode() {
+    try { return (window.__rosterMode && typeof window.__rosterMode.get === 'function' && window.__rosterMode.get() === 'staging') ? 'staging' : 'live'; } catch (e) { return 'live'; }
+  }
+  /* v1.7.3 — 알림·설정에서 저장한 근무 시각을 기본값으로 얹는다(없으면 내장 SHIFT_TIMES) */
+  function storedShiftTimes() {
+    var out = clone(SHIFT_TIMES);
+    try {
+      var raw = localStorage.getItem(SHIFT_TIMES_STORE);
+      if (raw) {
+        var d = JSON.parse(raw);
+        rulesTimeKeys().forEach(function (k) {
+          var t = d && d[k];
+          if (Array.isArray(t) && t.length === 2 && /^\d{2}:\d{2}$/.test(String(t[0])) && /^\d{2}:\d{2}$/.test(String(t[1]))) out[k] = [String(t[0]), String(t[1])];
+        });
+      } else {
+        /* 이 기기에 저장값이 없으면 Firebase /roster/rules 로 받은 알림·설정 근무 시각을 기본값으로 읽는다 */
+        var list = JSON.parse(localStorage.getItem('roster_v2_rules') || 'null');
+        if (Array.isArray(list)) {
+          var codeOf = { 'D': 'D', 'E': 'E', 'N': 'N', '9A': '9', '10A': '10', '11A': '11', '12P': '12' };
+          list.forEach(function (r0) {
+            var k = r0 && codeOf[r0.code];
+            if (k && /^\d{2}:\d{2}$/.test(String(r0.start || '')) && /^\d{2}:\d{2}$/.test(String(r0.end || ''))) out[k] = [String(r0.start), String(r0.end)];
+          });
+        }
+      }
+    } catch (e) {}
+    return out;
+  }
 
   var SC = null;        /* 상태 */
   var mounted = false;
@@ -148,11 +178,14 @@
   function validateRulesJson(obj) {
     var r = (obj && typeof obj === 'object' && obj.rules && typeof obj.rules === 'object') ? obj.rules : obj;
     if (!r || typeof r !== 'object' || Array.isArray(r)) return { error: '규칙 JSON은 객체여야 해요' };
-    if (r.maxStreak === undefined && r.nMax === undefined && !r.shiftTimes && !r.holidays) return { error: 'maxStreak·nMax·shiftTimes·holidays 가 하나도 없어요' };
+    if (r.maxStreak === undefined && r.nMax === undefined && r.nMin === undefined && r.nMaxMonth === undefined && !r.shiftTimes && !r.holidays) return { error: 'maxStreak·nMax·nMin·nMaxMonth·shiftTimes·holidays 가 하나도 없어요' };
     var out = clone(r);
     var maxStreak = parseInt(out.maxStreak, 10), nMax = parseInt(out.nMax, 10);
+    var nMin = parseInt(out.nMin, 10), nMaxMonth = parseInt(out.nMaxMonth, 10);
     if (out.maxStreak !== undefined && (!isFinite(maxStreak) || maxStreak < 1 || maxStreak > 14)) return { error: 'maxStreak 는 1~14 사이여야 해요' };
     if (out.nMax !== undefined && (!isFinite(nMax) || nMax < 1 || nMax > 7)) return { error: 'nMax 는 1~7 사이여야 해요' };
+    if (out.nMin !== undefined && (!isFinite(nMin) || nMin < 1 || nMin > 7)) return { error: 'nMin 는 1~7 사이여야 해요' };
+    if (out.nMaxMonth !== undefined && (!isFinite(nMaxMonth) || nMaxMonth < 1 || nMaxMonth > 31)) return { error: 'nMaxMonth 는 1~31 사이여야 해요' };
     if (out.shiftTimes !== undefined) {
       if (!out.shiftTimes || typeof out.shiftTimes !== 'object' || Array.isArray(out.shiftTimes)) return { error: 'shiftTimes 형식이 올라요' };
       var keys = rulesTimeKeys();
@@ -273,7 +306,8 @@
       target: defaultTarget(), stage: 'none', mode: 'staging',
       pulled: null, members: [], wanted: [], wantedMeta: null,
       boundary: {}, prevMonth: '', prevTail: [],
-      rules: null, plan: null, preview: null, busy: false, busyMsg: '', err: ''
+      rules: null, plan: null, preview: null, busy: false, busyMsg: '', err: '',
+      cloudDraft: null
     };
   }
   function loadState() {
@@ -287,7 +321,7 @@
         }
       }
     } catch (e) {}
-    st.mode = 'staging';         /* 새로고침·재진입 시 항상 테스트 서버 기본값 */
+    st.mode = globalMode();      /* v1.7.3 — 앱 전역 모드(기본 🟢 실서버 · 관리자가 전환하면 🧪 테스트 서버) */
     st.preview = null; st.busy = false; st.busyMsg = ''; st.err = '';
     if (!st.target || !/^\d{4}-\d{2}$/.test(st.target)) st.target = defaultTarget();
     return st;
@@ -343,9 +377,10 @@
   }
 
   /* ---------------- 규칙 · 멤버 ---------------- */
-  function rulesForTarget(target, withHolidays) {
+  function rulesForTarget(target, withHolidays, builtinTimes) {
     var r = clone(E.DEFAULT_RULES);
-    r.shiftTimes = clone(SHIFT_TIMES);
+    /* v1.7.3 — 알림·설정에서 저장한 근무 시각을 기본값으로. [기본값 복원]은 내장 기본 시각(SHIFT_TIMES)으로 되돌린다 */
+    r.shiftTimes = builtinTimes ? clone(SHIFT_TIMES) : storedShiftTimes();
     var y = parseInt(String(target).slice(0, 4), 10);
     var hol = withHolidays || mergedHolidays(y);
     r.holidays = Object.keys(hol).filter(function (ds) { return ds.indexOf(target + '-') === 0; }).sort();
@@ -919,6 +954,8 @@
       setSendResult('✅ 전송 완료 · rev ' + (res.rev_before || '-') + ' → ' + (res.rev_after || '-') + ' · 바뀐 칸 ' + (res.changed_cells || []).length + ' · +4h ' + (res.ots || []).length + '건 · 백업 ' + ((res.backup && res.backup.created_at_kst) || '') + ' (최근 ' + BACKUP_KEEP + '회 보관)');
       saveState(); renderStep4();
       toast('웹으로 보냈어요 · rev ' + (res.rev_after || '-'), 3000);
+      try { clearDraftInCloud(); } catch (e) {}
+      try { if (window.__rosterCloud && window.__rosterCloud.refreshEtags) window.__rosterCloud.refreshEtags(root); } catch (e) {}
       return fbPull(SC.mode, SC.target).then(function (pr) { if (SC.mode === pr.mode) { applyPull(pr, true); } }).catch(function () {});
     }).catch(function (e) {
       SC.busy = false;
@@ -1003,8 +1040,69 @@
       setSendResult('↩️ 되돌리기 완료 · 백업 ' + (res.restored_backup_id || '') + ' 시점으로 복원 · rev ' + (res.rev_before || '-') + ' → ' + (res.rev_after || '-') + ' · 근무 ' + res.restored_shifts + '칸 복원/' + res.deleted_shifts + '칸 삭제 · 시간외 ' + res.restored_ots + '건 복원/' + res.deleted_ots + '건 삭제');
       saveState(); renderStep4();
       toast('백업으로 되돌렸어요 · rev ' + (res.rev_after || '-'), 3000);
+      try { if (window.__rosterCloud && window.__rosterCloud.refreshEtags) window.__rosterCloud.refreshEtags(FB_MODES[mode]); } catch (e) {}
       return fbPull(SC.mode, SC.target).then(function (pr) { if (SC.mode === pr.mode) applyPull(pr, true); }).catch(function () {});
     }).catch(function (e) { SC.busy = false; showErr4(errText(e)); renderStep4(); });
+  }
+
+  /* ---------------- v1.7.3 — 기기 간 초안 임시 저장 (현재 모드 경로 /drafts/current) ---------------- */
+  function draftPath() { return FB_MODES[globalMode()] + '/drafts/current'; }
+  function snapshotDraft() {
+    var d = { schema: 1, mode: globalMode(), target: SC.target, stage: SC.stage, saved_at_kst: kstLabel(), saved_by: (cloudSession() || {}).name || '' };
+    DRAFT_KEEP_KEYS.forEach(function (k) { d[k] = SC[k]; });
+    try { d.staff = loadStaff(); } catch (e) {}
+    return d;
+  }
+  function saveDraftToCloud() {
+    if (!isAdmin() || SC.busy) return Promise.resolve(false);
+    if (!SC.plan || SC.stage === 'none') return Promise.resolve(false);
+    try { return req('PUT', draftPath(), snapshotDraft()).then(function () { return true; }, function () { return false; }); } catch (e) { return Promise.resolve(false); }
+  }
+  function clearDraftInCloud() {
+    if (!isAdmin()) return Promise.resolve(false);
+    return req('DELETE', draftPath()).then(function () { return true; }, function () { return false; });
+  }
+  function hideDraftBanner() { var b = $('schedDraftBanner'); if (b) b.classList.add('hidden'); }
+  function renderDraftBanner() {
+    var b = $('schedDraftBanner'); if (!b) return;
+    var d = SC.cloudDraft;
+    if (!d || !d.plan || !d.target) { b.classList.add('hidden'); return; }
+    var t = $('schedDraftBannerText');
+    if (t) t.textContent = '💾 다른 기기에서 이어서 할 초안이 있어요 · ' + d.target + ' · ' + (d.stage === 'final' ? '3단계 확정 전' : (d.stage === 'confirmed' ? '4단계 전송 전' : '2단계 초안')) +
+      (d.saved_at_kst ? ' · ' + d.saved_at_kst : '') + (d.saved_by ? ' · ' + d.saved_by : '');
+    b.classList.remove('hidden');
+  }
+  function checkCloudDraft() {
+    if (!isAdmin() || SC.busy) return Promise.resolve();
+    var mp = draftPath();
+    return req('GET', mp).then(function (d) {
+      if (draftPath() !== mp) return;
+      if (d && typeof d === 'object' && d.plan && d.target && d.schema === 1) {
+        SC.cloudDraft = d; renderDraftBanner();
+      } else { SC.cloudDraft = null; hideDraftBanner(); }
+    }, function () {});
+  }
+  function resumeCloudDraft() {
+    var d = SC.cloudDraft;
+    if (!d || !d.plan) { toast('이어서 할 초안이 없어요'); return; }
+    if (!guardAdmin()) return;
+    if (SC.busy) return;
+    DRAFT_KEEP_KEYS.forEach(function (k) { if (d[k] !== undefined) SC[k] = d[k]; });
+    if (d.staff && typeof d.staff === 'object') { try { saveStaff(Object.assign({}, loadStaff(), d.staff)); } catch (e) {} }
+    if (SC.target && (!SC.rules || SC.rules._target !== SC.target)) { SC.rules = rulesForTarget(SC.target); SC.rules._target = SC.target; }
+    if (d.stage === 'confirmed') SC.stage = 'confirmed'; else if (d.stage === 'final') SC.stage = 'final'; else SC.stage = 'draft';
+    SC.preview = null; SC.busy = false; SC.err = '';
+    SC.cloudDraft = null; hideDraftBanner();
+    saveState();
+    goStep(activeStepFromState());
+    renderAll();
+    toast('💾 ' + d.target + ' 초안을 이어서 불러왔어요 · ' + (SC.stage === 'confirmed' ? '4단계 전송 전' : (SC.stage === 'final' ? '3단계 확정 전' : '2단계 초안')) + (d.saved_at_kst ? ' (' + d.saved_at_kst + ')' : ''), 3200);
+  }
+  function discardCloudDraft() {
+    if (!guardAdmin()) return;
+    SC.cloudDraft = null; hideDraftBanner();
+    clearDraftInCloud();
+    toast('임시 저장한 초안을 버렸어요', 2400);
   }
 
   /* ---------------- Worker 실행 ---------------- */
@@ -1082,6 +1180,8 @@
     [2, 3, 4].forEach(function (n) { var b = document.querySelector('#schedStepper .sched-step[data-goto="' + n + '"]'); if (b) b.disabled = !(n === 2 ? en : (n === 3 ? (SC.stage === 'final' || SC.stage === 'confirmed') : SC.stage === 'confirmed')); });
   }
   function renderModeBar() {
+    var gm = globalMode();
+    if (SC.mode !== gm) SC.mode = gm;
     var live = SC.mode === 'live';
     var lb = $('schedModeLabel');
     if (lb) { lb.textContent = live ? '🟢 실서버 (/roster/)' : '🧪 테스트 서버 (/roster_staging/)'; lb.setAttribute('data-mode', SC.mode); }
@@ -1154,7 +1254,7 @@
     for (var d = 1; d <= n; d++) { var dow = new Date(y, m - 1, d).getDay(); var ds = target + '-' + pad2(d); if (dow === 0 || dow === 6 || hs[ds]) c++; }
     return c;
   }
-  function rulesSig(r) { try { return JSON.stringify([SC.target, r.maxStreak, r.nMax, r.shiftTimes, r.holidays]); } catch (e) { return ''; } }
+  function rulesSig(r) { try { return JSON.stringify([SC.target, r.maxStreak, r.nMax, r.nMin, r.nMaxMonth, r.shiftTimes, r.holidays]); } catch (e) { return ''; } }
   function buildRulesEditHtml(r) {
     var st = r.shiftTimes || {};
     var tv = function (k, i) { return (st[k] && st[k][i]) || (SHIFT_TIMES[k] && SHIFT_TIMES[k][i]) || ''; };
@@ -1173,9 +1273,12 @@
       '<div class="sched-rules-grid">' +
         '<label class="sched-rules-field">최대 연속 근무일 (일)<input class="input" type="number" id="schedRuleMaxStreak" min="1" max="14" step="1" value="' + (parseInt(r.maxStreak, 10) || 5) + '"></label>' +
         '<label class="sched-rules-field">N 최대 연속 (일) — 기본 3 · 4연속 금지<input class="input" type="number" id="schedRuleNMax" min="1" max="7" step="1" value="' + (parseInt(r.nMax, 10) || 3) + '"></label>' +
+        '<label class="sched-rules-field">N 최소 연속 (일) — 기본 2<input class="input" type="number" id="schedRuleNMin" min="1" max="7" step="1" value="' + (parseInt(r.nMin, 10) || 2) + '"></label>' +
+        '<label class="sched-rules-field">월 최대 N (일) — 기본 8<input class="input" type="number" id="schedRuleNMaxMonth" min="1" max="31" step="1" value="' + (parseInt(r.nMaxMonth, 10) || 8) + '"></label>' +
         '<div class="sched-rules-field">OFF 기본 일수 — 자동 (주말 + 공휴일)<div class="sched-note" style="font-weight:500;font-size:12px" id="schedRuleOffPreview">' + rulesOffDaysPreview(SC.target, r.holidays) + '일 (공휴일 추가·삭제로 조정)</div></div>' +
       '</div>' +
-      '<div class="sched-sub" style="margin-top:8px">근무 시각 (시작 ~ 종료)</div>' + times +
+      '<div class="sched-sub" style="margin-top:8px">근무 시각 (시작 ~ 종료)' +
+        '<button type="button" class="btn btn-sm" id="schedTimesSyncBtn" style="margin-left:8px">🔄 알림·설정 시각 불러오기</button></div>' + times +
       '<div class="sched-sub" style="margin-top:8px">공휴일 (' + hols.length + '일)</div>' +
       '<div class="sched-rules-holrow" id="schedHolidayChips">' + chips + '</div>' +
       '<div class="sched-rules-holrow"><input type="date" class="input" id="schedHolidayAddInput" min="' + SC.target + '-01" max="' + SC.target + '-31" style="width:150px">' +
@@ -1208,8 +1311,15 @@
   function validateRulesDraft() {
     var d = rulesDraft; if (!d) return '편집 중인 규칙이 없어요';
     var ms = parseInt(d.maxStreak, 10), nm = parseInt(d.nMax, 10);
+    var nmin = parseInt(d.nMin, 10), nmm = parseInt(d.nMaxMonth, 10);
+    if (d.nMin === undefined || d.nMin === '') nmin = 2;
+    if (d.nMaxMonth === undefined || d.nMaxMonth === '') nmm = 8;
     if (!isFinite(ms) || ms < 1 || ms > 14) return '최대 연속 근무일은 1~14일 사이로 입력해 주세요';
     if (!isFinite(nm) || nm < 1 || nm > 7) return 'N 최대 연속은 1~7일 사이로 입력해 주세요';
+    if (!isFinite(nmin) || nmin < 1 || nmin > 7) return 'N 최소 연속은 1~7일 사이로 입력해 주세요';
+    if (!isFinite(nmm) || nmm < 1 || nmm > 31) return '월 최대 N 은 1~31일 사이로 입력해 주세요';
+    if (nmin > nm) return 'N 최소 연속은 N 최대 연속보다 클 수 없어요';
+    if (nmm < nm) return '월 최대 N 은 N 최대 연속보다 작을 수 없어요';
     if (!d.shiftTimes) d.shiftTimes = clone(SHIFT_TIMES);
     var keys = rulesTimeKeys();
     for (var i = 0; i < keys.length; i++) {
@@ -1217,22 +1327,64 @@
       if (!Array.isArray(t) || !/^\d{2}:\d{2}$/.test(String(t[0] || '')) || !/^\d{2}:\d{2}$/.test(String(t[1] || ''))) return rulesTimeLabel(k) + ' 근무 시각을 HH:MM 형식으로 입력해 주세요';
       if (t[0] === t[1]) return rulesTimeLabel(k) + ' 시작·종료 시각이 같아요';
     }
-    d.maxStreak = ms; d.nMax = nm;
+    d.maxStreak = ms; d.nMax = nm; d.nMin = nmin; d.nMaxMonth = nmm;
     d.holidays = (d.holidays || []).filter(function (x) { return /^\d{4}-\d{2}-\d{2}$/.test(x) && x.indexOf(SC.target + '-') === 0; }).sort();
     return '';
+  }
+  /* v1.7.3 — 자동 편성 shiftTimes → 알림·설정 시간 계산 규칙(roster_v2_rules) 시작·종료 시각에 역동기화 */
+  function syncTimesToCalcRules(st) {
+    try {
+      if (!st || !isAdmin()) return false;
+      var list = JSON.parse(localStorage.getItem('roster_v2_rules') || 'null');
+      if (!Array.isArray(list) || !list.length) return false;
+      var codeOf = { 'D': 'D', 'E': 'E', 'N': 'N', '9': '9A', '10': '10A', '11': '11A', '12': '12P' };
+      var ch = false;
+      list.forEach(function (r0) {
+        var k = r0 && codeOf[r0.code]; if (!k || !st[k]) return;
+        if (r0.start !== st[k][0] || r0.end !== st[k][1]) { r0.start = st[k][0]; r0.end = st[k][1]; ch = true; }
+      });
+      if (ch) { try { localStorage.setItem('roster_v2_rules', JSON.stringify(list)); } catch (e) {} }
+      return ch;
+    } catch (e) { return false; }
   }
   function saveAndLockSchedRules() {
     if (!guardAdmin() || !rulesEditing || !rulesDraft) return;
     var err = validateRulesDraft(); if (err) { toast(err, 3200); return; }
     var r = clone(rulesDraft); r._target = SC.target;
     SC.rules = r; rulesEditing = false; rulesDraft = null;
+    var synced = syncTimesToCalcRules(r.shiftTimes);
+    try { if (r.shiftTimes) localStorage.setItem(SHIFT_TIMES_STORE, JSON.stringify(r.shiftTimes)); } catch (e) {}
     saveState(); renderAll();
-    toast('자동 편성 규칙을 저장하고 다시 잠갔어요 — 다음 편성부터 반영돼요', 3000);
+    toast('자동 편성 규칙을 저장하고 다시 잠갔어요 — 다음 편성부터 반영돼요' + (synced ? ' · 알림·설정 근무 시각에도 반영' : ''), 3200);
   }
+  /* 알림·설정에서 시간 계산 규칙을 저장할 때 자동 편성 기본 시각(SC.rules.shiftTimes)에도 반영한다 */
+  window.__schedApplyShiftTimeDefaults = function (newTimes) {
+    try {
+      if (!newTimes || typeof newTimes !== 'object') return;
+      var oldDefaults = storedShiftTimes();
+      var merged = clone(oldDefaults);
+      rulesTimeKeys().forEach(function (k) {
+        var t = newTimes[k];
+        if (Array.isArray(t) && t.length === 2) merged[k] = [String(t[0]), String(t[1])];
+      });
+      try { localStorage.setItem(SHIFT_TIMES_STORE, JSON.stringify(merged)); } catch (e) {}
+      if (SC && SC.rules && !rulesEditing) {
+        /* 알림·설정에서 방금 저장한 근무 시각을 자동 편성 규칙에도 그대로 반영 */
+        var r = SC.rules;
+        if (!r.shiftTimes) r.shiftTimes = {};
+        rulesTimeKeys().forEach(function (k) {
+          if (newTimes[k] && Array.isArray(newTimes[k]) && newTimes[k].length === 2) r.shiftTimes[k] = [String(newTimes[k][0]), String(newTimes[k][1])];
+        });
+        saveState(); if (mounted) renderAll();
+      }
+    } catch (e) {}
+  };
   function handleRulesInput(t) {
     if (!rulesEditing || !rulesDraft || !t) return;
     if (t.id === 'schedRuleMaxStreak') { rulesDraft.maxStreak = parseInt(t.value, 10); renderRulesWarn(rulesDraft); return; }
     if (t.id === 'schedRuleNMax') { rulesDraft.nMax = parseInt(t.value, 10); renderRulesWarn(rulesDraft); return; }
+    if (t.id === 'schedRuleNMin') { rulesDraft.nMin = parseInt(t.value, 10); renderRulesWarn(rulesDraft); return; }
+    if (t.id === 'schedRuleNMaxMonth') { rulesDraft.nMaxMonth = parseInt(t.value, 10); renderRulesWarn(rulesDraft); return; }
     if (t.hasAttribute && t.hasAttribute('data-sched-time')) {
       var k = t.getAttribute('data-sched-time'), idx = parseInt(t.getAttribute('data-idx'), 10);
       if (!rulesDraft.shiftTimes) rulesDraft.shiftTimes = clone(SHIFT_TIMES);
@@ -1337,6 +1489,8 @@
     var wfi = $('schedWantedFile'); if (wfi) wfi.value = '';
     var rfi = $('schedRosterFile'); if (rfi) rfi.value = '';
     setSendResult(''); setErr1('');
+    if (SC.cloudDraft) clearDraftInCloud();
+    SC.cloudDraft = null; hideDraftBanner();
     saveState(); goStep(1); renderAll();
     toast('불러온 자료를 이 기기에서 비웠어요 — 서버 데이터는 그대로예요', 2800);
   }
@@ -1529,10 +1683,17 @@
   /* ---------------- 동작 (버튼) ---------------- */
   function setMode(mode) {
     if (SC.busy || mode === SC.mode) return;
-    SC.mode = mode === 'live' ? 'live' : 'staging';
+    var next = mode === 'live' ? 'live' : 'staging';
+    SC.mode = next;
     SC.preview = null; SC.lastPush = null;
-    saveState(); renderAll();
-    toast(SC.mode === 'live' ? '🟢 실서버 (/roster/) 모드 — 전송할 때 한 번 더 확인해요' : '🧪 테스트 서버 (/roster_staging/) 모드', 2400);
+    saveState();
+    /* v1.7.3 — 전역 모드로 승격: 앱 전체(원티드·근무표·달력·자동 편성)가 같은 루트를 본다 */
+    if (window.__rosterMode && typeof window.__rosterMode.set === 'function') {
+      toast(next === 'live' ? '🟢 실서버 (/roster/) 로 전환 — 화면을 다시 불러와요' : '🧪 테스트 서버 (/roster_staging/) 로 전환 — 화면을 다시 불러와요', 1800);
+      window.__rosterMode.set(next);
+      return;
+    }
+    renderAll();
   }
   function applyPull(res, keepToast) {
     if (!res.members || !res.members.length) { toast('웹 명단이 비어 있어 불러온 내용으로 바꾸지 않았어요', 3200); return false; }
@@ -1573,6 +1734,7 @@
       SC.busy = false; setProgress('');
       applyPull(res);
       renderAll();
+      checkCloudDraft();
     }).catch(function (e) {
       SC.busy = false; setProgress(''); setErr1(errText(e)); renderStep1();
     });
@@ -1664,6 +1826,7 @@
       SC.rules = currentRules(); SC.rules._target = SC.target;
       SC.stage = 'draft'; SC.busy = false; setProgress('');
       saveState(); goStep(2);
+      saveDraftToCloud();
       var blanks = (res.validation.blanks || []);
       toast('1단계 초안 편성 완료 · 빈칸 ' + blanks.length + '개 (총괄 투입 가능 ' + blanks.filter(function (b) { return b.chiefEligible; }).length + '곳)', 3200);
     }).catch(function (e) { SC.busy = false; setProgress(''); setErr1(errText(e)); renderStep1(); });
@@ -1684,6 +1847,7 @@
     } else checks = checks.filter(function (c) { return !same(c); });
     SC.plan.checks = checks; SC.dirty = true;
     saveState(); renderStep2();
+    saveDraftToCloud();
   }
   function doRunStage2() {
     if (SC.busy) return;
@@ -1729,6 +1893,7 @@
         changedFromDraft: changed, autoGrid: res.grid || {}, autoDropped: res.validation.dropped || [] };
       SC.stage = 'final'; SC.busy = false; setProgress2('');
       saveState(); goStep(3);
+      saveDraftToCloud();
       toast('2단계 재편성 완료 · 1단계 대비 다른 직원 변경 ' + changed + '칸 · 원티드 배제 ' + ((res.validation.dropped || []).length) + '건 — 확인 후 확정해 주세요', 3800);
       });
     })().catch(function (e) { SC.busy = false; setProgress2(''); setErr2(errText(e)); renderStep2(); });
@@ -1746,6 +1911,7 @@
       SC.plan.stage = 'final'; SC.plan.confirmed = true; SC.plan.changedFromDraft = 0; SC.plan.autoDropped = v.dropped || [];
       SC.stage = 'confirmed';
       saveState(); goStep(4);
+      saveDraftToCloud();
       toast('추가 수정 없이 바로 확정 완료 — 4단계 [전송]에서 [전송 전 비교 (미리보기)]를 할 수 있어요', 3400);
     }).catch(function (e) { SC.stage = 'draft'; toast('바로 확정에 실패했어요: ' + errText(e), 3200); renderAll(); });
   }
@@ -1754,6 +1920,7 @@
     if (!guardAdmin()) return;
     SC.plan.confirmed = true; SC.stage = 'confirmed';
     saveState(); goStep(4);
+    saveDraftToCloud();
     toast('배제 확인 및 확정 완료 — 이제 4단계 [전송]에서 [전송 전 비교 (미리보기)]를 할 수 있어요', 3400);
   }
 
@@ -1761,7 +1928,12 @@
   function injectCss() {
     if ($('sched-style')) return;
     var css = [
-      '.sched-modebar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:12px;background:#fef3c7;border:1px solid #f59e0b;color:#78350f;font-weight:800;font-size:13.5px;}',
+      '.sched-modebar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:12px;background:#dcfce7;border:1px solid #16a34a;color:#14532d;font-weight:800;font-size:13.5px;}',
+      '.sched-modebar.live{background:#dcfce7;border-color:#16a34a;color:#14532d;}',
+      '.sched-modebar:not(.live){background:#fef3c7;border-color:#f59e0b;color:#78350f;}',
+      '.sched-draft-banner{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:9px 12px;border-radius:12px;background:#e0f2fe;border:1px solid #0284c7;color:#075985;font-weight:800;font-size:12.5px;line-height:1.4;}',
+      '.sched-draft-banner.hidden{display:none;}',
+      '.sched-draft-ops{display:flex;gap:6px;}',
       '.sched-modebar.live{background:#dcfce7;border-color:#16a34a;color:#14532d;}',
       '.sched-mode-meta{font-size:11.5px;font-weight:600;color:inherit;opacity:.85;min-width:0;word-break:break-all;}',
       '.sched-stepper{display:flex;gap:6px;overflow-x:auto;}',
@@ -1834,7 +2006,8 @@
     if (!root) return;
     injectCss();
     root.innerHTML = [
-      '<div class="sched-modebar" id="schedModeBar"><div class="sched-mode-label" id="schedModeLabel">🧪 테스트 서버 (/roster_staging/)</div>',
+      '<div class="sched-draft-banner hidden" id="schedDraftBanner" role="status"><span id="schedDraftBannerText"></span><span class="sched-draft-ops"><button type="button" class="btn btn-primary btn-sm" id="schedDraftResumeBtn">이어서 하기</button><button type="button" class="btn btn-sm" id="schedDraftDiscardBtn">버리기</button></span></div>',
+      '<div class="sched-modebar" id="schedModeBar"><div class="sched-mode-label" id="schedModeLabel">🟢 실서버 (/roster/)</div>',
       '<button type="button" class="btn btn-sm" id="schedModeToggleBtn">🟢 실서버로 전환</button><div class="sched-mode-meta" id="schedModeMeta"></div></div>',
       '<div class="sched-stepper" id="schedStepper" role="tablist" aria-label="자동 편성 4단계">',
       '<button type="button" class="sched-step active" data-goto="1">1 자료</button>',
@@ -1934,12 +2107,15 @@
     SC = loadState();
     if (SC.stage === 'none' && SC.plan && SC.plan.validation) { SC.stage = SC.plan.stage || 'draft'; if (SC.plan.confirmed) SC.stage = 'confirmed'; }
     goStep(isAdmin() ? activeStepFromState() : 1);
+    setTimeout(function () { try { checkCloudDraft(); } catch (e) {} }, 0);
   }
 
   function bindEvents() {
     var root = $('schedRoot');
     if (!root) return;
     $('schedModeToggleBtn').addEventListener('click', function () { setMode(SC.mode === 'live' ? 'staging' : 'live'); });
+    $('schedDraftResumeBtn').addEventListener('click', resumeCloudDraft);
+    $('schedDraftDiscardBtn').addEventListener('click', discardCloudDraft);
     $('schedPullBtn').addEventListener('click', doPull);
     $('schedCopyBtn').addEventListener('click', doCopyLiveToStaging);
     $('schedTargetInput').addEventListener('change', function (e) {
@@ -1990,7 +2166,7 @@
     $('schedRulesSaveLockBtn').addEventListener('click', saveAndLockSchedRules);
     $('schedRulesResetBtn').addEventListener('click', function () {
       if (!guardAdmin() || !rulesEditing) return;
-      rulesDraft = rulesForTarget(SC.target);
+      rulesDraft = rulesForTarget(SC.target, null, true);
       renderRulesEditor(true);
       toast('규칙을 기본값으로 되돌렸어요 — 🔒 저장 후 잠그기를 누르면 저장됩니다', 2800);
     });
@@ -2060,6 +2236,17 @@
         rulesDraft.holidays = (rulesDraft.holidays || []).filter(function (x) { return x !== ds; });
         renderRulesEditor(true); return;
       }
+      if (t.id === 'schedTimesSyncBtn') {
+        if (!rulesEditing || !rulesDraft) return;
+        var calcSt = null;
+        try { if (typeof window.__getCalcShiftTimes === 'function') calcSt = window.__getCalcShiftTimes(); } catch (e) {}
+        if (!calcSt || !Object.keys(calcSt).length) calcSt = storedShiftTimes();
+        if (!rulesDraft.shiftTimes) rulesDraft.shiftTimes = clone(SHIFT_TIMES);
+        rulesTimeKeys().forEach(function (k) { if (calcSt[k]) rulesDraft.shiftTimes[k] = [calcSt[k][0], calcSt[k][1]]; });
+        renderRulesEditor(true);
+        toast('알림·설정의 근무 시각을 불러왔어요 — [🔒 저장 후 잠그기]를 누르면 반영됩니다', 2600);
+        return;
+      }
       if (t.id === 'schedHolidayAddBtn') { addSchedHoliday(); return; }
       if (t.id === 'schedHolidayBuiltinBtn') { if (!rulesEditing || !rulesDraft) return; rulesDraft.holidays = rulesForTarget(SC.target).holidays; renderRulesEditor(true); return; }
       var sbtn = t.closest('[data-staff-act]');
@@ -2100,10 +2287,10 @@
       if (!isAdmin()) return;
       lastRoleKey = 'A';
       if (!mounted) { SC = loadState(); mount(); }
-      else renderAll();
+      else { renderAll(); checkCloudDraft(); }
     } catch (e) {}
   };
-  window.__schedDebug = function () { return { stage: SC.stage, target: SC.target, mode: SC.mode, busy: SC.busy, plan: SC.plan, preview: SC.preview, pulled: SC.pulled, members: SC.members, membersAll: (SC.members || []).length, includedNames: buildMembers().map(function (m) { return m.name; }), wanted: SC.wanted, lastPush: SC.lastPush, rules: SC.rules, rulesEditing: rulesEditing, rulesDraft: rulesDraft, backupKeep: BACKUP_KEEP, holidaysSource: holidaysJson ? 'holidays.json' : 'builtin', holidaysJsonCount: Object.keys(holidaysJson || {}).length, staff: loadStaff() }; };
+  window.__schedDebug = function () { return { cloudDraft: SC.cloudDraft ? { target: SC.cloudDraft.target, stage: SC.cloudDraft.stage, saved_at_kst: SC.cloudDraft.saved_at_kst } : null, draftBanner: !!(($('schedDraftBanner') || {}).classList && !$('schedDraftBanner').classList.contains('hidden')), stage: SC.stage, target: SC.target, mode: SC.mode, busy: SC.busy, plan: SC.plan, preview: SC.preview, pulled: SC.pulled, members: SC.members, membersAll: (SC.members || []).length, includedNames: buildMembers().map(function (m) { return m.name; }), wanted: SC.wanted, lastPush: SC.lastPush, rules: SC.rules, rulesEditing: rulesEditing, rulesDraft: rulesDraft, backupKeep: BACKUP_KEEP, holidaysSource: holidaysJson ? 'holidays.json' : 'builtin', holidaysJsonCount: Object.keys(holidaysJson || {}).length, staff: loadStaff() }; };
 
   /* 탭이 열려 있을 때만(관리자) 마운트 */
   function boot() {

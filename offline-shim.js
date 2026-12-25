@@ -129,7 +129,7 @@
 (function () {
   'use strict';
 
-  var APP_VERSION = '1.7.2-pwa-1';
+  var APP_VERSION = '1.7.3-pwa-1';
   var registerInFlight = {};   /* 가입 요청이 진행 중인 uid — 중복 클릭으로 두 번째 요청이 끼어들지 못하게 막는다(v1.6.6) */
   var CLOUD_BASE = 'https://snuh-ems-roster-default-rtdb.asia-southeast1.firebasedatabase.app';
   var PROJECT_ID = 'snuh-ems-roster';
@@ -156,6 +156,39 @@
   var DEVICE_MEMBER_KEY = 'roster_device_member_id';
   var WELCOME_KEY = 'roster_welcome_name';
   var SEED_VERSION = '20261223';
+
+  /* v1.7.3 — 앱 전역 서버 모드: 기본 🟢 실서버(/roster/) · 관리자만 🧪 테스트 서버(/roster_staging/)로 전환.
+     전환하면 원티드 설정·원티드 신청·전체 근무표·개인 달력·알림·설정·자동 편성의 모든 읽기/쓰기가 같은 루트를 본다. */
+  var MODE_KEY = 'roster_server_mode';
+  var FB_MODES = { live: 'roster', staging: 'roster_staging' };
+  var lastResponseEtag = '';
+  function modeStored() { try { return lsGet(MODE_KEY) === 'staging' ? 'staging' : 'live'; } catch (e) { return 'live'; } }
+  function effectiveMode() { return (hasWriteRight() && modeStored() === 'staging') ? 'staging' : 'live'; }
+  function rosterRoot() { return FB_MODES[effectiveMode()]; }
+  function revKeyForMode() { return effectiveMode() === 'staging' ? (LAST_REV_KEY + '_staging') : LAST_REV_KEY; }
+  /* v1.7.3 — ETag 를 기기에도 저장(같은 rev 일 때만) — 새로고침 뒤에도 If-Match 조건부 쓰기 유지 */
+  function etagStoreKey() { return 'roster_cloud_etags_' + effectiveMode(); }
+  function saveEtags(rev) {
+    try { lsSet(etagStoreKey(), JSON.stringify({ rev: String(rev || ''), tags: state.etags || {} })); } catch (e) {}
+  }
+  function loadEtags(rev) {
+    try {
+      var d = JSON.parse(lsGet(etagStoreKey()) || 'null');
+      if (d && d.tags && typeof d.tags === 'object' && String(d.rev) === String(rev || '')) { state.etags = d.tags; return true; }
+    } catch (e) {}
+    state.etags = {};
+    return false;
+  }
+  function setServerMode(mode) {
+    if (!hasWriteRight()) { toast('관리자만 테스트 서버로 전환할 수 있어요'); return false; }
+    var next = (mode === 'staging') ? 'staging' : 'live';
+    lsSet(MODE_KEY, next);
+    /* 모드를 바꾸면 그 모드의 마지막 rev 캐시를 지워 다음 pull 이 전체 재조회가 되게 한다 */
+    try { lsRemove(next === 'staging' ? (LAST_REV_KEY + '_staging') : LAST_REV_KEY); } catch (e) {}
+    try { lsRemove('roster_cloud_etags_' + next); } catch (e) {}
+    try { location.reload(); } catch (e) {}
+    return true;
+  }
 
   /* 공유 데이터(localStorage key → Firebase /roster child) */
   var SHARED_KEYS = {
@@ -406,10 +439,12 @@
    * =================================================================== */
   var realFetch = window.fetch ? window.fetch.bind(window) : null;
 
-  function rawCloud(method, path, body, query) {
+  function rawCloud(method, path, body, query, opts) {
     if (!realFetch) return Promise.reject(new Error('no_fetch'));
     var url = CLOUD_BASE + '/' + path + '.json' + (query ? '?' + query : '');
     var opt = { method: method, headers: {} };
+    if (opts && opts.headers) { Object.keys(opts.headers).forEach(function (k) { opt.headers[k] = opts.headers[k]; }); }
+    if (opts && opts.etag) opt.headers['X-Firebase-ETag'] = 'true';
     if (body !== undefined) {
       opt.headers['Content-Type'] = 'application/json';
       opt.body = JSON.stringify(body);
@@ -425,6 +460,8 @@
     return realFetch(url, opt).then(function (res) {
       clearTimeout(timer);
       noteServerTimeFromResponse(res);   /* v1.7.2 — Date 헤더로 서버 시각 오프셋 갱신 */
+      try { lastResponseEtag = (res.headers && res.headers.get && res.headers.get('ETag')) || ''; } catch (e2) { lastResponseEtag = ''; }
+      if (opts && typeof opts.onEtag === 'function') { try { opts.onEtag(lastResponseEtag); } catch (e3) {} }
       return res.text().then(function (txt) {
         var data = null;
         if (txt) {
@@ -491,22 +528,30 @@
     return query ? query + '&' + pair : pair;
   }
 
-  function cloudRequest(method, path, body, query) {
-    return cloudRequestWithToken(method, path, body, query, false);
+  function cloudRequest(method, path, body, query, opts) {
+    return cloudRequestWithToken(method, path, body, query, false, opts);
   }
 
-  function cloudRequestWithToken(method, path, body, query, retried) {
+  function cloudRequestWithToken(method, path, body, query, retried, opts) {
     return ensureToken(false).then(function (token) {
-      return rawCloud(method, path, body, withAuthParam(query, token)).catch(function (e) {
+      return rawCloud(method, path, body, withAuthParam(query, token), opts).catch(function (e) {
         var msg = String((e && e.message) || '');
         var expired = !!(e && (e.status === 401 || /expired|invalid credential|CREDENTIALS_MALFORMED|permission_denied/i.test(msg)));
         if (!retried && expired && state.session && state.session.refreshToken) {
           return ensureToken(true).then(function () {
-            return cloudRequestWithToken(method, path, body, query, true);
+            return cloudRequestWithToken(method, path, body, query, true, opts);
           });
         }
         throw e;
       });
+    });
+  }
+
+  /* v1.7.3 — ETag 와 함께 읽는다(X-Firebase-ETag). 조건부 쓰기(If-Match)의 기준값. */
+  function cloudGetEtag(path) {
+    var box = { etag: '' };   /* 요청별 ETag — 동시 GET 이 섞이지 않게 클로저에 담는다 */
+    return cloudRequest('GET', path, undefined, undefined, { etag: true, onEtag: function (e) { box.etag = e || ''; } }).then(function (data) {
+      return { data: data, etag: box.etag || '' };
     });
   }
 
@@ -646,6 +691,9 @@
     pushInFlight: false,
     pushFailedAt: 0,
     dirty: {},
+    pushQueued: false,     /* v1.7.3 — 응답 대기 중 새로 들어온 저장(직렬 순차 flush) */
+    etags: {},             /* v1.7.3 — 마지막 pull 에서 받은 자식별 Firebase ETag (If-Match 조건부 쓰기) */
+    conflict: null,        /* v1.7.3 — 412 충돌 안내 상태 */
     cloudStarted: false,
     liveStarted: false,
     sse: null,
@@ -680,6 +728,7 @@
   function clearSession() {
     saveSession(null);
     lsRemove(LAST_REV_KEY);
+    lsRemove(LAST_REV_KEY + '_staging');
     state.lastRev = '';
     restartLiveFeed();
     try { scheduleAlarmSync(); } catch (e) {}
@@ -858,27 +907,75 @@
     return patch;
   }
 
+  /* v1.7.3 — 직렬 순차 flush + ETag(If-Match) 조건부 쓰기.
+     · 응답을 기다리는 중에 다음 저장이 들어오면 버리지 않고 dirty 에 쌓아 두고, 앞 PATCH 가 끝나면 바로 이어서 보낸다.
+     · 자식(shifts·ots·wanted …)마다 마지막 pull 에서 받은 ETag 로 If-Match 를 걸어, 다른 기기가 먼저 고쳤으면
+       (412 Precondition Failed) 덮어쓰지 않고 인페이지 알림을 띄운다. */
   function flushPush() {
     state.pushTimer = null;
     if (!hasWriteRight()) { state.dirty = {}; return; }
-    if (state.pushInFlight) { schedulePushKey('retry'); return; }
+    if (state.pushInFlight) { state.pushQueued = true; return; }
     var keys = state.dirty;
     state.dirty = {};
     var patch = buildPushPayload(keys);
     if (!patch) return;
+    var root = rosterRoot();
+    var metaW = patch.meta;
+    var children = Object.keys(keys).filter(function (k) { return Object.prototype.hasOwnProperty.call(patch, k) && k !== 'meta'; });
+    if (!children.length) return;
     state.pushInFlight = true;
-    cloudRequest('PATCH', 'roster', patch).then(function () {
+    state.pushQueued = false;
+    var idx = 0;
+    var conflict = null;
+    function nextChild() {
+      if (idx >= children.length) return Promise.resolve();
+      var child = children[idx++];
+      var etag = (state.etags && state.etags[child]) || '';
+      var box = { etag: '' };
+      var opts = { onEtag: function (e) { box.etag = e || ''; } };
+      if (etag) opts.headers = { 'If-Match': etag };
+      return cloudRequest('PATCH', root + '/' + child, patch[child], undefined, opts).then(function () {
+        if (box.etag) { state.etags = state.etags || {}; state.etags[child] = box.etag; }
+        return nextChild();
+      }, function (e) {
+        if (e && e.status === 412) { conflict = { child: child, path: root + '/' + child }; return; }
+        throw e;
+      });
+    }
+    nextChild().then(function () {
+      if (conflict) {
+        var ce = new Error('다른 기기에서 먼저 수정됨');
+        ce.status = 412; ce.conflict = conflict;
+        throw ce;
+      }
+      /* meta rev 갱신은 자식 저장 뒤에 짧게 따로 보낸다(실패해도 데이터는 이미 저장됨) */
+      return cloudRequest('PATCH', root, { meta: { rev: metaW.rev, updated_at: metaW.updated_at, updated_by: metaW.updated_by, app: metaW.app } }).catch(function () { return null; });
+    }).then(function () {
       state.pushInFlight = false;
-      state.lastRev = patch.meta.rev;
-      lsSet(LAST_REV_KEY, state.lastRev);
+      state.lastRev = metaW.rev;
+      lsSet(revKeyForMode(), state.lastRev);
+      saveEtags(state.lastRev);
       if (patch.sharedPrefs) {
         state.sharedPrefsJson = JSON.stringify(patch.sharedPrefs);
         lsSet(SHARED_PREFS_KEY, state.sharedPrefsJson);
       }
       state.lastSyncAt = Date.now();
+      state.conflict = null;
       setSyncState('ok');
+      refreshModeUi();
+      /* 응답 대기 중 새로 들어온 저장이 있으면 바로 이어서 직렬 flush */
+      if (Object.keys(state.dirty).length) schedulePushKey();
     }).catch(function (e) {
       state.pushInFlight = false;
+      if (e && e.status === 412) {
+        /* 덮어쓰지 않는다 — 대기 중이던 이번 저장은 비우고 인페이지 알림 */
+        state.dirty = {};
+        state.conflict = { at: Date.now(), child: (e.conflict && e.conflict.child) || '', mode: effectiveMode() };
+        try { lsRemove(revKeyForMode()); } catch (e2) {}   /* 다음 동기화·새로고침 때 서버 최신값을 전체 재조회 */
+        setSyncState('conflict', e);
+        refreshModeUi();
+        return;
+      }
       setSyncState('fail', e);
       /* 새로 들어온 수정이 있으면 그대로 두고, 이전 수정은 다시 올린다 */
       Object.keys(keys).forEach(function (k) { if (!state.dirty[k]) state.dirty[k] = true; });
@@ -891,7 +988,8 @@
   }
 
   function schedulePushKey(reason) {
-    if (reason) state.dirty[reason] = true;
+    if (reason && reason !== 'retry') state.dirty[reason] = true;
+    if (state.pushInFlight) { state.pushQueued = true; return; }   /* 대기 중 저장 — flushPush 완료 후 이어서 */
     if (state.pushTimer) return;
     state.pushTimer = setTimeout(flushPush, 700);
   }
@@ -1064,16 +1162,13 @@
   }
 
   function pullAll(meta) {
-    return Promise.all([
-      cloudRequest('GET', 'roster/members').catch(function () { return undefined; }),
-      cloudRequest('GET', 'roster/shifts').catch(function () { return undefined; }),
-      cloudRequest('GET', 'roster/rules').catch(function () { return undefined; }),
-      cloudRequest('GET', 'roster/ots').catch(function () { return undefined; }),
-      cloudRequest('GET', 'roster/sharedPrefs').catch(function () { return undefined; }),
-      cloudRequest('GET', 'roster/layout').catch(function () { return undefined; }),
-      cloudRequest('GET', 'roster/wanted').catch(function () { return undefined; }),
-      cloudRequest('GET', 'roster/roster_locks').catch(function () { return undefined; })
-    ]).then(function (arr) {
+    var root = rosterRoot();
+    var childNames = ['members', 'shifts', 'rules', 'ots', 'sharedPrefs', 'layout', 'wanted', 'roster_locks'];
+    var tags = {};
+    return Promise.all(childNames.map(function (nm) {
+      return cloudGetEtag(root + '/' + nm).then(function (r) { tags[nm] = r.etag || ''; return r.data; }, function () { return undefined; });
+    })).then(function (arr) {
+      state.etags = tags;   /* v1.7.3 — 자식별 ETag 저장(다음 쓰기의 If-Match 기준) */
       var remote = { members: arr[0], shifts: arr[1], rules: arr[2], ots: arr[3], sharedPrefs: arr[4], layout: arr[5], wanted: arr[6], roster_locks: arr[7] };
       /* v1.6.17 — members·shifts·rules 중 하나라도 조회 실패(undefined)면 '서버와 맞췄다'고 lastRev 를
          저장하지 않는다. 실패를 최신 상태로 덮어쓰면 다음 동기화가 rev 가 같다며 영영 건너뛰어
@@ -1093,7 +1188,8 @@
         changed = applyRemote(remote);
       }
       state.lastRev = (meta && meta.rev) || '';
-      lsSet(LAST_REV_KEY, state.lastRev);
+      lsSet(revKeyForMode(), state.lastRev);
+      saveEtags(state.lastRev);
       state.lastSyncAt = Date.now();
       if (meta && meta.splash_rev && meta.splash_rev !== lsGet(SPLASH_REV_KEY)) fetchSplash();
       setSyncState('ok');
@@ -1116,9 +1212,9 @@
     if (!patch) return Promise.resolve({});
     patch.meta.seeded = true;
     patch.meta.seeded_at = nowIso();
-    return cloudRequest('PATCH', 'roster', patch).then(function () {
+    return cloudRequest('PATCH', rosterRoot(), patch).then(function () {
       state.lastRev = patch.meta.rev;
-      lsSet(LAST_REV_KEY, state.lastRev);
+      lsSet(revKeyForMode(), state.lastRev);
       state.sharedPrefsJson = JSON.stringify(patch.sharedPrefs);
       lsSet(SHARED_PREFS_KEY, state.sharedPrefsJson);
       state.lastSyncAt = Date.now();
@@ -1147,7 +1243,7 @@
     }
     /* 방금 고친 내용을 올리는 중이면, 낡은 서버 값으로 덮어쓰지 않게 이번 확인은 건너뛴다 */
     if (state.pushTimer || state.pushInFlight) return Promise.resolve({ skipped: 'pushing' });
-    var p = cloudRequest('GET', 'roster/meta').then(function (meta) {
+    var p = cloudRequest('GET', rosterRoot() + '/meta').then(function (meta) {
       state.lastSyncAt = Date.now();
       if (!meta) {
         /* 서버가 비어 있음 → 관리자 기기에서만 최초 1회 올린다 */
@@ -1161,6 +1257,7 @@
       var metaRev = (meta && meta.rev) || '';
       var forceFull = (reason === 'manual') || localDataMissing();
       if (!forceFull && metaRev && metaRev === state.lastRev) {
+        if (!Object.keys(state.etags || {}).length) loadEtags(metaRev);   /* v1.7.3 — 새로고침 뒤 ETag 복원 */
         if (meta.splash_rev && meta.splash_rev !== lsGet(SPLASH_REV_KEY)) fetchSplash();
         setSyncState('ok');
         return pullWantedOnly();   /* v1.6.9 — 팀원 원티드 저장은 rev 를 올리지 않으므로 wanted 만 가볍게 확인 */
@@ -1178,7 +1275,7 @@
 
   /* v1.6.9 — /roster/wanted 만 따로 확인(팀원이 저장한 원티드가 rev 변화 없이도 모두에게 반영되게) */
   function pullWantedOnly() {
-    return cloudRequest('GET', 'roster/wanted').catch(function () { return undefined; }).then(function (w) {
+    return cloudRequest('GET', rosterRoot() + '/wanted').catch(function () { return undefined; }).then(function (w) {
       if (w === undefined || w === null || typeof w !== 'object') return { unchanged: true };
       normWantedZones(w);   /* v1.7.2 — 가볍게 다시 읽은 wanted 의 layout.zones 도 '슬기' → '술기' */
       var t = JSON.stringify(w);
@@ -1245,7 +1342,7 @@
     if (!hasToken()) { updateSyncCard(); return; }
     try {
       var token = state.session.idToken;
-      var es = new EventSource(CLOUD_BASE + '/roster/meta/rev.json?auth=' + encodeURIComponent(token));
+      var es = new EventSource(CLOUD_BASE + '/' + rosterRoot() + '/meta/rev.json?auth=' + encodeURIComponent(token));
       state.sse = es;
       state.sseToken = token;
       es.onmessage = function (ev) {
@@ -2277,7 +2374,7 @@
     }
     store[month] = cur;
 
-    return cloudRequest('PATCH', 'roster/wanted', store).then(function () {
+    return cloudRequest('PATCH', rosterRoot() + '/wanted', store).then(function () {
       lsSet(DATA_PREFIX + 'wanted', JSON.stringify(store));
       state.lastSyncAt = Date.now();
       setSyncState('ok');
@@ -2469,6 +2566,7 @@
 
   function updateSyncCard() {
     try {
+      refreshModeUi();
       /* 로그인 상태일 때만 카드 안 로그아웃 버튼을 보여 준다 */
       var outBtn = document.getElementById('rosterSyncLogoutBtn');
       if (outBtn) {
@@ -2505,6 +2603,7 @@
   var syncStateError = '';
   function syncStateText() {
     if (syncState === 'ok') return '✅ 최신 상태';
+    if (syncState === 'conflict') return '⚠ 다른 기기에서 먼저 수정됨 · 새로고침 후 다시 저장';
     if (syncState === 'fail') return '⚠️ 연결 실패 — 연결되면 자동으로 다시 시도합니다';
     if (syncState === 'signedout') return '🔒 로그인하면 팀 근무표가 동기화됩니다';
     return '준비 중';
@@ -2577,6 +2676,7 @@
       refreshAlarmNativeStatus();
       scheduleAlarmSync(500);
       injectMigrationNotice();
+      injectModeUi();
       updateSyncCard();
       var rb = document.getElementById('refreshUsersBtn');
       if (rb) {
@@ -2588,6 +2688,108 @@
       if (typeof window.applyAdminVisibility === 'function') window.applyAdminVisibility();
     } catch (e) {}
   }
+
+
+  /* =====================================================================
+   * v1.7.3 — 전역 서버 모드 UI: 상단 관리자 전용 전환 버튼 · 🧪 테스트 모드 노란 배너 · 412 충돌 알림
+   * =================================================================== */
+  var modeUiBound = false;
+  function injectModeUi() {
+    try {
+      if (!document.body || document.getElementById('rosterModeBar')) return;
+      var topbar = document.querySelector('.topbar');
+      if (!topbar) return;
+      var css = [
+        '.mode-top-row{display:flex;justify-content:flex-end;align-items:center;gap:6px;max-width:1360px;margin:6px auto 0;}',
+        '.mode-top-btn{border:1px solid rgba(255,255,255,.34);background:rgba(255,255,255,.10);color:#f8fafc;padding:4px 9px;border-radius:8px;font-size:11.5px;font-weight:800;cursor:pointer;white-space:nowrap;}',
+        '.mode-top-btn.staging{background:#fde68a;color:#78350f;border-color:#f59e0b;}',
+        '#rosterStagingBanner{display:flex;flex-wrap:wrap;align-items:center;gap:6px;justify-content:space-between;margin:0 0 10px;padding:8px 12px;border-radius:10px;background:#fde68a;color:#78350f;font-weight:800;font-size:12.5px;line-height:1.35;border:1px solid #f59e0b;max-width:100%;box-sizing:border-box;}',
+        '#rosterStagingBanner.hidden{display:none;}',
+        '#rosterStagingBanner button{border:1px solid #b45309;background:#fff7db;color:#78350f;border-radius:8px;padding:4px 9px;font-size:11.5px;font-weight:800;cursor:pointer;white-space:nowrap;}',
+        '#rosterConflictBanner{display:flex;flex-wrap:wrap;align-items:center;gap:6px;justify-content:space-between;padding:8px 12px;border-radius:10px;background:#fee2e2;border:1px solid #ef4444;color:#7f1d1d;font-weight:800;font-size:12.5px;line-height:1.35;margin:0 0 8px;}',
+        '#rosterConflictBanner.hidden{display:none;}',
+        '#rosterConflictBanner button{border:1px solid #b91c1c;background:#fff;color:#7f1d1d;border-radius:8px;padding:4px 9px;font-size:11.5px;font-weight:800;cursor:pointer;white-space:nowrap;}'
+      ].join('\n');
+      var st = document.createElement('style'); st.id = 'roster-mode-style'; st.textContent = css;
+      (document.head || document.documentElement).appendChild(st);
+
+      var row = document.createElement('div');
+      row.className = 'mode-top-row'; row.id = 'rosterModeBar';
+      row.innerHTML = '<button type="button" class="mode-top-btn" id="rosterModeToggleBtn"></button>';
+      topbar.insertBefore(row, topbar.firstChild);
+
+      var banner = document.createElement('div');
+      banner.id = 'rosterStagingBanner'; banner.className = 'hidden'; banner.setAttribute('role', 'status');
+      banner.innerHTML = '<span id="rosterStagingBannerText">🧪 테스트 모드 — 모든 화면이 테스트 서버 (/roster_staging/) 를 보고 저장해요</span>' +
+        '<button type="button" id="rosterStagingBackBtn">🟢 실서버로 돌아가기</button>';
+      topbar.insertBefore(banner, topbar.firstChild);
+
+      var cb = document.createElement('div');
+      cb.id = 'rosterConflictBanner'; cb.className = 'hidden'; cb.setAttribute('role', 'alert');
+      cb.innerHTML = '<span id="rosterConflictText">⚠ 다른 기기에서 먼저 수정됨 · 새로고침 후 다시 저장</span>' +
+        '<button type="button" id="rosterConflictReloadBtn">🔄 새로고침</button>';
+      var main = document.querySelector('.main');
+      if (main) main.insertBefore(cb, main.firstChild);
+      else topbar.insertBefore(cb, topbar.firstChild);
+
+      if (!modeUiBound) {
+        modeUiBound = true;
+        document.addEventListener('click', function (ev) {
+          var t = ev.target;
+          if (!t || !t.id) return;
+          if (t.id === 'rosterModeToggleBtn') setServerMode(effectiveMode() === 'staging' ? 'live' : 'staging');
+          else if (t.id === 'rosterStagingBackBtn') setServerMode('live');
+          else if (t.id === 'rosterConflictReloadBtn') { try { lsRemove(revKeyForMode()); lsRemove('roster_cloud_etags_' + effectiveMode()); } catch (e) {} try { location.reload(); } catch (e) {} }
+        });
+      }
+      refreshModeUi();
+    } catch (e) {}
+  }
+  function refreshModeUi() {
+    try {
+      var admin = hasWriteRight();
+      var mode = effectiveMode();
+      var staging = mode === 'staging';
+      var btn = document.getElementById('rosterModeToggleBtn');
+      if (btn) {
+        if (!admin) { btn.classList.add('hidden'); btn.setAttribute('aria-hidden', 'true'); }
+        else {
+          btn.classList.remove('hidden'); btn.removeAttribute('aria-hidden');
+          btn.textContent = staging ? '🟢 실서버로 전환' : '🧪 테스트 서버로 전환';
+          btn.classList.toggle('staging', staging);
+          btn.setAttribute('data-mode', mode);
+          btn.title = staging ? '실서버 /roster/ 로 돌아가기' : '관리자 테스트 서버 /roster_staging/ 로 전환';
+        }
+      }
+      var bar = document.getElementById('rosterModeBar');
+      if (bar) bar.classList.toggle('hidden', !admin);
+      var banner = document.getElementById('rosterStagingBanner');
+      if (banner) {
+        banner.classList.toggle('hidden', !(admin && staging));
+        var bt = document.getElementById('rosterStagingBannerText');
+        if (bt) bt.textContent = '🧪 테스트 모드 — 모든 화면이 테스트 서버 (/roster_staging/) 를 보고 저장해요 · 실제 근무표는 바뀌지 않아요';
+      }
+      var cb = document.getElementById('rosterConflictBanner');
+      if (cb) cb.classList.toggle('hidden', !state.conflict);
+      var live = !staging;
+      var notice = live
+        ? '⚠ 원티드 설정·신청은 실제 근무표에 저장돼요 (자동 편성만 테스트 서버 분리)'
+        : '🧪 테스트 서버(/roster_staging/)에 저장돼요 — 실제 근무표는 바뀌지 않아요';
+      ['wantedSaveNotice', 'wantedAdminSaveNotice'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) el.textContent = notice;
+      });
+    } catch (e) {}
+  }
+  try {
+    window.__rosterMode = {
+      get: function () { return effectiveMode(); },
+      stored: modeStored,
+      set: setServerMode,
+      isStaging: function () { return effectiveMode() === 'staging'; },
+      root: rosterRoot
+    };
+  } catch (e) {}
 
   /* v1.3 계정(토큰 없음)으로 들어온 기기 — 한 번만 다시 로그인하면 자동 이전된다고 알린다 */
   function injectMigrationNotice() {
@@ -3294,6 +3496,8 @@
     if (s) {
       state.session = s;
       mirrorRoleToSessionStorage();
+      state.lastRev = lsGet(revKeyForMode()) || '';   /* v1.7.3 — 모드별 마지막 rev */
+      loadEtags(state.lastRev);
       if (s.idToken) {
         syncMyMemberFromUser(s.name, s.emp_no);
         if (!lsGet(SERVER_TIME_KEY)) { try { noteServerTimeFromToken(s.idToken); } catch (e) {} }
@@ -3313,11 +3517,13 @@
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', function () {
       ensureDomPatches();
+      injectModeUi();
       updateSyncCard();
       showWelcomeIfAny();
     });
   } else {
     ensureDomPatches();
+    injectModeUi();
     showWelcomeIfAny();
   }
 
@@ -3343,7 +3549,20 @@
   try {
     window.__rosterCloud = {
       base: CLOUD_BASE,
-      request: cloudRequest,   /* (method, path, body, query) → Promise<data> · ?auth=idToken 자동·만료 시 갱신 1회 */
+      request: cloudRequest,   /* (method, path, body, query[, opts]) → Promise<data> · ?auth=idToken 자동·만료 시 갱신 1회 */
+      getEtag: cloudGetEtag,   /* v1.7.3 — { data, etag } */
+      setEtag: function (child, etag) { if (child && etag) { state.etags = state.etags || {}; state.etags[child] = etag; } },
+      lastEtag: function () { return lastResponseEtag; },
+      mode: function () { return effectiveMode(); },
+      root: rosterRoot,
+      refreshEtags: function (rootArg) {
+        var root = rootArg || rosterRoot();
+        var names = ['members', 'shifts', 'rules', 'ots', 'sharedPrefs', 'layout', 'wanted', 'roster_locks'];
+        return Promise.all(names.map(function (nm) {
+          return cloudGetEtag(root + '/' + nm).then(function (r) { if (state.etags) state.etags[nm] = r.etag || ''; }, function () {});
+        })).then(function () { saveEtags(state.lastRev); });
+      },
+      reload: function () { try { location.reload(); } catch (e) {} },
       token: function () { return ensureToken(false); },
       session: function () {
         var s = state.session;

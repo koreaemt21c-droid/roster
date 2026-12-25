@@ -1188,7 +1188,7 @@
           <div class="card-desc" id="rosterHint">칸을 누르면 근무와 시간외근무(예: 15분·1시간 30분)를 함께 입력할 수 있어요.</div>
         </div>
         <div class="btn-row">
-          <button class="btn btn-sm admin-only hidden" id="toggleMonthLockBtn" aria-pressed="false">🔓 이 달 잠금</button>
+          <button class="btn btn-sm owner-only hidden" id="toggleMonthLockBtn" aria-pressed="false">🔓 이 달 잠금</button>
           <button class="btn btn-sm admin-only hidden" id="uploadExcelBtn">📤 엑셀 업로드</button>
           <input type="file" id="excelUploadInput" accept=".xlsx,.csv" class="hidden">
           <button class="btn btn-sm" id="toggleCycleBtn">1일~말일</button>
@@ -1373,7 +1373,7 @@
       <div id="settingsCopyright" class="copyright-notice" role="note">
         <div>© 2026 최명재. All rights reserved.</div>
         <div>본 앱의 화면 구성·계산 규칙·기능의 무단 복제 및 외부 배포를 금합니다. (서울대학교병원 응급의학과 응급구조사 내부 업무용)</div>
-        <div class="app-version-line">앱 버전 <span id="settingsAppVersion" class="app-version-label">v1.7.2-pwa-1</span></div>
+        <div class="app-version-line">앱 버전 <span id="settingsAppVersion" class="app-version-label">v1.7.3</span></div>
       </div>
     </section>
 
@@ -1492,7 +1492,7 @@
     <footer id="mainCopyright" class="copyright-notice" role="note">
       <div>© 2026 최명재. All rights reserved.</div>
       <div>본 앱의 화면 구성·계산 규칙·기능의 무단 복제 및 외부 배포를 금합니다. (서울대학교병원 응급의학과 응급구조사 내부 업무용)</div>
-      <div class="app-version-line">앱 버전 <span id="mainAppVersion" class="app-version-label">v1.7.2-pwa-1</span></div>
+      <div class="app-version-line">앱 버전 <span id="mainAppVersion" class="app-version-label">v1.7.3</span></div>
     </footer>
   </main>
 
@@ -1684,7 +1684,7 @@
         <!-- ===== 제3권 · 안전 연동 ===== -->
         <section class="help-pane" data-help-pane="book3" hidden>
           <div class="help-item"><h4>🧪 테스트 ↔ 🟢 실서버</h4><ul>
-            <li>🧪 테스트 서버(노랑 · 기본) <code>/roster_staging/</code> — 연습·검증용. 🟢 실서버(초록) <code>/roster/</code> — APK·PWA 가 쓰는 실제 근무표.</li>
+            <li>🟢 실서버(기본) <code>/roster/</code> — APK·PWA 가 쓰는 실제 근무표. 🧪 테스트 서버(관리자만 전환) <code>/roster_staging/</code> — 연습·검증용. 관리자가 상단 [🧪 테스트 서버로 전환]을 누르면 원티드·근무표·자동 편성까지 모든 화면이 테스트 서버를 보고, 상단에 노란 🧪 테스트 모드 배너가 떠요.</li>
             <li>모드를 바꾸면 미리보기·불러온 데이터가 초기화됩니다. 실서버 쓰기는 🟢 모드 + 확인 모달 없이는 할 수 없습니다.</li>
             <li>📋 실서버 → 테스트 새로 복사: 실서버는 읽기만 하고 테스트로 복사합니다.</li>
           </ul></div>
@@ -2112,12 +2112,52 @@
   function monthLockMessage(ym) {
     return `🔒 ${ym} 근무표는 잠겨 있어요. 관리자가 잠금을 해제하면 수정할 수 있어요.`;
   }
+  /* v1.7.3 — 잠긴 달 A안: 저장 직전마다 roster_locks/<month> 최신값을 강제 재조회해 잠겨 있으면 저장을 막는다. */
+  async function fetchFreshMonthLock(ym) {
+    try {
+      const rc = window.__rosterCloud;
+      if (!rc || typeof rc.request !== 'function' || !ym) return null;
+      const root = (window.__rosterMode && typeof window.__rosterMode.root === 'function') ? window.__rosterMode.root() : 'roster';
+      /* roster_locks 전체 노드를 ETag 와 함께 읽고 그 달 값을 고른다(ETag 는 PATCH roster_locks 의 If-Match 기준) */
+      let fresh = null;
+      if (typeof rc.getEtag === 'function') {
+        const r = await rc.getEtag(root + '/roster_locks');
+        const allLocks = r && r.data;
+        fresh = (allLocks && typeof allLocks === 'object') ? (allLocks[String(ym)] || { locked: false }) : null;
+        if (r && r.etag && typeof rc.setEtag === 'function') rc.setEtag('roster_locks', r.etag);
+      } else {
+        fresh = await rc.request('GET', root + '/roster_locks/' + encodeURIComponent(String(ym)));
+      }
+      const locks = getMonthLocks();
+      const cur = locks[String(ym)] || {};
+      const lockedNow = !!(fresh && typeof fresh === 'object' && fresh.locked === true);
+      if (!!cur.locked !== lockedNow) {
+        locks[String(ym)] = Object.assign({}, cur, (fresh && typeof fresh === 'object') ? fresh : { locked: false });
+        /* 서버에서 받은 잠금 상태를 로컬 캐시에만 조용히 반영(다시 서버로 올리지 않는다) */
+        const raw = JSON.stringify(locks);
+        if (rc.cacheSet) rc.cacheSet(MONTH_LOCKS_KEY, raw);
+        else { try { localStorage.setItem(MONTH_LOCKS_KEY, raw); } catch (e) {} }
+        renderAll(false);
+      }
+      return lockedNow;
+    } catch (e) { return null; }
+  }
+  async function ensureMonthUnlockedFresh(ym) {
+    if (!ym) return true;
+    const fresh = await fetchFreshMonthLock(ym);
+    const locked = (fresh === null || fresh === undefined) ? isMonthLocked(ym) : fresh === true;
+    if (locked) {
+      showToast(`🔒 ${ym} 근무표가 잠겨 있어요 (서버 최신 잠금 확인) — 대표 관리자가 잠금을 해제하면 수정할 수 있어요.`);
+      return false;
+    }
+    return true;
+  }
   function monthLockActorName() {
     if (currentAuthUser && currentAuthUser.name) return currentAuthUser.name;
     return isOwner ? '대표 관리자' : '관리자';
   }
   function setMonthLock(ym, locked) {
-    if (!isAdmin) { showToast('지정된 관리자만 근무표 잠금을 바꿀 수 있어요'); return false; }
+    if (!isOwner) { showToast('월별 근무표 잠금·해제는 대표 관리자만 할 수 있어요'); return false; }
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(String(ym || ''))) return false;
     const locks = getMonthLocks();
     locks[ym] = { locked: !!locked, updatedAt: new Date().toISOString(), updatedBy: monthLockActorName() };
@@ -2143,7 +2183,7 @@
   }
   let monthLockPending = null; // { ym, locked }
   function openMonthLockConfirm() {
-    if (!isAdmin) return;
+    if (!isOwner) { showToast('월별 근무표 잠금·해제는 대표 관리자만 할 수 있어요'); return; }
     const mk = monthKey(currentYear, currentMonth);
     const next = !isMonthLocked(mk);
     monthLockPending = { ym: mk, locked: next };
@@ -2161,10 +2201,17 @@
     monthLockPending = null;
     document.getElementById('monthLockConfirmSheet').classList.remove('open');
   }
-  function confirmMonthLockAction() {
-    if (!isAdmin || !monthLockPending) { closeMonthLockConfirm(); return; }
+  async function confirmMonthLockAction() {
+    if (!isOwner || !monthLockPending) { if (!isOwner) showToast('월별 근무표 잠금·해제는 대표 관리자만 할 수 있어요'); closeMonthLockConfirm(); return; }
     const pending = monthLockPending;
     closeMonthLockConfirm();
+    /* v1.7.3 — 바꾸기 직전 최신 잠금 상태를 서버에서 다시 확인한다 */
+    try {
+      const fresh = await fetchFreshMonthLock(pending.ym);
+      if (fresh === null) {
+        /* 확인 실패(오프라인 등)에는 기존 값 기준으로 진행 */
+      }
+    } catch (e) {}
     if (setMonthLock(pending.ym, pending.locked)) {
       showToast(pending.locked ? `🔒 ${pending.ym} 근무표를 잠갔어요` : `🔓 ${pending.ym} 근무표 잠금을 해제했어요`);
     }
@@ -2576,7 +2623,7 @@
       btn.className = 'brush-chip';
       btn.textContent = r.code;
       applyChipStyle(btn, r);
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', async () => {
         if (!selectedCell) {
           showToast('먼저 표에서 날짜 칸을 눌러 선택해 주세요');
           return;
@@ -2590,6 +2637,7 @@
         if (periodDates.some(pd => pd.dateStr === nextStr)) {
           selectedCell = { memberId: curMemberId, dateStr: nextStr };
         }
+        if (!(await ensureMonthUnlockedFresh(curDateStr.slice(0, 7)))) { renderAll(false); return; }
         setCellShift(curMemberId, curDateStr, r.code);
       });
       bar.appendChild(btn);
@@ -2597,11 +2645,12 @@
     const eraseBtn = document.createElement('button');
     eraseBtn.className = 'brush-chip';
     eraseBtn.textContent = '지우기';
-    eraseBtn.addEventListener('click', () => {
+    eraseBtn.addEventListener('click', async () => {
       if (!selectedCell) {
         showToast('먼저 표에서 날짜 칸을 눌러 선택해 주세요');
         return;
       }
+      if (!(await ensureMonthUnlockedFresh(selectedCell.dateStr.slice(0, 7)))) { renderAll(false); return; }
       setCellShift(selectedCell.memberId, selectedCell.dateStr, '');
     });
     bar.appendChild(eraseBtn);
@@ -2673,18 +2722,25 @@
           td.appendChild(ob);
         }
 
-        td.addEventListener('click', () => {
+        td.addEventListener('click', async () => {
           const cellMk = pd.dateStr.slice(0, 7);
-          if (isMonthLocked(cellMk)) { showToast(monthLockMessage(cellMk)); return; }
           if (!isAdmin) {
+            if (isMonthLocked(cellMk)) { showToast(monthLockMessage(cellMk)); return; }
             showToast('지정된 관리자만 근무를 입력·수정할 수 있어요');
+            return;
+          }
+          /* v1.7.3 — 칸을 누르는 순간에도 서버 최신 잠금을 다시 확인(로컬 캐시가 오래됐을 수 있다) */
+          const fresh = await fetchFreshMonthLock(cellMk);
+          const lockedNow = (fresh === null || fresh === undefined) ? isMonthLocked(cellMk) : fresh === true;
+          if (lockedNow) {
+            showToast(fresh === null ? monthLockMessage(cellMk) : `🔒 ${cellMk} 근무표가 잠겨 있어요 (서버 최신 잠금 확인) — 대표 관리자가 잠금을 해제하면 수정할 수 있어요.`);
             return;
           }
           if (paintMode) {
             selectedCell = { memberId: m.id, dateStr: pd.dateStr };
             renderAll(false);
           } else {
-            openPicker(m, pd.dateStr);
+            openPickerNow(m, pd.dateStr);
           }
         });
         tr.appendChild(td);
@@ -3228,9 +3284,10 @@
     members.forEach((m, idx) => {
       const row = document.createElement('div'); row.className = 'member-row';
       const zInp = document.createElement('input'); zInp.className = 'input'; zInp.value = m.zone || ''; zInp.placeholder = '구역';
-      zInp.addEventListener('change', () => {
+      zInp.addEventListener('change', async () => {
         const lockMk = monthKey(currentYear, currentMonth);
         if (isMonthLocked(lockMk)) { showToast(monthLockMessage(lockMk)); renderAll(); return; }
+        if (!(await ensureMonthUnlockedFresh(lockMk))) { renderAll(false); return; }
         const z = zInp.value.trim();
         const next = getMembers();
         const target = next.find(x => x.id === m.id);
@@ -3333,6 +3390,21 @@
     return true;
   }
 
+  /* v1.7.3 — 알림·설정의 근무 시각(D·E·N·9A·10A·11A·12P) → 자동 편성 ⚙ 규칙 기본 shiftTimes 로 동기화 */
+  const SCHED_TIME_KEY_BY_CODE = { 'D': 'D', 'E': 'E', 'N': 'N', '9A': '9', '10A': '10', '11A': '11', '12P': '12' };
+  const SCHED_SHIFT_TIMES_KEY = 'roster_sched_shift_times_v1';
+  function shiftTimesFromRules(list) {
+    const out = {};
+    (list || []).forEach(r => {
+      const k = r && SCHED_TIME_KEY_BY_CODE[r.code];
+      if (k && r.start && r.end) out[k] = [String(r.start), String(r.end)];
+    });
+    return out;
+  }
+  try {
+    window.__getCalcShiftTimes = function () { return shiftTimesFromRules(getRules()); };
+  } catch (e) {}
+
   function saveAndLockRules() {
     if (!isAdmin || rulesLocked) return false;
     const toSave = rulesDraft ? JSON.parse(JSON.stringify(rulesDraft)) : JSON.parse(JSON.stringify(getRules()));
@@ -3340,7 +3412,13 @@
     rulesLocked = true;
     rulesDraft = null;
     renderAll(true);
-    showToast('시간 계산 규칙을 저장하고 다시 잠갔어요');
+    /* v1.7.3 — 자동 편성 SC.rules.shiftTimes 기본값에도 자동 반영 */
+    const st = shiftTimesFromRules(toSave);
+    if (Object.keys(st).length) {
+      try { localStorage.setItem(SCHED_SHIFT_TIMES_KEY, JSON.stringify(st)); } catch (e) {}
+      try { if (typeof window.__schedApplyShiftTimeDefaults === 'function') window.__schedApplyShiftTimeDefaults(st); } catch (e) {}
+    }
+    showToast('시간 계산 규칙을 저장하고 다시 잠갔어요 — 자동 편성 기본 시각에도 반영했어요');
     return true;
   }
 
@@ -3619,7 +3697,18 @@
     return parsed;
   }
 
-  function openPicker(member, dateStr) {
+  /* v1.7.3 — 열기 직전에도 서버 최신 잠금을 다시 확인한다(서버 최신값이 로컬 캐시보다 우선) */
+  async function openPicker(member, dateStr) {
+    const cellMk = String(dateStr || '').slice(0, 7);
+    const fresh = await fetchFreshMonthLock(cellMk);
+    const locked = (fresh === null || fresh === undefined) ? isMonthLocked(cellMk) : fresh === true;
+    if (locked) {
+      showToast(fresh === null ? monthLockMessage(cellMk) : `🔒 ${cellMk} 근무표가 잠겨 있어요 (서버 최신 잠금 확인) — 대표 관리자가 잠금을 해제하면 수정할 수 있어요.`);
+      return;
+    }
+    openPickerNow(member, dateStr);
+  }
+  function openPickerNow(member, dateStr) {
     const cellMk = String(dateStr || '').slice(0, 7);
     if (isMonthLocked(cellMk)) { showToast(monthLockMessage(cellMk)); return; }
     pickerTarget = { memberId: member.id, dateStr };
@@ -3664,7 +3753,7 @@
             ? `돌봄+무급 ${lim.careUsed}/${lim.careLimit}`
             : (r.hours > 0 ? `${r.hours}h` : '휴무');
       btn.append(t, s);
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', async () => {
         if (isRioBlocked) {
           showToast(`누적 나이트(N) 20개 이상일 때만 리오 사용 가능 (현재 잔여 ${nr.netN}개)`);
           return;
@@ -3680,6 +3769,7 @@
           otParsed = parseOvertimeInput(otH);
           if (!otParsed.ok) { showToast(otParsed.message); return; }   // v1.6.13 — 음수·비숫자는 저장하지 않는다
         }
+        if (!(await ensureMonthUnlockedFresh(cellMk))) { closePicker(); return; }   /* v1.7.3 — 저장 직전 최신 잠금 */
         setCellShift(member.id, dateStr, r.code);
         if (otParsed) setCellOvertime(member.id, dateStr, otH, otN);
         closePicker();
@@ -5734,10 +5824,11 @@
     renderAll(false);
     showToast('구역 확정을 해제했어요. 구역을 다시 수정할 수 있어요');
   });
-  document.getElementById('clearCellBtn').addEventListener('click', () => {
+  document.getElementById('clearCellBtn').addEventListener('click', async () => {
     if (pickerTarget) {
       const cellMk = String(pickerTarget.dateStr || '').slice(0, 7);
       if (isMonthLocked(cellMk)) { showToast(monthLockMessage(cellMk)); closePicker(); return; }
+      if (!(await ensureMonthUnlockedFresh(cellMk))) { closePicker(); return; }
       setCellShift(pickerTarget.memberId, pickerTarget.dateStr, '');
       setCellOvertime(pickerTarget.memberId, pickerTarget.dateStr, 0, '');
       closePicker();
@@ -5769,8 +5860,10 @@
     });
   });
   document.getElementById('pickerOtHours').addEventListener('input', updatePickerOtHint);
-  document.getElementById('saveOtOnlyBtn').addEventListener('click', () => {
+  document.getElementById('saveOtOnlyBtn').addEventListener('click', async () => {
     if (!pickerTarget) return;
+    const cellMk = String(pickerTarget.dateStr || '').slice(0, 7);
+    if (!(await ensureMonthUnlockedFresh(cellMk))) { closePicker(); return; }
     const res = setCellOvertime(pickerTarget.memberId, pickerTarget.dateStr, document.getElementById('pickerOtHours').value, document.getElementById('pickerOtNote').value);
     if (!res || res.ok === false) { showToast((res && res.message) || '시간외 시간은 0 이상의 숫자로 입력해 주세요'); return; }
     closePicker();
@@ -6099,7 +6192,7 @@
     if (e.target.id === 'clearConfirmSheet') closeClearSheet();
   });
 
-  document.getElementById('confirmClearBtn').addEventListener('click', () => {
+  document.getElementById('confirmClearBtn').addEventListener('click', async () => {
     if (!isAdmin) {
       showToast('지정된 관리자만 근무를 지울 수 있어요');
       closeClearSheet();
@@ -6107,6 +6200,7 @@
     }
     const lockMk = monthKey(currentYear, currentMonth);
     if (isMonthLocked(lockMk)) { showToast(monthLockMessage(lockMk)); closeClearSheet(); return; }
+    if (!(await ensureMonthUnlockedFresh(lockMk))) { closeClearSheet(); return; }
     const members = getMembers();
     const prefs = getPrefs();
     const periodDates = getPeriodDates(currentYear, currentMonth, prefs.cycleFromPrev26);
@@ -6129,6 +6223,8 @@
   document.getElementById('excelUploadInput').addEventListener('change', async e => {
     const file = e.target.files && e.target.files[0];
     if (!file) return;
+    const upLockMk = monthKey(currentYear, currentMonth);
+    if (!(await ensureMonthUnlockedFresh(upLockMk))) { e.target.value = ''; return; }
     if (file.name.toLowerCase().endsWith('.csv')) {
       const text = await file.text();
       importParsedRows(parseCsvText(text));
