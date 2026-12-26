@@ -144,7 +144,7 @@
 (function () {
   'use strict';
 
-  var APP_VERSION = '1.7.8-pwa-1';
+  var APP_VERSION = '1.7.9-pwa-1';
   var registerInFlight = {};   /* 가입 요청이 진행 중인 uid — 중복 클릭으로 두 번째 요청이 끼어들지 못하게 막는다(v1.6.6) */
   var CLOUD_BASE = 'https://snuh-ems-roster-default-rtdb.asia-southeast1.firebasedatabase.app';
   var PROJECT_ID = 'snuh-ems-roster';
@@ -2577,39 +2577,58 @@
     } catch (e) {}
   }
 
+  /* v1.7.9 — 알림 · 설정에는 '👤 내 계정 · 로그아웃' 카드(모든 팀원)만 두고,
+     '☁️ 클라우드 동기화 · [지금 동기화]' 카드는 🛡 관리자 전용 → [시간 규칙] 탭 아래로 이동(관리자만). */
   function injectSyncCard() {
     try {
       var tab = document.getElementById('tab-alerts');
-      if (!tab || document.getElementById('rosterSyncCard')) return;
-      var card = document.createElement('div');
-      card.className = 'card';
-      card.id = 'rosterSyncCard';
-      card.innerHTML =
-        '<div class="card-head"><div>' +
-        '<div class="card-title">☁️ 클라우드 동기화 · 내 계정</div>' +
-        '<div class="card-desc">팀 근무표는 Firebase에 저장되어 팀원 모두의 폰에 실시간으로 반영됩니다. 개인 설정(내 이름·알림 시각)은 이 폰에만 저장됩니다.</div>' +
-        '</div><button class="btn btn-sm btn-primary" id="rosterSyncNowBtn">지금 동기화</button></div>' +
-        '<div id="rosterSyncBody"></div>';
-      tab.insertBefore(card, tab.firstChild);
-      var btn = document.getElementById('rosterSyncNowBtn');
-      if (btn) {
-        btn.addEventListener('click', function () {
-          syncNow('manual');
-          refreshSessionFromCloud().then(function () { rerender(); });
-          toast('클라우드와 맞추는 중이에요');
-        });
+      if (tab && !document.getElementById('rosterAccountCard')) {
+        var acct = document.createElement('div');
+        acct.className = 'card';
+        acct.id = 'rosterAccountCard';
+        acct.innerHTML =
+          '<div class="card-head"><div>' +
+          '<div class="card-title">👤 내 계정 · 로그아웃</div>' +
+          '<div class="card-desc">지금 로그인한 계정입니다. 로그아웃하면 로그인 화면으로 돌아갑니다.</div>' +
+          '</div></div>' +
+          '<div id="rosterAccountBody"></div>';
+        tab.insertBefore(acct, tab.firstChild);
+        /* 어느 탭에서든 바로 로그아웃할 수 있게 계정 카드 안에도 둔다(v1.4.1) */
+        var foot = document.createElement('div');
+        foot.id = 'rosterSyncFoot';
+        var outBtn = document.createElement('button');
+        outBtn.type = 'button';
+        outBtn.id = 'rosterSyncLogoutBtn';
+        outBtn.className = 'btn btn-sm';
+        outBtn.textContent = '로그아웃';
+        outBtn.addEventListener('click', function () { logoutFromCard(); });
+        foot.appendChild(outBtn);
+        acct.appendChild(foot);
       }
-      /* 어느 탭에서든 바로 로그아웃할 수 있게 계정 카드 안에도 둔다(v1.4.1) */
-      var foot = document.createElement('div');
-      foot.id = 'rosterSyncFoot';
-      var outBtn = document.createElement('button');
-      outBtn.type = 'button';
-      outBtn.id = 'rosterSyncLogoutBtn';
-      outBtn.className = 'btn btn-sm';
-      outBtn.textContent = '로그아웃';
-      outBtn.addEventListener('click', function () { logoutFromCard(); });
-      foot.appendChild(outBtn);
-      card.appendChild(foot);
+      var rulesPanel = document.getElementById('adminSub-rules');
+      if (rulesPanel && !document.getElementById('rosterSyncCard')) {
+        var card = document.createElement('div');
+        card.className = 'card admin-only hidden';
+        card.id = 'rosterSyncCard';
+        card.innerHTML =
+          '<div class="card-head"><div>' +
+          '<div class="card-title">☁️ 클라우드 동기화</div>' +
+          '<div class="card-desc">팀 근무표는 Firebase에 저장되어 팀원 모두의 폰에 실시간으로 반영됩니다. 개인 설정(내 이름·알림 시각)은 이 폰에만 저장됩니다.</div>' +
+          '</div><button class="btn btn-sm btn-primary" id="rosterSyncNowBtn">지금 동기화</button></div>' +
+          '<div id="rosterSyncBody"></div>';
+        /* 🛡 관리자 전용 → [시간 규칙] 탭의 규칙 카드 바로 아래에 둔다 */
+        var rulesCard = document.getElementById('rulesCard');
+        if (rulesCard && rulesCard.parentNode === rulesPanel) rulesCard.insertAdjacentElement('afterend', card);
+        else rulesPanel.appendChild(card);
+        var btn = document.getElementById('rosterSyncNowBtn');
+        if (btn) {
+          btn.addEventListener('click', function () {
+            syncNow('manual');
+            refreshSessionFromCloud().then(function () { rerender(); });
+            toast('클라우드와 맞추는 중이에요');
+          });
+        }
+      }
       updateSyncCard();
     } catch (e) {}
   }
@@ -2640,14 +2659,12 @@
   function updateSyncCard() {
     try {
       refreshModeUi();
-      /* 로그인 상태일 때만 카드 안 로그아웃 버튼을 보여 준다 */
+      /* 로그인 상태일 때만 계정 카드 안 로그아웃 버튼을 보여 준다 */
       var outBtn = document.getElementById('rosterSyncLogoutBtn');
       if (outBtn) {
         if (state.session) outBtn.classList.remove('hidden');
         else outBtn.classList.add('hidden');
       }
-      var body = document.getElementById('rosterSyncBody');
-      if (!body) return;
       var s = state.session;
       var who = s
         ? (s.name + ' · ' + (s.is_owner ? '대표 관리자' : (s.is_admin ? '지정 관리자' : '일반 팀원(조회)')))
@@ -2659,9 +2676,16 @@
       var authTxt = hasToken()
         ? ('Firebase Auth 연결' + (state.session && state.session.authEmail ? ' (' + state.session.authEmail + ')' : ''))
         : (state.session ? '다시 로그인 필요 (v1.3 계정 이전)' : '로그인 전');
+      /* 👤 내 계정 · 로그아웃 카드 (알림 · 설정 · 모든 팀원) */
+      var acctBody = document.getElementById('rosterAccountBody');
+      if (acctBody) acctBody.innerHTML =
+        '<div class="sync-row"><span class="sync-key">내 계정</span><span>' + escapeText(who) + '</span></div>' +
+        '<div class="sync-row"><span class="sync-key">보안 인증</span><span>' + escapeText(authTxt) + '</span></div>';
+      /* ☁️ 클라우드 동기화 카드 (🛡 관리자 전용 → [시간 규칙] 아래) */
+      var body = document.getElementById('rosterSyncBody');
+      if (!body) return;
       body.innerHTML =
         '<div class="sync-row"><span class="sync-key">내 계정</span><span>' + escapeText(who) + '</span></div>' +
-        '<div class="sync-row"><span class="sync-key">보안 인증</span><span>' + escapeText(authTxt) + '</span></div>' +
         '<div class="sync-row"><span class="sync-key">동기화</span><span>' + escapeText(syncTxt) + ' · ' + escapeText(liveTxt) + '</span></div>' +
         '<div class="sync-row"><span class="sync-key">상태</span><span id="rosterSyncState">' + escapeText(syncStateText()) + '</span></div>';
     } catch (e) {}
@@ -3513,9 +3537,9 @@
       info.id = 'shiftAlarmNativeInfo';
       card.appendChild(info);
 
-      /* '☁️ 클라우드 동기화 · 내 계정' 바로 아래에 둔다 */
-      var syncCard = document.getElementById('rosterSyncCard');
-      if (syncCard && syncCard.parentNode === tab) tab.insertBefore(card, syncCard.nextSibling || null);
+      /* 👤 내 계정 · 로그아웃 카드 바로 아래에 둔다 */
+      var accountCard = document.getElementById('rosterAccountCard');
+      if (accountCard && accountCard.parentNode === tab) tab.insertBefore(card, accountCard.nextSibling || null);
       else tab.insertBefore(card, tab.firstChild);
 
       updateAlarmCard();

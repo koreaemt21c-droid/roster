@@ -171,7 +171,17 @@
     if (used) saveStaff(staff);
     return used;
   }
+  /* v1.7.9 — 🧪 테스트 서버(/roster_staging/) 격리 + 조건부 쓰기(If-Match).
+     · 경로는 앱 전역 모드의 루트(window.__rosterMode.root(): 실서버 roster · 테스트 roster_staging)를 쓴다.
+     · 먼저 X-Firebase-ETag:true 로 현재 ETag 를 받아 PUT + If-Match(+ X-Firebase-ETag:true) 로 보낸다.
+     · 다른 관리자가 먼저 저장해 412 가 오면 덮어쓰지 않고 멈춘다(memberMetaLastConflict = true → 화면에 안내). */
+  var memberMetaLastConflict = false;
+  function memberMetaRoot() {
+    try { if (window.__rosterMode && typeof window.__rosterMode.root === 'function') return window.__rosterMode.root(); } catch (e) {}
+    return FB_MODES[globalMode()];
+  }
   function pushMemberMeta() {
+    memberMetaLastConflict = false;
     if (!isAdmin()) return Promise.resolve(false);
     var staff = loadStaff(); var out = {};
     Object.keys(staff).forEach(function (k) {
@@ -185,7 +195,21 @@
       if (st.swapReqCount) rec.swapReqCount = parseInt(st.swapReqCount, 10) || 0;
       out[key] = rec;
     });
-    return req('PUT', 'roster/memberMeta', out).then(function () { return true; }, function () { return false; });
+    var c = cloud();
+    if (!c) return Promise.resolve(false);
+    var path = memberMetaRoot() + '/memberMeta';
+    function putWith(etag) {
+      var opts = { etag: true };
+      if (etag) opts.headers = { 'If-Match': etag };
+      return c.request('PUT', path, out, undefined, opts).then(function () { return true; }, function (e) {
+        if (e && Number(e.status) === 412) memberMetaLastConflict = true;
+        return false;
+      });
+    }
+    if (typeof c.getEtag !== 'function') return putWith('');
+    return c.getEtag(path).then(function (r) {
+      return putWith((r && r.etag) || '');
+    }, function () { return putWith(''); });
   }
 
   /* ---- JSON 내보내기 / 불러오기 (자동 편성 ⚙ 규칙 · 👥 직원 명단) ---- */
@@ -2205,7 +2229,7 @@
       toast('직원 명단(임용일·소아 자격)을 저장했어요', 2400);
       /* v1.7.2 — 관리자 저장 시 비공개 Firebase /roster/memberMeta 에도 공유 */
       pushMemberMeta().then(function (ok) {
-        if (note) note.textContent = ok ? ('저장됨 · ' + Object.keys(staff).length + '명 · Firebase /roster/memberMeta 공유') : ('저장됨 · ' + Object.keys(staff).length + '명 (이 기기에만 저장 — 공유 실패)');
+        if (note) note.textContent = ok ? ('저장됨 · ' + Object.keys(staff).length + '명 · Firebase /roster/memberMeta 공유') : ('저장됨 · ' + Object.keys(staff).length + '명 (이 기기에만 저장 — ' + (memberMetaLastConflict ? '다른 기기에서 먼저 수정됨 · 새로고침 후 다시 저장' : '공유 실패') + ')');
         if (ok) toast('직원 명단을 Firebase /roster/memberMeta 에 공유했어요', 2600);
       });
       if (SC.plan) renderStep2();
@@ -2377,7 +2401,7 @@
       var next = Object.assign({}, cur, { empNo: String(empNo || cur.empNo || ''), name: String(name || cur.name || ''), hireDate: String(hireDate || ''), aOk: (aOk === undefined ? (cur.aOk === true) : !!aOk), sonaOk: !!sonaOk });
       staff[key] = next;
       saveStaff(staff);
-      return pushMemberMeta().then(function (ok) { return { ok: true, shared: !!ok }; }, function () { return { ok: true, shared: false }; });
+      return pushMemberMeta().then(function (ok) { return { ok: true, shared: !!ok, conflict: !!memberMetaLastConflict }; }, function () { return { ok: true, shared: false, conflict: !!memberMetaLastConflict }; });
     },
     resetDefaults: function (empNo, name) {
       /* v1.7.7 — 신규 승인 · 휴직/구역대기에서 처음 등록되는 인원은 A구역 가능·소아 가능 둘 다 꺼짐(false/false)에서 시작 */

@@ -1065,6 +1065,13 @@
   .hub-fold > summary::-webkit-details-marker { display: none; }
   .hub-fold > summary .hub-block-title::before { content: '▸ '; font-size: 12px; color: var(--text-muted); }
   .hub-fold[open] > summary .hub-block-title::before { content: '▾ '; }
+  /* v1.7.9 — 알림 · 설정의 .ics 캘린더 등록 접힘(details) — 요약 1줄만 보이고 누르면 펼쳐진다 */
+  .ics-fold > summary { cursor: pointer; list-style: none; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+  .ics-fold > summary::-webkit-details-marker { display: none; }
+  .ics-fold > summary .ics-fold-lead::before { content: '▸ '; font-size: 12px; color: var(--text-muted); }
+  .ics-fold[open] > summary .ics-fold-lead::before { content: '▾ '; }
+  .ics-fold-hint { font-size: 12px; color: var(--text-muted); }
+  .ics-fold-body { margin-top: 10px; }
   /* v1.7.7 — [상세] 임용일 · A구역 가능 · 소아 가능 잠금 편집 */
   .user-detail-hint { font-size: 10.5px; font-weight: 600; color: var(--text-muted); margin-left: 2px; }
   .user-meta-editor { gap: 6px; }
@@ -1383,14 +1390,13 @@
     </section>
 
     <section id="tab-alerts" class="hidden" style="display:flex;flex-direction:column;gap:12px;">
-      <div class="card">
-        <div class="card-head">
-          <div>
-            <div class="card-title">🔔 근무 알림 등록 &amp; 공유 안내</div>
-            <div class="card-desc">내 근무 일정 알림과 팀원 공유 방법입니다.</div>
-          </div>
-        </div>
-        <div style="display:flex;flex-direction:column;gap:10px;">
+      <!-- v1.7.9 — 알림 · 설정은 '내 계정 · 로그아웃 + 내 근무 알람 + .ics 캘린더 등록(접힘)'만. 클라우드 동기화·첫 화면 설정은 🛡 관리자 전용 [시간 규칙] 아래로 이동 -->
+      <details class="card ics-fold" id="icsCard">
+        <summary class="ics-fold-summary">
+          <span class="card-title ics-fold-lead">📅 .ics 캘린더 등록</span>
+          <span class="ics-fold-hint">아이폰·캘린더 앱에 내 근무 알림 추가 — 눌러서 펼치기</span>
+        </summary>
+        <div class="ics-fold-body" style="display:flex;flex-direction:column;gap:10px;">
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;">
             <div class="field-box">
               <label>내 이름 (기본 달력/알림 기준)</label>
@@ -1427,26 +1433,7 @@
             • <strong>팀원 공유</strong>: 화면 우측 상단 <strong>⋯ &gt; 공유</strong>에서 팀원을 초대(함께 입력·수정)하거나 보기 전용 링크를 만들어 단톡방에 올릴 수 있습니다.
           </div>
         </div>
-      </div>
-
-      <div class="card owner-only hidden" id="splashManageCard">
-        <div class="card-head">
-          <div>
-            <div class="card-title">🖼️ 첫 화면(시작 이미지) 설정</div>
-            <div class="card-desc">앱을 처음 열 때 로그인 화면 위에 표시할 이미지를 올릴 수 있습니다.</div>
-          </div>
-        </div>
-        <div style="display:flex;flex-direction:column;gap:10px;">
-          <img id="splashPreviewImg" class="hidden" alt="등록된 첫 화면" style="width:100%;max-height:200px;object-fit:cover;border-radius:10px;border:1px solid var(--border);">
-          <div id="splashEmptyDesc" class="card-desc">현재 등록된 첫 화면 이미지가 없습니다. (로그인 화면에는 기본 첫 화면 이미지가 표시됩니다.)</div>
-          <div class="btn-row">
-            <button class="btn btn-primary btn-sm" id="uploadSplashBtn">📷 첫 화면 이미지 올리기</button>
-            <input type="file" id="splashFileInput" accept="image/*" class="hidden">
-            <button class="btn btn-sm" id="previewSplashBtn">👁️ 첫 화면 미리보기</button>
-            <button class="btn btn-danger btn-sm hidden" id="deleteSplashBtn">이미지 삭제</button>
-          </div>
-        </div>
-      </div>
+      </details>
 
       <div class="card member-only hidden" id="adminRequestCard">
         <div class="card-head">
@@ -1464,7 +1451,7 @@
       <div id="settingsCopyright" class="copyright-notice" role="note">
         <div>© 2026 최명재. All rights reserved.</div>
         <div>본 앱의 화면 구성·계산 규칙·기능의 무단 복제 및 외부 배포를 금합니다. (서울대학교병원 응급의학과 응급구조사 내부 업무용)</div>
-        <div class="app-version-line">앱 버전 <span id="settingsAppVersion" class="app-version-label">v1.7.8</span></div>
+        <div class="app-version-line">앱 버전 <span id="settingsAppVersion" class="app-version-label">v1.7.9</span></div>
       </div>
     </section>
 
@@ -1599,6 +1586,26 @@
         <div class="rules-grid rules-locked" id="rulesGrid"></div>
       </div>
 
+      <!-- v1.7.9 — 알림 · 설정에서 이동: 🖼️ 첫 화면(시작 이미지) 설정 (대표 관리자 전용 · 지정 관리자·팀원 숨김) -->
+      <div class="card owner-only hidden" id="splashManageCard">
+        <div class="card-head">
+          <div>
+            <div class="card-title">🖼️ 첫 화면(시작 이미지) 설정</div>
+            <div class="card-desc">앱을 처음 열 때 로그인 화면 위에 표시할 이미지를 올릴 수 있습니다.</div>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          <img id="splashPreviewImg" class="hidden" alt="등록된 첫 화면" style="width:100%;max-height:200px;object-fit:cover;border-radius:10px;border:1px solid var(--border);">
+          <div id="splashEmptyDesc" class="card-desc">현재 등록된 첫 화면 이미지가 없습니다. (로그인 화면에는 기본 첫 화면 이미지가 표시됩니다.)</div>
+          <div class="btn-row">
+            <button class="btn btn-primary btn-sm" id="uploadSplashBtn">📷 첫 화면 이미지 올리기</button>
+            <input type="file" id="splashFileInput" accept="image/*" class="hidden">
+            <button class="btn btn-sm" id="previewSplashBtn">👁️ 첫 화면 미리보기</button>
+            <button class="btn btn-danger btn-sm hidden" id="deleteSplashBtn">이미지 삭제</button>
+          </div>
+        </div>
+      </div>
+
       </div>
       <div class="admin-subpanel hidden" id="adminSub-sched">
         <div id="schedRoot"></div>
@@ -1608,7 +1615,7 @@
     <footer id="mainCopyright" class="copyright-notice" role="note">
       <div>© 2026 최명재. All rights reserved.</div>
       <div>본 앱의 화면 구성·계산 규칙·기능의 무단 복제 및 외부 배포를 금합니다. (서울대학교병원 응급의학과 응급구조사 내부 업무용)</div>
-      <div class="app-version-line">앱 버전 <span id="mainAppVersion" class="app-version-label">v1.7.8</span></div>
+      <div class="app-version-line">앱 버전 <span id="mainAppVersion" class="app-version-label">v1.7.9</span></div>
     </footer>
   </main>
 
@@ -1838,16 +1845,18 @@
             <li>🟢 실서버(/roster/)에 저장돼요 — 연습은 상단 [🧪 테스트 서버로 전환]을 눌러 주세요</li>
           </ul></div>
           <div class="help-item"><h4>🔔 알람 · 캘린더(.ics)</h4><ul class="help-routes">
-            <li><b>캘린더 알림</b> → 알림 · 설정 → [📅 내 근무 알림 캘린더(.ics) 다운] → 폰 캘린더로 열기 → 출근 전 알림 등록</li>
-            <li><b>알림 시각</b> → 알림 · 설정 → [알림 시각(출근 전)] → 30분 ~ 전날 밤 → .ics 다시 다운</li>
+            <li><b>캘린더 알림</b> → 알림 · 설정 → [📅 .ics 캘린더 등록] 펼치기 → [📅 내 근무 알림 캘린더(.ics) 다운] → 폰 캘린더로 열기</li>
+            <li><b>알림 시각</b> → 알림 · 설정 → [📅 .ics 캘린더 등록] 펼치기 → [알림 시각(출근 전)] → 30분 ~ 전날 밤 → .ics 다시 다운</li>
             <li><b>근무별 자동 알람</b> → 알림 · 설정 → [⏰ 근무별 자동 알람] → 코드별 시각 · 켬/끔 → [알람 끄기]까지 2.2초 주기</li>
             <li><b>Android 잠금화면</b> → APK → 앱이 꺼져 있어도 울림 (아이폰 PWA는 화면이 열려 있을 때만)</li>
           </ul></div>
           <div class="help-item"><h4>⚙️ 알림 · 설정 (내 기기)</h4><ul class="help-routes">
-            <li><b>내 이름</b> → 알림 · 설정 → [내 이름 (기본 달력/알림 기준)] → 선택</li>
-            <li><b>알림 시각</b> → 알림 · 설정 → [알림 시각(출근 전)] → 선택</li>
-            <li><b>첫 화면(시작 이미지)</b> → 대표 관리자만 → [📷 첫 화면 이미지 올리기]</li>
+            <li><b>내 계정 · 로그아웃</b> → 알림 · 설정 맨 위 [👤 내 계정 · 로그아웃] → [로그아웃]</li>
+            <li><b>내 이름</b> → 알림 · 설정 → [📅 .ics 캘린더 등록] 펼치기 → [내 이름 (기본 달력/알림 기준)] → 선택</li>
+            <li><b>알림 시각</b> → 알림 · 설정 → [📅 .ics 캘린더 등록] 펼치기 → [알림 시각(출근 전)] → 선택</li>
+            <li><b>첫 화면(시작 이미지)</b> → 🛡 관리자 전용 → [시간 규칙] 아래 → 대표 관리자만 → [📷 첫 화면 이미지 올리기]</li>
             <li><b>시간 계산 규칙</b> → 🛡 관리자 전용 → [시간 규칙] 탭</li>
+            <li><b>클라우드 동기화</b> → 🛡 관리자 전용 → [시간 규칙] 탭 아래 → [☁️ 클라우드 동기화] → [지금 동기화]</li>
           </ul></div>
           <div class="help-item"><h4>🧭 화면 탭</h4><ul class="help-routes">
             <li><b>팀원</b> → 개인 달력 · 전체 근무표 · 원티드 신청 · 알림 · 설정</li>
@@ -1922,6 +1931,7 @@
           </ul></div>
           <div class="help-item"><h4>⏱️ 시간 계산 규칙 (🛡 관리자 전용 → 시간 규칙)</h4><ul class="help-routes">
             <li><b>위치</b> → 🛡 관리자 전용 → [시간 규칙] 탭 (알림 · 설정에서 이동)</li>
+            <li><b>같은 탭 아래</b> → [☁️ 클라우드 동기화] · [지금 동기화] (관리자) · [🖼️ 첫 화면(시작 이미지) 설정] (대표 관리자만)</li>
             <li><b>수정</b> → [🔓 잠금 해제] → 확인 시트 → 값 수정 → [🔒 저장 후 잠그기]</li>
             <li><b>취소</b> → [🔒 잠그기 (취소)] → 저장 없이 다시 잠김</li>
             <li><b>복원</b> → [기본값 복원] → [🔒 저장 후 잠그기]</li>
@@ -2051,7 +2061,7 @@
           <div class="help-item"><h4>빨간 412 충돌 배너가 떠요</h4><p>다른 기기에서 먼저 저장됨 → [🔄 새로고침] → 최신 값 확인 → 다시 수정.</p></div>
           <div class="help-item"><h4>A구역·소아 가능이 체크돼 있지 않아 자동 편성에서 빠져요</h4><p>승인·명단 → [상세] → [🔓 수정하기] → ☑ A구역 가능 / ☑ 소아 가능 → [🔒 저장 후 잠그기].</p></div>
           <div class="help-item"><h4>총괄 평일 기타 원티드가 왜 반영되나요?</h4><p>총괄 평일 9 고정은 시간 지정 기타 원티드도 예외 → 그 날 9 대신 기타 표시.</p></div>
-          <div class="help-item"><h4>임용일·A구역 가능·소아 가능은 어디에 저장되나요?</h4><p>[🔒 저장 후 잠그기] → 이 기기 + 비공개 Firebase <code>/roster/memberMeta</code> 공유.</p></div>
+          <div class="help-item"><h4>임용일·A구역 가능·소아 가능은 어디에 저장되나요?</h4><p>[🔒 저장 후 잠그기] → 이 기기 + 비공개 Firebase <code>/roster/memberMeta</code> 공유 (🧪 테스트 서버에선 <code>/roster_staging/memberMeta</code>).</p></div>
           <div class="help-item"><h4>엑셀에는 7.25 인데 화면은 7시간 15분이에요</h4><p>화면은 시간/분 표시 · 저장값·엑셀 <code>시간외(h)</code> 는 숫자 (0.25h = 15분).</p></div>
           <div class="help-item"><h4>원티드 신청 기간은 어떤 시각 기준인가요?</h4><p>Firebase 응답 <code>Date</code> 헤더(서버 시각)를 KST 로 변환 → 헤더가 없으면 기기 시각.</p></div>
         </section>
@@ -7324,7 +7334,7 @@
     if (!api || typeof api.saveMeta !== 'function') { showToast('임용일·A구역 가능·소아 가능 저장 경로를 찾지 못했어요'); return null; }
     try {
       const r = await api.saveMeta(empNo, name, hireDate || '', !!sonaOk, aOk === undefined ? undefined : !!aOk);
-      if (r && r.ok) showToast(`${name} · 임용일·A구역 가능·소아 가능을 저장하고 다시 잠갔어요` + (r.shared ? ' · memberMeta 공유' : ' (이 기기에만 저장)'));
+      if (r && r.ok) showToast(`${name} · 임용일·A구역 가능·소아 가능을 저장하고 다시 잠갔어요` + (r.shared ? ' · memberMeta 공유' : (r.conflict ? ' · 다른 기기에서 먼저 수정됨 — 새로고침 후 다시 저장해 주세요' : ' (이 기기에만 저장)')));
       else showToast('임용일·A구역 가능·소아 가능을 저장하지 못했어요');
       refreshUserListsAfterMemberChange();
       return r;
