@@ -144,7 +144,7 @@
 (function () {
   'use strict';
 
-  var APP_VERSION = '1.7.10-pwa-1';
+  var APP_VERSION = '1.7.11-pwa-1';
   var registerInFlight = {};   /* 가입 요청이 진행 중인 uid — 중복 클릭으로 두 번째 요청이 끼어들지 못하게 막는다(v1.6.6) */
   var CLOUD_BASE = 'https://snuh-ems-roster-default-rtdb.asia-southeast1.firebasedatabase.app';
   var PROJECT_ID = 'snuh-ems-roster';

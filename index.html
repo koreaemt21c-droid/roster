@@ -143,42 +143,71 @@
   }
   /* v1.7.10 — 겨울 헤더 통과 2.5D 컬러 실루엣 2종(루돌프 썰매 · 크리스마스 구급차) — 54s 주기로 번갈아 겹치지 않게 지나감
      · 0~9s 루돌프 썰매 → 9~27s 눈만 → 27~36s 경광등(빨강·파랑 교대 점멸) 구급차 → 36~54s 눈만
-     · 순수 인라인 SVG + CSS @keyframes (외부 이미지·네트워크 0) · 헤더 높이/레이아웃 변화 0 · pointer-events:none · 글자/버튼 뒤 z-index 0 · 최대 불투명도 0.82 */
+     · 순수 인라인 SVG + CSS @keyframes (외부 이미지·네트워크 0) · 헤더 높이/레이아웃 변화 0 · pointer-events:none · 글자/버튼 뒤 z-index 0 · 최대 불투명도 0.82
+     · v1.7.11 — 이동 키프레임을 곡선/물결(루돌프 +14→-14→+3.5→-28px · 구급차 +9↔-9px) + 기울기 rotate 로 변경(디자인·SVG·주기 불변) */
   .winter-sleigh-layer { display: none; }
   body.winter-theme .winter-sleigh-layer {
     display: block; position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none;
   }
   .winter-rig {
-    position: absolute; left: -132px; top: calc(50% - 18px); width: 104px; height: 38px;
+    position: absolute; left: -132px; top: calc(50% - 11px); width: 104px; height: 38px;
     opacity: 0; pointer-events: none; user-select: none; will-change: transform, opacity;
     animation-duration: 54s; animation-timing-function: linear; animation-iteration-count: infinite;
   }
   .winter-rig svg { display: block; width: 104px; height: 38px; }
   .winter-rig-bob { animation-duration: 1.05s; animation-timing-function: ease-in-out; animation-iteration-count: infinite; animation-direction: alternate; will-change: transform; }
-  .winter-rig-rudolph { animation-name: winterRudolphRide; }
+  .winter-rig-rudolph { animation-name: winterRudolphRide; top: calc(50% - 11px); }
   .winter-rig-rudolph .winter-rig-bob { animation-name: winterRudolphBob; }
-  .winter-rig-ambulance { animation-name: winterAmbulanceRide; }
+  .winter-rig-ambulance { animation-name: winterAmbulanceRide; top: calc(50% - 18px); }
   .winter-rig-ambulance .winter-rig-bob { animation-name: winterAmbulanceBob; animation-duration: 0.72s; }
+  /* v1.7.11 — 이동 궤적 곡선화(사용자 피드백 "너무 일자로 가는데") — 좌우 진행(x)은 v1.7.10 그대로 두고 높이(y)와 진행 기울기(rotate)만 물결로.
+     · 루돌프 S자 비행: 왼쪽 아래(+14px) → 1차 상승(고개 들기 rotate -7.5deg) → 중간 살짝 내려앉음(+3.5px · nose down +6deg)
+       → 사선 재상승(rotate -6~-6.5deg) → 오른쪽 위(-28px) 퇴장. y 변화폭 42px · rotate -7.5~+6deg · 0~9s 구간 그대로
+     · 구급차 완만한 언덕: +9px ↔ -9px 1.5파동 + rotate -3.5~+4deg (y 변화폭 18px) · 27~36s 구간 그대로
+     · 헤더 overflow hidden 안 위/아래 잘림 0 (루돌프 레인 top calc(50% - 11px) 로 파동 중심을 헤더 중앙에 맞춤) · 불투명도 0.82 그대로 */
   @keyframes winterRudolphRide {
-    0% { transform: translate3d(0, 0, 0); opacity: 0; }
-    0.6% { opacity: 0.82; }
-    15.6% { transform: translate3d(calc(100vw + 150px), 0, 0); opacity: 0.82; }
-    16.6% { transform: translate3d(calc(100vw + 150px), 0, 0); opacity: 0; }
-    16.8% { transform: translate3d(0, 0, 0); opacity: 0; }
-    100% { transform: translate3d(0, 0, 0); opacity: 0; }
+    0% { transform: translate3d(0, 14px, 0) rotate(0deg); opacity: 0; }
+    0.6% { transform: translate3d(0, 14px, 0) rotate(0deg); opacity: 0.82; }
+    1.65% { transform: translate3d(calc(7vw + 10.5px), 11px, 0) rotate(-5.5deg); }
+    2.7% { transform: translate3d(calc(14vw + 21px), 3px, 0) rotate(-7.5deg); }
+    3.75% { transform: translate3d(calc(21vw + 31.5px), -5.5px, 0) rotate(-7.5deg); }
+    4.8% { transform: translate3d(calc(28vw + 42px), -12.5px, 0) rotate(-4deg); }
+    5.85% { transform: translate3d(calc(35vw + 52.5px), -13.5px, 0) rotate(1.5deg); }
+    6.9% { transform: translate3d(calc(42vw + 63px), -9.5px, 0) rotate(5.5deg); }
+    7.95% { transform: translate3d(calc(49vw + 73.5px), -2.5px, 0) rotate(6deg); }
+    9% { transform: translate3d(calc(56vw + 84px), 3px, 0) rotate(3deg); }
+    10.05% { transform: translate3d(calc(63vw + 94.5px), 3.5px, 0) rotate(-1.5deg); }
+    11.1% { transform: translate3d(calc(70vw + 105px), 0.5px, 0) rotate(-4deg); }
+    12.15% { transform: translate3d(calc(77vw + 115.5px), -5.5px, 0) rotate(-6deg); }
+    13.2% { transform: translate3d(calc(84vw + 126px), -12.5px, 0) rotate(-6.5deg); }
+    14.25% { transform: translate3d(calc(91vw + 136.5px), -20px, 0) rotate(-6.5deg); }
+    15.3% { transform: translate3d(calc(98vw + 147px), -26.5px, 0) rotate(-5deg); }
+    15.6% { transform: translate3d(calc(100vw + 150px), -28px, 0) rotate(-4.5deg); opacity: 0.82; }
+    16.6% { transform: translate3d(calc(100vw + 150px), -28px, 0) rotate(-4.5deg); opacity: 0; }
+    16.8% { transform: translate3d(0, 14px, 0) rotate(0deg); opacity: 0; }
+    100% { transform: translate3d(0, 14px, 0) rotate(0deg); opacity: 0; }
   }
   @keyframes winterAmbulanceRide {
-    0% { transform: translate3d(0, 0, 0); opacity: 0; }
-    50% { transform: translate3d(0, 0, 0); opacity: 0; }
-    50.6% { opacity: 0.82; }
-    65.6% { transform: translate3d(calc(100vw + 168px), 0, 0); opacity: 0.82; }
-    66.6% { transform: translate3d(calc(100vw + 168px), 0, 0); opacity: 0; }
-    66.8% { transform: translate3d(0, 0, 0); opacity: 0; }
-    100% { transform: translate3d(0, 0, 0); opacity: 0; }
+    0% { transform: translate3d(0, 9px, 0) rotate(0deg); opacity: 0; }
+    50% { transform: translate3d(0, 9px, 0) rotate(0deg); opacity: 0; }
+    50.6% { transform: translate3d(0, 9px, 0) rotate(0deg); opacity: 0.82; }
+    52.1% { transform: translate3d(calc(10vw + 16.8px), 5.5px, 0) rotate(-3deg); }
+    53.6% { transform: translate3d(calc(20vw + 33.6px), -1.5px, 0) rotate(-3.5deg); }
+    55.1% { transform: translate3d(calc(30vw + 50.4px), -7.5px, 0) rotate(-2deg); }
+    56.6% { transform: translate3d(calc(40vw + 67.2px), -8.5px, 0) rotate(1.5deg); }
+    58.1% { transform: translate3d(calc(50vw + 84px), -2px, 0) rotate(4deg); }
+    59.6% { transform: translate3d(calc(60vw + 100.8px), 5.5px, 0) rotate(3deg); }
+    61.1% { transform: translate3d(calc(70vw + 117.6px), 8px, 0) rotate(-0.5deg); }
+    62.6% { transform: translate3d(calc(80vw + 134.4px), 4px, 0) rotate(-2.5deg); }
+    64.1% { transform: translate3d(calc(90vw + 151.2px), -2.5px, 0) rotate(-3.5deg); }
+    65.6% { transform: translate3d(calc(100vw + 168px), -9px, 0) rotate(-2.5deg); opacity: 0.82; }
+    66.6% { transform: translate3d(calc(100vw + 168px), -9px, 0) rotate(-2.5deg); opacity: 0; }
+    66.8% { transform: translate3d(0, 9px, 0) rotate(0deg); opacity: 0; }
+    100% { transform: translate3d(0, 9px, 0) rotate(0deg); opacity: 0; }
   }
   @keyframes winterRudolphBob {
-    from { transform: translate3d(0, -2.6px, 0) rotate(-1.5deg); }
-    to { transform: translate3d(0, 2.6px, 0) rotate(1.5deg); }
+    from { transform: translate3d(0, -1.6px, 0) rotate(-1.2deg); }
+    to { transform: translate3d(0, 1.6px, 0) rotate(1.2deg); }
   }
   @keyframes winterAmbulanceBob {
     from { transform: translate3d(0, -1px, 0); }
@@ -1699,7 +1728,7 @@
       <div id="settingsCopyright" class="copyright-notice" role="note">
         <div>© 2026 최명재. All rights reserved.</div>
         <div>본 앱의 화면 구성·계산 규칙·기능의 무단 복제 및 외부 배포를 금합니다. (서울대학교병원 응급의학과 응급구조사 내부 업무용)</div>
-        <div class="app-version-line">앱 버전 <span id="settingsAppVersion" class="app-version-label">v1.7.10</span></div>
+        <div class="app-version-line">앱 버전 <span id="settingsAppVersion" class="app-version-label">v1.7.11</span></div>
       </div>
     </section>
 
@@ -1863,7 +1892,7 @@
     <footer id="mainCopyright" class="copyright-notice" role="note">
       <div>© 2026 최명재. All rights reserved.</div>
       <div>본 앱의 화면 구성·계산 규칙·기능의 무단 복제 및 외부 배포를 금합니다. (서울대학교병원 응급의학과 응급구조사 내부 업무용)</div>
-      <div class="app-version-line">앱 버전 <span id="mainAppVersion" class="app-version-label">v1.7.10</span></div>
+      <div class="app-version-line">앱 버전 <span id="mainAppVersion" class="app-version-label">v1.7.11</span></div>
     </footer>
   </main>
 
