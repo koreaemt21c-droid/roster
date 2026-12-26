@@ -113,6 +113,37 @@
     max-width: 1360px;
     margin: 0 auto;
   }
+  /* v1.7.8 — 초경량 겨울 눈송이 헤더 테마 (매년 KST 12/20~1/5 자동 ON · .topbar 헤더에만 · 본문 카드/근무표/원티드 표 0 영향)
+     · 깊은 미드나잇 블루 그라데이션 + 하단 얇은 샴페인 골드 라인
+     · 작은 반투명 흰색 눈송이 14개가 순수 CSS @keyframes 로 천천히 내림 (pointer-events:none · 글자/버튼 뒤 z-index 0) */
+  body.winter-theme .topbar {
+    /* 사용자 피드백(12/26) — 짙고 무거운 어두운 음영 없이, 기존 앱 헤더 톤(var(--header-bg))을 거의 그대로 두고 아주 옅은 겨울 하늘빛 틴트 + 얇고 은은한 골드 라인 1px 만 */
+    background: linear-gradient(180deg, rgba(219, 234, 254, 0.14) 0%, rgba(147, 197, 253, 0.05) 100%), var(--header-bg);
+    border-bottom: 1px solid rgba(228, 205, 155, 0.55);
+    overflow: hidden;
+  }
+  .winter-snow-layer { display: none; }
+  body.winter-theme .winter-snow-layer {
+    display: block; position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none;
+  }
+  body.winter-theme .topbar > *:not(.winter-snow-layer) { position: relative; z-index: 1; }
+  .winter-snow {
+    position: absolute; top: -12px; display: block; line-height: 1;
+    /* 사용자 피드백(12/26) — 크고 진한 것 없이 작고 옅은 반투명 흰색 도트/눈송이 (유효 투명도 0.35~0.5) */
+    color: rgba(255, 255, 255, 0.9); opacity: 0; pointer-events: none; user-select: none;
+    text-shadow: 0 0 3px rgba(226, 236, 255, 0.3);
+    animation-name: winterSnowFall; animation-timing-function: linear; animation-iteration-count: infinite;
+    will-change: transform, opacity;
+  }
+  @keyframes winterSnowFall {
+    0% { transform: translate3d(0, -12px, 0) rotate(0deg); opacity: 0; }
+    15% { opacity: 0.52; }
+    85% { opacity: 0.38; }
+    100% { transform: translate3d(var(--snow-drift, 8px), 240px, 0) rotate(160deg); opacity: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .winter-snow { animation: none !important; opacity: 0.42; transform: translate3d(0, var(--snow-rest, 40px), 0); }
+  }
   .brand { display: flex; flex-direction: column; min-width: 0; }
   .brand-title {
     font-size: 17px;
@@ -684,6 +715,22 @@
   .wanted-hdr-tot { color: var(--text-muted); }
   .wanted-hdr-off { color: var(--text-muted); }
   .wanted-hdr-off.has { color: var(--danger); font-weight: 800; }
+  /* v1.7.8 — 원티드 하루 몰림 참고 경고등(구역별 가용 인원) · 관리자 편집 잠금 토글 · 미신청자 요약 · 카톡 공지 복사 */
+  .wanted-day-th[data-crowd="short"] { background: #fee2e2 !important; box-shadow: inset 0 0 0 2px #dc2626; }
+  .wanted-day-th[data-crowd="warn"] { background: #fef3c7 !important; box-shadow: inset 0 0 0 2px #f59e0b; }
+  .wanted-hdr-crowd { display: block; font-size: 8.5px; font-weight: 800; line-height: 1.2; white-space: nowrap; }
+  .wanted-hdr-crowd.short { color: #b91c1c; }
+  .wanted-hdr-crowd.warn { color: #b45309; }
+  .wanted-crowd-summary { margin: 0 0 6px; font-size: 11.5px; font-weight: 700; line-height: 1.45; color: #92400e; background: #fffbeb; border: 1px solid #f59e0b; border-radius: 8px; padding: 6px 9px; overflow-wrap: anywhere; }
+  .wanted-crowd-summary.has-short { color: #991b1b; background: #fef2f2; border-color: #dc2626; }
+  .wanted-crowd-summary:empty { display: none; }
+  .wanted-edit-mode-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 0 0 8px; }
+  .wanted-edit-mode-btn { min-height: 34px; font-weight: 800; }
+  .wanted-edit-mode-btn.is-unlocked { background: #dcfce7; border-color: #16a34a; color: #166534; }
+  .wanted-edit-mode-hint { font-size: 11px; color: var(--text-muted); line-height: 1.35; }
+  .wanted-noapply-summary { margin: 0 0 8px; padding: 6px 9px; border-radius: 8px; background: var(--surface); border: 1px dashed var(--border-strong); font-size: 12px; font-weight: 700; line-height: 1.45; color: var(--text); overflow-wrap: anywhere; }
+  .wanted-noapply-summary.all-done { color: #166534; border-color: #16a34a; background: #f0fdf4; }
+  .wanted-copy-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
   .wanted-td { width: 46px; height: 46px; }
   .wanted-td.editable { cursor: pointer; }
   .wanted-table .wanted-cell { font-size: 11.5px; }
@@ -1189,6 +1236,7 @@
 
 <div class="app-shell">
   <header class="topbar">
+    <div class="winter-snow-layer" id="winterSnowLayer" aria-hidden="true"></div>
     <div class="topbar-row">
       <div class="brand">
         <div class="brand-title">서울대학교병원 응급구조사 근무표</div>
@@ -1241,6 +1289,7 @@
         </div>
         <div class="btn-row">
           <button class="btn btn-sm owner-only hidden" id="toggleMonthLockBtn" aria-pressed="false">🔓 이 달 잠금</button>
+          <button class="btn btn-sm admin-only hidden" id="rosterKakaoCopyBtn" title="[공지] YYYY-MM 근무표가 열렸어요. 앱에서 확인해 주세요! — 클립보드 복사">📋 카톡 공지 복사</button>
           <button class="btn btn-sm admin-only hidden" id="uploadExcelBtn">📤 엑셀 업로드</button>
           <input type="file" id="excelUploadInput" accept=".xlsx,.csv" class="hidden">
           <button class="btn btn-sm" id="toggleCycleBtn">1일~말일</button>
@@ -1272,6 +1321,13 @@
         </div>
       </div>
       <div class="wanted-save-notice" id="wantedSaveNotice" role="note">🟢 실서버(/roster/)에 저장돼요 — 연습은 상단 [🧪 테스트 서버로 전환]을 눌러 주세요</div>
+      <!-- v1.7.8 — 관리자 전용 편집 잠금 토글(기본 🔒 내 것만 수정 → 🔓 전체 대리 수정). 일반 팀원에게는 보이지 않는다(열람은 전원 공개) -->
+      <div class="wanted-edit-mode-bar admin-only hidden" id="wantedEditModeBar">
+        <button type="button" class="btn btn-sm wanted-edit-mode-btn" id="wantedAdminEditToggleBtn" aria-pressed="false" title="관리자 기본은 내 칸만 수정 — 모든 팀원 칸을 고치려면 눌러서 전체 대리 수정으로 바꾸세요">🔒 내 것만 수정</button>
+        <span class="wanted-edit-mode-hint" id="wantedAdminEditModeHint"></span>
+      </div>
+      <!-- v1.7.8 — 하루 몰림 참고 경고등 요약(구역별 가용 인원 · 신청을 막지는 않음) -->
+      <div class="wanted-crowd-summary" id="wantedCrowdSummary" role="note"></div>
       <div class="wanted-badge" id="wantedStatusBadge" data-state="before" data-open="0" role="status"></div>      <div class="matrix-wrap">
         <table class="roster-table wanted-table" id="wantedTable"></table>
       </div>
@@ -1408,7 +1464,7 @@
       <div id="settingsCopyright" class="copyright-notice" role="note">
         <div>© 2026 최명재. All rights reserved.</div>
         <div>본 앱의 화면 구성·계산 규칙·기능의 무단 복제 및 외부 배포를 금합니다. (서울대학교병원 응급의학과 응급구조사 내부 업무용)</div>
-        <div class="app-version-line">앱 버전 <span id="settingsAppVersion" class="app-version-label">v1.7.7</span></div>
+        <div class="app-version-line">앱 버전 <span id="settingsAppVersion" class="app-version-label">v1.7.8</span></div>
       </div>
     </section>
 
@@ -1429,6 +1485,10 @@
             </div>
           </div>
           <div class="wanted-save-notice" id="wantedAdminSaveNotice" role="note">🟢 실서버(/roster/)에 저장돼요 — 연습은 상단 [🧪 테스트 서버로 전환]을 눌러 주세요</div>
+          <div class="wanted-copy-row">
+            <button type="button" class="btn btn-sm" id="wantedKakaoCopyBtn" title="[공지] YYYY-MM 원티드 신청이 열렸어요. 앱에서 확인해 주세요! — 클립보드 복사">📋 카톡 공지 복사</button>
+          </div>
+          <div class="wanted-noapply-summary" id="wantedNoApplySummary" role="status"></div>
           <div class="wanted-step wanted-step-first" id="wantedStepPeriod">
             <div class="wanted-step-title">1) 신청 기간 · 대상 월</div>
             <div class="wanted-date-row" id="wantedDateRow" role="group" aria-label="원티드 신청 기간 설정">
@@ -1507,7 +1567,7 @@
               <div class="hub-block-title">2️⃣ 구역 · 팀원 명단 <span class="hub-hint">구역대기·휴직은 자동 제외</span></div>
               <button class="btn btn-primary btn-sm" id="addMemberBtn">+ 팀원 추가</button>
             </div>
-            <div class="card-desc">구역(총괄/A구역/B구역/C구역/술기/구역대기/휴직)과 이름을 수정하거나 추가할 수 있습니다. 구역대기·휴직은 전체 근무표·정산·자동 편성에서 자동 제외됩니다.</div>
+            <div class="card-desc">구역(구역대기 · 휴직 · 3교대 · 술기 · 총괄)과 이름을 수정하거나 추가할 수 있습니다. 3교대는 A구역/B구역/C구역을 묶어 보여 주고 기존 A/B/C구역은 그대로 보존합니다. 구역대기·휴직은 전체 근무표·정산·자동 편성에서 자동 제외됩니다.</div>
             <div class="member-list" id="memberList"></div>
           </div>
           <details class="hub-block hub-fold owner-only hidden" id="adminManageCard">
@@ -1548,7 +1608,7 @@
     <footer id="mainCopyright" class="copyright-notice" role="note">
       <div>© 2026 최명재. All rights reserved.</div>
       <div>본 앱의 화면 구성·계산 규칙·기능의 무단 복제 및 외부 배포를 금합니다. (서울대학교병원 응급의학과 응급구조사 내부 업무용)</div>
-      <div class="app-version-line">앱 버전 <span id="mainAppVersion" class="app-version-label">v1.7.7</span></div>
+      <div class="app-version-line">앱 버전 <span id="mainAppVersion" class="app-version-label">v1.7.8</span></div>
     </footer>
   </main>
 
@@ -1773,6 +1833,7 @@
             <li><b>OFF</b> → OFF 선택 → OFF 한도 2곳(인당 2일) 안 → 사유 필수 → [저장]</li>
             <li><b>22종</b> → 코드 22종 중 선택 → 항목 설명 확인 → [저장]</li>
             <li><b>기타</b> → 기타 → 내용(필수) · 시간(필수, 시작~종료) → [저장]</li>
+            <li><b>기타(근무 불인정)</b> → 근무로 인정되지 않는 모든 일정 → [기타] → 텍스트(내용) 입력 → 시간 입력 → [저장]</li>
             <li><b>취소</b> → [지우기] → 저장</li>
             <li>🟢 실서버(/roster/)에 저장돼요 — 연습은 상단 [🧪 테스트 서버로 전환]을 눌러 주세요</li>
           </ul></div>
@@ -1813,9 +1874,15 @@
           <div class="help-item"><h4>🗓️ 원티드 관리 (관리자)</h4><ul class="help-routes">
             <li><b>기간·대상 월</b> → 🛡 관리자 전용 → 원티드 설정 → [신청 시작일] · [신청 차단일] · [원티드 대상 월] → [기간·설정 저장]</li>
             <li><b>구역 배치</b> → [구역 설정 열기] → [📋 전월(1월) 배치 불러오기] → [인당 원티드 OFF 최대 개수] → 구역 선택</li>
+            <li><b>사번 자동 정렬</b> → 구역 설정 목록은 ↑↓ 없이 총괄→A→B→C→술기→구역대기→휴직 · 같은 구역 안 숫자 사번 → 영문 사번 → 사번 미기재 이름순</li>
+            <li><b>몰림 경고등</b> → 원티드 신청 날짜 헤더 → 🔴 부족(가용 3명 미만) / 🟡 주의(가용 3명) · 기타 제외 · title 에 "B구역 가용 2명" 근거 · 신청은 막지 않음</li>
+            <li><b>미신청자 요약</b> → 원티드 설정 상단 → "아직 0건: 이름, 이름" (전원 신청하면 "전원 1건 이상 신청 완료!")</li>
+            <li><b>카톡 공지 복사</b> → 원티드 설정 / 전체 근무표 → [📋 카톡 공지 복사] → "[공지] YYYY-MM 원티드 신청이 열렸어요. 앱에서 확인해 주세요!" 클립보드 복사</li>
             <li><b>오픈</b> → [✅ 구역 확정 및 원티드 오픈] → 확인 시트 → [✅ 확정하고 원티드 오픈]</li>
             <li><b>되돌리기</b> → [↩️ 구역 수정으로 되돌리기]</li>
             <li><b>기록</b> → 📝 신청 사유 · 기타 기록 → [📊 엑셀(.xlsx) 다운로드] / [CSV]</li>
+            <li><b>관리자 편집 잠금</b> → 원티드 신청 상단 [🔒 내 것만 수정](기본 · 내 줄만) → [🔓 전체 대리 수정] → 모든 팀원 칸 대리 입력·삭제</li>
+            <li><b>열람</b> → 원티드 신청 표는 팀원·관리자 모두 전체 팀원 줄이 보임 (하루 몰림 분산용)</li>
           </ul></div>
           <div class="help-item"><h4>📊 시간 계산 · 정산 · 엑셀/CSV</h4><ul class="help-routes">
             <li><b>열 읽기</b> → 시간 계산 · 정산 → 기준(h) = 평일 수 × 8h · 인정(h) = 시간외 제외 · 시간외 = 별도 · 초과 = 인정 − 기준</li>
@@ -1825,7 +1892,9 @@
           </ul></div>
           <div class="help-item"><h4>👥 승인·명단 — 입사 · 복직 승인 (관리자)</h4><ul class="help-routes">
             <li><b>입사 승인</b> → 🛡 관리자 전용 → 승인·명단 → 회원 행 [상세] → [팀원 승인] → 배치 구역 선택(기본 구역대기) → [승인] → 명단 자동 편입</li>
-            <li><b>복직자 승인</b> → 승인·명단 → 구역 드롭다운 [A/B/C구역 · 술기 · 총괄] → 적용 시작 월 → [복직·배치 적용] → 선택한 월부터 투입</li>
+            <li><b>승인·명단 5종</b> → 승인·명단 → 구역 드롭다운 [구역대기 · 휴직 · 3교대 · 술기 · 총괄] → 3교대 = A/B/C구역 묶음 표시</li>
+            <li><b>3교대 선택</b> → 이미 A/B/C구역이면 그 구역 그대로 보존 · 휴직/구역대기/술기/총괄에서 3교대 = 기본 A구역 → 원티드 설정에서 재배치</li>
+            <li><b>복직자 승인</b> → 승인·명단 → 구역 드롭다운 [3교대 · 술기 · 총괄] → 적용 시작 월 → [복직·배치 적용] → 선택한 월부터 투입</li>
             <li><b>복직 자격</b> → 복직·배치한 사람은 A구역 가능 · 소아 가능 꺼짐(false/false)에서 시작 → [상세]에서 직접 켜기</li>
             <li><b>지정 관리자</b> → [상세] → [관리자 승인] → 배치 구역 → [승인]</li>
             <li><b>비번 초기화</b> → [상세] → [비번 초기화] → Firebase 콘솔 안내 시트</li>
@@ -1837,7 +1906,8 @@
             <li><b>다음 달부터</b> → [다음 달부터] 선택 → 이번 달 근무표·정산은 그대로, 다음 달 스냅샷부터 적용</li>
             <li><b>복직 예정·원티드 허용</b> → 휴직 행 [상세] → [복직 예정 · 원티드 허용] 체크 → 원티드 신청 대상에만 포함</li>
             <li><b>지정 관리자 해제</b> → 휴직 전환 모달 → [지정 관리자 권한도 같이 해제](기본 켜짐 · 대표 관리자만)</li>
-            <li><b>복직·배치</b> → 구역 드롭다운 [A/B/C구역 · 술기 · 총괄] → 적용 시작 월 → [복직·배치 적용]</li>
+            <li><b>복직·배치</b> → 구역 드롭다운 [3교대 · 술기 · 총괄] → 적용 시작 월 → [복직·배치 적용] (3교대 = 기본 A구역)</li>
+            <li><b>복직·휴직·퇴사 예정자 다음 달 적용</b> → 승인·명단 → 구역 드롭다운 → 적용 시작 월 [다음 달부터] → [적용] → 이번 달 보존 · 다음 달 스냅샷부터 반영</li>
             <li><b>퇴사·삭제</b> → 대표 관리자 전용 [퇴사·삭제] → 적용 시작 월 → [퇴사·삭제 실행] → 앱 접근 즉시 차단 · 지난달 근무 기록은 보존</li>
             <li><b>계정 완전 삭제</b> → 퇴사 모달 [Firebase 콘솔 Authentication 열기 ↗] → Users 에서 계정 1회 삭제</li>
           </ul></div>
@@ -2250,6 +2320,22 @@
     if (z === '휴직') return '🛌 휴직자';
     return '';
   }
+  /* v1.7.8 — 승인·명단 구역 드롭다운 5종: 구역대기 · 휴직 · 3교대 · 술기 · 총괄.
+     3교대 = A구역·B구역·C구역을 묶은 표시(기존 A/B/C구역은 그대로 보존 · 기본 A구역).
+     전체 근무표 · 원티드 설정 · 자동 편성은 기존 A구역·B구역·C구역·술기·총괄을 그대로 쓴다. */
+  const UI_ZONES = ['구역대기', '휴직', '3교대', '술기', '총괄'];
+  const TRI_ZONES = ['A구역', 'B구역', 'C구역'];
+  function isTriZone(zone) { return TRI_ZONES.indexOf(normZoneLabel(zone)) >= 0; }
+  function toUiZone(zone) { const z = normZoneLabel(zone); return isTriZone(z) ? '3교대' : z; }
+  /* 드롭다운 5종 선택값 → 실제 저장 구역. 3교대: 이미 A/B/C면 그 구역 보존, 아니면(휴직/구역대기/술기/총괄) 기본 A구역 */
+  function resolveUiZoneChoice(uiZone, prevZone) {
+    const u = normZoneLabel(uiZone);
+    const p = normZoneLabel(prevZone);
+    if (u === '3교대') return isTriZone(p) ? p : 'A구역';
+    return u;
+  }
+  /* 화면·토스트용 표시 이름: A/B/C구역 → '3교대(A구역)' */
+  function uiZoneDisplay(zone) { const z = normZoneLabel(zone); return isTriZone(z) ? `3교대(${z})` : z; }
   /* v1.7.6 — 휴직 + 복직 예정(원티드 허용): 근무표·정산·자동 편성에서는 빠지지만 원티드 신청 대상에는 들어간다 */
   function isWantedAllowedOnLeave(m) { return !!m && normZoneLabel(m.zone) === '휴직' && m.wantedAllowOnLeave === true; }
   /* v1.7.6 — 퇴사·삭제된 사번: members 레코드는 과거 달 이름 표시용으로 남기되 retiredFromMonth 이상 달의 명단에는 다시 끼워 넣지 않는다 */
@@ -3628,19 +3714,25 @@
     memList.innerHTML = '';
     members.forEach((m, idx) => {
       const row = document.createElement('div'); row.className = 'member-row';
-      /* v1.7.6 — 구역 드롭다운(구역대기·휴직 포함). 바꾸면 지금 보고 있는 달 스냅샷에만 반영 — 과거 달 구역은 그대로 */
+      /* v1.7.8 — 승인·명단 구역 드롭다운 5종(구역대기·휴직·3교대·술기·총괄). A/B/C구역은 3교대로 표시하고 기존 구역은 보존.
+         바꾸면 지금 보고 있는 달 스냅샷에만 반영 — 과거 달 구역은 그대로 */
       const zInp = document.createElement('select'); zInp.className = 'input member-zone-select';
-      const zOpts = ['총괄', 'A구역', 'B구역', 'C구역', '술기', '구역대기', '휴직'];
+      const zOpts = UI_ZONES.slice();
       const mz = normZoneLabel(m.zone || '');
-      if (mz && !zOpts.includes(mz)) zOpts.push(mz);
+      const uiMz = mz ? toUiZone(mz) : '';
+      if (uiMz && !zOpts.includes(uiMz)) zOpts.push(uiMz);
       zOpts.forEach(z => { const o = document.createElement('option'); o.value = z; o.textContent = z; zInp.appendChild(o); });
-      if (mz) zInp.value = mz;
+      if (uiMz) zInp.value = uiMz;
+      zInp.dataset.realZone = mz;
+      zInp.title = isTriZone(mz) ? `3교대(${mz}) — 3교대를 고르면 기존 ${mz} 그대로 보존` : '';
       zInp.addEventListener('change', async () => {
         const lockMk = monthKey(currentYear, currentMonth);
         if (isMonthLocked(lockMk)) { showToast(monthLockMessage(lockMk)); renderAll(); return; }
         if (!(await ensureMonthUnlockedFresh(lockMk))) { renderAll(false); return; }
-        const z = zInp.value.trim();
         const prevZ = normZoneLabel(m.zone || '');
+        if (!zInp.value.trim()) { renderAll(); return; }
+        const z = resolveUiZoneChoice(zInp.value.trim(), prevZ);
+        if (prevZ && z === prevZ) { showToast(`${m.name} · 3교대(${prevZ}) 그대로 — 기존 A/B/C구역은 보존돼요`); renderAll(); return; }
         const next = getMembers();
         const target = next.find(x => x.id === m.id);
         if (target) { target.zone = z; if (z !== '휴직') delete target.wantedAllowOnLeave; saveMembers(next); }
@@ -3648,6 +3740,7 @@
         /* 구역 수정은 지금 보고 있는 달 스냅샷에만 반영 — 다른 달 구역은 그대로 */
         updateZoneForMonth(currentYear, currentMonth, m.id, z);
         renderAll();
+        showToast(`${m.name} · ${uiZoneDisplay(z)}로 배치했어요`);
       });
       const nInp = document.createElement('input'); nInp.className = 'input'; nInp.value = m.name; nInp.placeholder = '이름';
       nInp.addEventListener('change', () => {
@@ -4324,7 +4417,39 @@
     return Object.assign({}, base, { open: true, state: 'open', currentLabel: `${startLabel} ~ ${endLabel} 신청 중`, lockMsg: '' });
   }
 
-  // 원티드 화면 행 순서·구역: layout 있으면 그대로, 없으면 전월 스냅샷(2027-02→2027-01→2026-12) 순서
+  /* v1.7.8 — 원티드 구역 설정 자동 정렬(수동 ↑↓ 버튼 제거).
+     구역 순서: 총괄 → A구역 → B구역 → C구역 → 술기 → 구역대기 → 휴직
+     같은 구역 안: 정규 숫자 사번(^\d+$, 숫자 오름차순) → 영문 포함 사번(사번 오름차순 · 동일 시 이름순) → 사번 미기재(이름순)
+     저장된 날짜별 신청 셀(entries)은 건드리지 않는다. */
+  const WANTED_ZONE_ORDER = ['총괄', 'A구역', 'B구역', 'C구역', '술기', '구역대기', '휴직'];
+  function wantedZoneRank(zone) {
+    const i = WANTED_ZONE_ORDER.indexOf(normZoneLabel(zone || ''));
+    return i >= 0 ? i : WANTED_ZONE_ORDER.length;
+  }
+  function wantedEmpSortRank(emp) {
+    if (!emp) return 2;
+    return /^\d+$/.test(emp) ? 0 : 1;
+  }
+  function compareWantedZoneMembers(a, b) {
+    const za = wantedZoneRank(a && a.zone), zb = wantedZoneRank(b && b.zone);
+    if (za !== zb) return za - zb;
+    const oa = normEmpNo(memberEmpNoRaw(a));
+    const ob = normEmpNo(memberEmpNoRaw(b));
+    const ra = wantedEmpSortRank(oa), rb = wantedEmpSortRank(ob);
+    if (ra !== rb) return ra - rb;
+    if (ra === 0) {
+      const na = Number(oa), nb = Number(ob);
+      if (na !== nb) return na - nb;
+    } else if (ra === 1 && oa !== ob) {
+      return oa < ob ? -1 : 1;
+    }
+    const nmA = String((a && a.name) || ''), nmB = String((b && b.name) || '');
+    const c = nmA.localeCompare(nmB, 'ko');
+    if (c !== 0) return c;
+    return String((a && a.id) || '').localeCompare(String((b && b.id) || ''));
+  }
+  function sortWantedZoneMembers(list) { return (list || []).slice().sort(compareWantedZoneMembers); }
+  // 원티드 화면 행 순서·구역: layout 있으면 그대로, 없으면 전월 스냅샷(2027-02→2027-01→2026-12) 순서 → v1.7.8 구역·사번 자동 정렬
   function getWantedLayoutMembers(mk) {
     const all = getMembers();
     const byId = new Map(all.map(m => [m.id, m]));
@@ -4350,7 +4475,7 @@
       out.push(Object.assign({}, base, { zone: z }));
     });
     all.forEach(m => { if (!used.has(m.id) && !isRetiredFromMonth(m, mk)) out.push(Object.assign({}, m)); });   /* v1.7.6 — 퇴사·삭제된 사번은 채워 넣지 않는다 */
-    return out;
+    return sortWantedZoneMembers(out);   /* v1.7.8 — 구역 순서 → 사번 자동 정렬(저장된 날짜별 신청 셀은 그대로) */
   }
   function getWantedLayoutForEdit(mk) {
     const members = getWantedLayoutMembers(mk);
@@ -4455,12 +4580,13 @@
     const hits = members.filter(m => normMemberName(m.name) === nm);
     return hits.length === 1 ? hits[0] : null;
   }
+  let wantedAdminEditAll = false;   /* v1.7.8 — 관리자 편집 잠금: 기본 false(🔒 내 것만 수정) → true(🔓 전체 대리 수정) */
   function canEditWantedRow(memberId) {
     if (viewerModeDetected) return false;
-    if (isAdmin) return true;
     if (!currentAuthUser) return false;
     const me = resolveWantedAuthMember(getMembers());
-    return !!(me && me.id === memberId);
+    if (isAdmin && wantedAdminEditAll) return true;   /* 관리자 전체 대리 수정 모드 */
+    return !!(me && me.id === memberId);              /* 일반 팀원 · 관리자 기본(내 것만 수정): 본인 줄만 */
   }
   function getWantedActorName() {
     if (currentAuthUser && currentAuthUser.name) return currentAuthUser.name;
@@ -4582,17 +4708,29 @@
       if (isAdmin) {
         const l3 = document.createElement('div');
         l3.className = 'wanted-badge-line2 wanted-badge-admin';
-        l3.textContent = status.open
-          ? '🔓 관리자 편집 가능 (신청 중) · 모든 팀원 행 수정·관리 가능'
-          : `🔓 관리자 편집 가능 (${wantedAdminStateLabel(status.state)}) · 팀원에게는 잠금`;
+        l3.textContent = (status.open
+          ? '🔓 관리자 편집 가능 (신청 중)'
+          : `🔓 관리자 편집 가능 (${wantedAdminStateLabel(status.state)}) · 팀원에게는 잠금`) + (wantedAdminEditAll ? ' · 🔓 전체 대리 수정 중' : ' · 🔒 내 것만 수정 중');
         badge.appendChild(l3);
       }
+    }
+    /* v1.7.8 — 관리자 편집 잠금 토글 버튼(기본 🔒 내 것만 수정 → 🔓 전체 대리 수정) */
+    const editToggle = document.getElementById('wantedAdminEditToggleBtn');
+    if (editToggle) {
+      editToggle.textContent = wantedAdminEditAll ? '🔓 전체 대리 수정' : '🔒 내 것만 수정';
+      editToggle.setAttribute('aria-pressed', wantedAdminEditAll ? 'true' : 'false');
+      editToggle.classList.toggle('is-unlocked', wantedAdminEditAll);
+      editToggle.dataset.mode = wantedAdminEditAll ? 'all' : 'me';
+      const editHint = document.getElementById('wantedAdminEditModeHint');
+      if (editHint) editHint.textContent = wantedAdminEditAll ? '모든 팀원 칸 대리 입력·수정 가능' : '내 칸만 수정 · 다른 팀원 칸은 눌러서 전체 대리 수정으로';
     }
     const hint = document.getElementById('wantedHint');
     if (hint) {
       let msg;
       if (viewerModeDetected) msg = '🔒 보기 전용 화면이에요. 신청은 본인 로그인 후 본인 행에서만 할 수 있어요.';
-      else if (isAdmin) msg = '모든 팀원 행을 대리 수정할 수 있어요. 칸을 눌러 OFF·근무 인정 코드·기타를 입력하세요.';
+      else if (isAdmin) msg = wantedAdminEditAll
+        ? '🔓 전체 대리 수정 중 — 모든 팀원 칸을 눌러 OFF·근무 인정 코드·기타를 입력하세요.'
+        : '🔒 내 것만 수정 중 — 내 칸만 고칠 수 있어요. 다른 팀원 칸은 상단 [🔓 전체 대리 수정]을 눌러 주세요.';
       else if (currentAuthUser) msg = '본인 행만 신청할 수 있어요. 칸을 눌러 OFF·근무 인정 코드·기타를 선택하세요.';
       else msg = '로그인 후 본인 행만 신청할 수 있어요.';
       let suffix = '';
@@ -4746,6 +4884,19 @@
     if (unconfirmBtn) unconfirmBtn.disabled = !settings.zoneConfirmed;
     if (loadPrevBtn) loadPrevBtn.disabled = false;
 
+    /* v1.7.8 — 원티드 미신청자 요약 1줄 (대상 = 구역대기·휴직 중 원티드 미허용 인원 제외) */
+    const noApplyEl = document.getElementById('wantedNoApplySummary');
+    if (noApplyEl) {
+      const targets = wantedTargetMembersOf(members || []);
+      const none = targets.filter(m => memberWantedCounts(md.entries, m.id).total === 0);
+      noApplyEl.dataset.missing = String(none.length);
+      noApplyEl.dataset.total = String(targets.length);
+      if (!targets.length) noApplyEl.textContent = '원티드 신청 대상 인원이 없습니다';
+      else if (!none.length) noApplyEl.textContent = '전원 1건 이상 신청 완료!';
+      else noApplyEl.textContent = `아직 0건: ${none.map(m => m.name).join(', ')}`;
+      noApplyEl.classList.toggle('all-done', targets.length > 0 && none.length === 0);
+    }
+
     if (!wantedZonePanelOpen) return;
 
     const pmk = wantedPrevMonthKey(mk);
@@ -4772,7 +4923,7 @@
     const zoneOptions = Array.from(zoneSet);
     // 구역 목록이 그대로면 DOM 을 다시 만들지 않는다 — OFF 개수 입력 뒤 다른 버튼을 누를 때
     // blur→change 이벤트의 renderAll 이 버튼을 새로 만들어 그 탭이 삼킬 수 있기 때문.
-    const listSig = JSON.stringify([mk, zoneOptions, members.map(x => x.id + '|' + (x.zone || ''))]);
+    const listSig = JSON.stringify([mk, zoneOptions, members.map(x => x.id + '|' + (x.zone || '') + '|' + memberEmpNoRaw(x) + '|' + (x.name || ''))]);
     if (list.dataset.sig === listSig && list.children.length === members.length) return;
     list.dataset.sig = listSig;
     list.innerHTML = '';
@@ -4815,18 +4966,9 @@
         if (!v) { showToast('구역 이름을 입력해 주세요'); return; }
         if (mutateWantedLayout(mk, cur => { cur.zones[mem.id] = v; })) showToast(`${mem.name} · ${v}로 구역을 바꿨어요`);
       });
-      const up = document.createElement('button'); up.type = 'button'; up.className = 'btn btn-sm wanted-zone-move wanted-zone-up'; up.textContent = '↑'; up.setAttribute('aria-label', `${mem.name} 위로 이동`); up.disabled = idx === 0;
-      const down = document.createElement('button'); down.type = 'button'; down.className = 'btn btn-sm wanted-zone-move wanted-zone-down'; down.textContent = '↓'; down.setAttribute('aria-label', `${mem.name} 아래로 이동`); down.disabled = idx === members.length - 1;
-      up.addEventListener('click', () => {
-        if (idx === 0) return;
-        mutateWantedLayout(mk, cur => { const i = cur.order.indexOf(mem.id); if (i > 0) { const t = cur.order[i - 1]; cur.order[i - 1] = cur.order[i]; cur.order[i] = t; } });
-      });
-      down.addEventListener('click', () => {
-        if (idx === members.length - 1) return;
-        mutateWantedLayout(mk, cur => { const i = cur.order.indexOf(mem.id); if (i >= 0 && i < cur.order.length - 1) { const t = cur.order[i + 1]; cur.order[i + 1] = cur.order[i]; cur.order[i] = t; } });
-      });
-      if (wzEl) row.append(idxEl, nameEl, wzEl, sel, custom, up, down);
-      else row.append(idxEl, nameEl, sel, custom, up, down);
+      /* v1.7.8 — 수동 ↑↓ 이동 버튼 제거: 구역 순서(총괄→A→B→C→술기→구역대기→휴직) → 사번 자동 정렬 */
+      if (wzEl) row.append(idxEl, nameEl, wzEl, sel, custom);
+      else row.append(idxEl, nameEl, sel, custom);
       list.appendChild(row);
     });
   }
@@ -4845,12 +4987,43 @@
     const status = getWantedStatus(mk, md.settings);
     if (viewerModeDetected) { showToast('보기 전용 링크에서는 신청할 수 없어요'); return; }
     if (!isAdmin && !currentAuthUser) { showToast('로그인 후 본인 행만 신청할 수 있어요'); return; }
-    if (!canEditWantedRow(mem.id)) { showToast('본인 행만 신청할 수 있어요'); return; }
+    if (!canEditWantedRow(mem.id)) {
+      /* v1.7.8 — 관리자 기본(🔒 내 것만 수정)에서 다른 팀원 칸을 누르면 전체 대리 수정 안내 */
+      showToast(isAdmin ? '다른 팀원 칸을 고치려면 상단 [🔓 전체 대리 수정]을 눌러 주세요' : '본인 행만 신청할 수 있어요');
+      return;
+    }
     // 관리자(대표·지정)는 오픈 전·구역 미확정·마감 후에도 편집 가능. 일반 팀원은 오픈 중에만.
     if (!status.open && !isAdmin) { showToast(`지금은 신청할 수 없어요 · ${status.lockMsg || status.currentLabel}`); return; }
     openWantedPicker(mem, dateStr, mk);
   }
 
+  /* v1.7.8 — 원티드 하루 몰림 참고 경고등(구역별 가용 인원).
+     · 계산 대상: 기타(2시간 외출 등 부분 시간)는 제외 — 하루 종일 빠지는 신청(OFF·연차·생휴·돌봄·교연·연수·출장 등 기타 외 코드)만 카운트
+     · 각 날짜별 A/B/C구역 가용 인원 = 해당 구역 인원 − 그날 하루 종일 빠지는 인원
+     · 어느 한 구역이라도 가용 < 3명 → short(부족 · 빨강) · 부족 없이 가용 === 3명 → warn(주의 · 주황) · 신청을 막지 않는 소프트 경고등 */
+  const WANTED_CROWD_ZONES = ['A구역', 'B구역', 'C구역'];
+  const WANTED_CROWD_MIN = 3;
+  function wantedDayCrowd(members, entries, dateStr) {
+    const zones = [];
+    WANTED_CROWD_ZONES.forEach(z => {
+      const inZone = (members || []).filter(m => normZoneLabel(m.zone) === z);
+      if (!inZone.length) return;   /* 그 구역에 사람이 없으면 판정에서 제외 */
+      let away = 0;
+      inZone.forEach(m => {
+        const en = entries && entries[m.id] && entries[m.id][dateStr];
+        if (en && en.code && en.code !== WANTED_ETC_CODE) away++;
+      });
+      zones.push({ zone: z, total: inZone.length, away, avail: Math.max(0, inZone.length - away) });
+    });
+    let short = null, warn = null;
+    zones.forEach(z => {
+      if (z.avail < WANTED_CROWD_MIN) { if (!short || z.avail < short.avail) short = z; }
+      else if (z.avail === WANTED_CROWD_MIN) { if (!warn || z.avail < warn.avail) warn = z; }
+    });
+    if (short) return { level: 'short', zones, worst: short, detail: `${short.zone} 가용 ${short.avail}명` };
+    if (warn) return { level: 'warn', zones, worst: warn, detail: `${warn.zone} 가용 ${warn.avail}명` };
+    return { level: 'ok', zones, worst: null, detail: '' };
+  }
   function renderWantedTable(mk, members, entries, rules, settings, status) {
     const table = document.getElementById('wantedTable');
     if (!table) return;
@@ -4867,6 +5040,7 @@
     const nTh = document.createElement('th'); nTh.className = 'col-name'; nTh.textContent = '이름';
     const sTh = document.createElement('th'); sTh.className = 'col-wanted-sum'; sTh.textContent = 'OFF/요약';
     headRow.append(zTh, nTh, sTh);
+    const crowdItems = [];   /* v1.7.8 — 몰림 주의/부족 날짜 요약 */
     for (let d = 1; d <= days; d++) {
       const dt = new Date(y, m - 1, d);
       const dateStr = toDateStr(dt);
@@ -4881,7 +5055,38 @@
       const cTot = document.createElement('span'); cTot.className = 'wanted-hdr-tot'; cTot.textContent = `총 ${cnt.total}`;
       const cOff = document.createElement('span'); cOff.className = 'wanted-hdr-off' + (cnt.off > 0 ? ' has' : ''); cOff.textContent = `OFF ${cnt.off}`;
       th.append(nSpan, wSpan, cTot, cOff);
+      /* v1.7.8 — 하루 몰림 참고 경고등: 구역별 가용 인원(기타 제외) */
+      const crowd = wantedDayCrowd(members, entries, dateStr);
+      th.dataset.crowd = crowd.level;
+      th.dataset.crowdDetail = crowd.detail || '';
+      th.title = crowd.level === 'ok'
+        ? (crowd.zones.map(z => `${z.zone} 가용 ${z.avail}명`).join(' · ') || '구역별 가용 인원 3명 이상')
+        : `${crowd.level === 'short' ? '🔴 부족' : '🟡 주의'} — ${crowd.detail} · ` + crowd.zones.map(z => `${z.zone} ${z.avail}/${z.total}`).join(' · ') + ' · D·E·N 기본 자리 참고 (신청은 막지 않아요)';
+      if (crowd.level !== 'ok') {
+        th.classList.add(crowd.level === 'short' ? 'wanted-day-short' : 'wanted-day-warn');
+        const cw = document.createElement('span');
+        cw.className = 'wanted-hdr-crowd ' + crowd.level;
+        cw.textContent = crowd.level === 'short' ? '🔴 부족' : '🟡 주의';
+        th.appendChild(cw);
+        th.addEventListener('click', () => {
+          const dm = parseInt(dateStr.slice(5, 7), 10), dd = parseInt(dateStr.slice(8, 10), 10);
+          showToast(`${dm}/${dd} ${crowd.level === 'short' ? '🔴 부족' : '🟡 주의'} — ${crowd.detail} (신청은 막지 않아요)`);
+        });
+        crowdItems.push({ dateStr, level: crowd.level, detail: crowd.detail, label: crowd.level === 'short' ? '🔴 부족' : '🟡 주의' });
+      }
       headRow.appendChild(th);
+    }
+    const crowdSum = document.getElementById('wantedCrowdSummary');
+    if (crowdSum) {
+      if (!crowdItems.length) {
+        crowdSum.textContent = '';
+        crowdSum.classList.remove('has-short');
+        crowdSum.dataset.count = '0';
+      } else {
+        crowdSum.textContent = '⚠️ 몰림 참고(신청은 막지 않아요): ' + crowdItems.map(it => `${parseInt(it.dateStr.slice(5, 7), 10)}/${parseInt(it.dateStr.slice(8, 10), 10)} ${it.label} ${it.detail}`).join(' · ');
+        crowdSum.classList.toggle('has-short', crowdItems.some(it => it.level === 'short'));
+        crowdSum.dataset.count = String(crowdItems.length);
+      }
     }
     thead.appendChild(headRow);
     table.appendChild(thead);
@@ -4961,7 +5166,7 @@
   }
 
   function openWantedPicker(member, dateStr, mk) {
-    if (!canEditWantedRow(member.id)) { showToast('본인 행만 신청할 수 있어요'); return; }
+    if (!canEditWantedRow(member.id)) { showToast(isAdmin ? '다른 팀원 칸을 고치려면 상단 [🔓 전체 대리 수정]을 눌러 주세요' : '본인 행만 신청할 수 있어요'); return; }
     const store = getWantedStore();
     const md = getWantedMonthDataAt(store, mk);
     const status = getWantedStatus(mk, md.settings);
@@ -5636,8 +5841,45 @@
     applyBoardCollapse();
   }
 
+  /* v1.7.8 — 초경량 겨울 눈송이 헤더 테마: 매년 KST 12월 20일 ~ 1월 5일 자동 ON, 1월 6일 ~ 12월 19일 OFF.
+     헤더(.topbar)에만 적용 — 본문 카드·근무표·원티드 표는 건드리지 않는다. 눈송이는 pointer-events:none · 글자/버튼 뒤(z-index 0). */
+  function winterThemeActiveFor(dt) {
+    const t = (dt instanceof Date && !isNaN(dt.getTime())) ? dt : new Date();
+    const k = new Date(t.getTime() + 9 * 3600 * 1000);   /* KST */
+    const mo = k.getUTCMonth() + 1, day = k.getUTCDate();
+    return (mo === 12 && day >= 20) || (mo === 1 && day <= 5);
+  }
+  function applyWinterTheme() {
+    const on = winterThemeActiveFor(wantedNowDate());
+    document.body.classList.toggle('winter-theme', on);
+    const layer = document.getElementById('winterSnowLayer');
+    if (!layer) return on;
+    if (!on) {
+      if (layer.children.length) layer.innerHTML = '';
+      layer.dataset.count = '0';
+      return false;
+    }
+    if (layer.children.length) { layer.dataset.count = String(layer.children.length); return true; }
+    const glyphs = ['❄', '❅', '❆', '·', '•', '❄', '❅'];
+    const flakes = 14;
+    for (let i = 0; i < flakes; i++) {
+      const s = document.createElement('span');
+      s.className = 'winter-snow';
+      s.textContent = glyphs[i % glyphs.length];
+      s.style.left = (((i * 37) % 94) + 2) + '%';
+      s.style.fontSize = (5 + ((i * 3) % 5)) + 'px';   /* v1.7.8 피드백 — 5~9px 작고 옅게 */
+      s.style.animationDuration = (9 + ((i * 7) % 9)) + 's';
+      s.style.animationDelay = '-' + ((i * 11) % 14) + 's';
+      s.style.setProperty('--snow-drift', ((i % 2 ? 1 : -1) * (4 + (i * 3) % 12)) + 'px');
+      s.style.setProperty('--snow-rest', (8 + (i * 19) % 130) + 'px');
+      layer.appendChild(s);
+    }
+    layer.dataset.count = String(flakes);
+    return true;
+  }
   function renderAll(rebuildSettings = true) {
     applyAdminVisibility();
+    applyWinterTheme();   /* v1.7.8 — 겨울 눈송이 헤더 테마(매년 KST 12/20~1/5 자동 · 헤더에만) */
     /* 이 달의 구역·행 순서 스냅샷을 입힌 명단 — 구역이 달라져도 계산은 같은 member.id 로 따라간다 */
     const allMembers = getMembersForMonth(currentYear, currentMonth);
     /* v1.7.6 — 구역대기·휴직은 전체 근무표·정산표·집계에서 자동 제외 (개인 달력 선택·팀원 명단에는 배지로 남는다) */
@@ -6109,13 +6351,36 @@
     wantedZonePanelOpen = !wantedZonePanelOpen;
     renderAll(false);
   });
+  /* v1.7.8 — 관리자 편집 잠금 토글(기본 🔒 내 것만 수정 → 🔓 전체 대리 수정) */
+  document.getElementById('wantedAdminEditToggleBtn').addEventListener('click', () => {
+    if (!isAdmin) return;
+    wantedAdminEditAll = !wantedAdminEditAll;
+    renderAll(false);
+    showToast(wantedAdminEditAll ? '🔓 전체 대리 수정 — 모든 팀원 칸을 입력·수정할 수 있어요' : '🔒 내 것만 수정 — 내 칸만 고칠 수 있어요');
+  });
+  /* v1.7.8 — 카톡 공지 문구 복사(원티드 설정 · 전체 근무표) */
+  function wantedKakaoNoticeText(mk) { return `[공지] ${mk} 원티드 신청이 열렸어요. 앱에서 확인해 주세요!`; }
+  function rosterKakaoNoticeText(mk) { return `[공지] ${mk} 근무표가 열렸어요. 앱에서 확인해 주세요!`; }
+  function copyKakaoNotice(text) {
+    copyTextWithFallback(text).then(() => {
+      showToast(`📋 카톡 공지 문구를 복사했어요 — ${text}`);
+    }, () => {
+      showToast('복사하지 못했어요. 공지 문구를 직접 복사해 주세요: ' + text);
+    });
+  }
+  document.getElementById('wantedKakaoCopyBtn').addEventListener('click', () => {
+    copyKakaoNotice(wantedKakaoNoticeText(monthKey(currentYear, currentMonth)));
+  });
+  document.getElementById('rosterKakaoCopyBtn').addEventListener('click', () => {
+    copyKakaoNotice(rosterKakaoNoticeText(monthKey(currentYear, currentMonth)));
+  });
   document.getElementById('wantedLoadPrevLayoutBtn').addEventListener('click', () => {
     if (!isAdmin) return;
     const mk = monthKey(currentYear, currentMonth);
     const pmk = wantedPrevMonthKey(mk);
     const py = parseInt(pmk.slice(0, 4), 10), pm = parseInt(pmk.slice(5, 7), 10);
     const prevMembers = getMembersForMonth(py, pm);
-    const order = prevMembers.map(x => x.id);
+    const order = sortWantedZoneMembers(prevMembers).map(x => x.id);   /* v1.7.8 — 구역 → 사번 자동 정렬 순서로 불러온다 */
     const zones = {};
     prevMembers.forEach(x => { zones[x.id] = x.zone || ''; });
     if (mutateWantedLayout(mk, cur => { cur.order = order; cur.zones = zones; })) showToast(`${pm}월 배치를 불러왔어요`);
@@ -7226,30 +7491,35 @@
         const btns = document.createElement('div');
         btns.className = 'btn-row';
         if (u.status === 'approved') {
+          /* v1.7.8 — 승인·명단 구역 드롭다운 5종(구역대기·휴직·3교대·술기·총괄). A/B/C구역은 3교대로 표시하고 기존 구역은 그대로 보존 */
+          const uiZoneVal = zi.zone ? toUiZone(zi.zone) : '';
           const sel = document.createElement('select');
           sel.className = 'input user-zone-select';
           sel.dataset.empNo = u.emp_no;
+          sel.dataset.realZone = zi.zone || '';
           sel.setAttribute('aria-label', `${u.name} 구역`);
-          if (!zi.zone) { const ph = document.createElement('option'); ph.value = ''; ph.textContent = '구역 선택'; sel.appendChild(ph); }
-          ZONES.forEach(z => { const o = document.createElement('option'); o.value = z; o.textContent = z; sel.appendChild(o); });
-          if (zi.zone && !ZONES.includes(zi.zone)) { const oc = document.createElement('option'); oc.value = zi.zone; oc.textContent = zi.zone; sel.appendChild(oc); }
-          sel.value = zi.zone || '';
+          if (!uiZoneVal) { const ph = document.createElement('option'); ph.value = ''; ph.textContent = '구역 선택'; sel.appendChild(ph); }
+          UI_ZONES.forEach(z => { const o = document.createElement('option'); o.value = z; o.textContent = z; sel.appendChild(o); });
+          if (uiZoneVal && !UI_ZONES.includes(uiZoneVal)) { const oc = document.createElement('option'); oc.value = uiZoneVal; oc.textContent = uiZoneVal; sel.appendChild(oc); }
+          sel.value = uiZoneVal;
+          sel.title = isTriZone(zi.zone) ? `3교대(${zi.zone}) — 3교대를 고르면 기존 ${zi.zone} 그대로 보존` : '';
           sel.addEventListener('change', () => {
             if (!sel.value) return;
             const prevZone = normZoneLabel(zi.zone);
-            const nextZone = normZoneLabel(sel.value);
+            const nextZone = resolveUiZoneChoice(sel.value, prevZone);
+            if (prevZone && nextZone === prevZone) { showToast(`${u.name} · 3교대(${prevZone}) 그대로 — 기존 A/B/C구역은 보존돼요`); loadUsersList(); return; }
             if (nextZone === '휴직') {           /* 휴직 전환 — 적용 시작 월 · 지정 관리자 해제 확인 모달 */
               openLeaveConfirm({ emp_no: u.emp_no, name: u.name, is_admin: !!u.is_admin, is_owner: !!u.is_owner });
               loadUsersList();
               return;
             }
-            if (prevZone && isNonWorkingZone(prevZone) && !isNonWorkingZone(nextZone)) {   /* 구역대기·휴직 → 일반 구역 = 복직·배치 */
+            if (prevZone && isNonWorkingZone(prevZone) && !isNonWorkingZone(nextZone)) {   /* 구역대기·휴직 → 3교대 = 복직·배치(기본 A구역) */
               openReturnConfirm({ emp_no: u.emp_no, name: u.name }, nextZone);
               loadUsersList();
               return;
             }
             applyMemberZoneFromMonth(u, nextZone, monthKey(currentYear, currentMonth));
-            showToast(`${u.name} · ${nextZone}로 배치했어요`);
+            showToast(`${u.name} · ${uiZoneDisplay(nextZone)}로 배치했어요`);
             loadUsersList();
             renderAll();
           });
@@ -7456,7 +7726,7 @@
   function openReturnConfirm(u, zone) {
     returnPending = { user: { emp_no: String((u && u.emp_no) || ''), name: String((u && u.name) || '') }, zone: normZoneLabel(zone) };
     const desc = document.getElementById('returnConfirmDesc');
-    if (desc) desc.textContent = `${u.name} (${u.emp_no}) 님을 ${zone}로 복직·배치합니다. 적용 시작 월을 골라 주세요.`;
+    if (desc) desc.textContent = `${u.name} (${u.emp_no}) 님을 ${uiZoneDisplay(zone)}로 복직·배치합니다. 적용 시작 월을 골라 주세요.`;
     const { curMk, nextMk } = leaveStartRadiosHtml();
     const rCur = document.getElementById('returnStartCurrent');
     const rNext = document.getElementById('returnStartNext');
@@ -7482,7 +7752,7 @@
     const startMk = (rNext && rNext.checked) ? nextMonthKeyOf(curMk) : curMk;
     closeReturnConfirm();
     applyMemberZoneFromMonth(p.user, p.zone, startMk);
-    showToast(`${p.user.name} · ${p.zone}로 복직·배치했어요 · ${startMk}부터 적용`);
+    showToast(`${p.user.name} · ${uiZoneDisplay(p.zone)}로 복직·배치했어요 · ${startMk}부터 적용`);
     refreshUserListsAfterMemberChange();
   }
   function openRetireConfirm(u) {
@@ -7784,6 +8054,11 @@
   /* v1.7.6 — offline-shim.js(지정 관리자 승인·명단)도 같은 구역 기준·변경 경로를 쓴다 */
   window.__rosterZoneUi = {
     ZONES: ZONES,
+    UI_ZONES: UI_ZONES,
+    toUiZone: toUiZone,
+    resolveUiZone: resolveUiZoneChoice,
+    uiZoneDisplay: uiZoneDisplay,
+    isTriZone: isTriZone,
     normZone: normZoneLabel,
     isNonWorkingZone: isNonWorkingZone,
     zoneBadgeText: zoneBadgeText,
@@ -7800,6 +8075,8 @@
     setWantedAllowOnLeave: function (empNo, on) { return setWantedAllowOnLeave(empNo, on); }
   };
   window.__rosterMembersChanged = function () { refreshUserListsAfterMemberChange(); };
+  /* v1.7.8 — 겨울 테마 기간 판정·재적용 디버그 훅(e2e 경계 검증용 · 화면 변화 없음) */
+  window.__rosterWinterTheme = { activeFor: winterThemeActiveFor, apply: applyWinterTheme };
 
   /* 화면 크기가 바뀌면(태블릿 가로↔세로) 한 화면 맞춤을 다시 계산한다 */
   let fitResizeTimer = null;

@@ -144,7 +144,7 @@
 (function () {
   'use strict';
 
-  var APP_VERSION = '1.7.7-pwa-1';
+  var APP_VERSION = '1.7.8-pwa-1';
   var registerInFlight = {};   /* 가입 요청이 진행 중인 uid — 중복 클릭으로 두 번째 요청이 끼어들지 못하게 막는다(v1.6.6) */
   var CLOUD_BASE = 'https://snuh-ems-roster-default-rtdb.asia-southeast1.firebasedatabase.app';
   var PROJECT_ID = 'snuh-ems-roster';
@@ -2947,20 +2947,29 @@
 
         var btns = document.createElement('div');
         btns.className = 'btn-row';
-        /* v1.7.6 — 승인된 회원은 이 자리에서 구역(구역대기·휴직·A/B/C·술기·총괄)을 바로 바꾼다 */
+        /* v1.7.8 — 승인된 회원 구역 드롭다운 5종(구역대기·휴직·3교대·술기·총괄). A/B/C구역은 3교대로 표시 · 기존 구역 보존 */
         if (zu && u.status === 'approved') {
+          var uiZones = zu.UI_ZONES || zu.ZONES || [];
+          var uiZoneVal = zi.zone ? (zu.toUiZone ? zu.toUiZone(zi.zone) : zi.zone) : '';
           var sel = document.createElement('select');
           sel.className = 'input user-zone-select';
           sel.dataset.empNo = u.emp_id;
+          sel.dataset.realZone = zi.zone || '';
           sel.setAttribute('aria-label', u.name + ' 구역');
-          if (!zi.zone) { var ph = document.createElement('option'); ph.value = ''; ph.textContent = '구역 선택'; sel.appendChild(ph); }
-          zu.ZONES.forEach(function (z) { var o = document.createElement('option'); o.value = z; o.textContent = z; sel.appendChild(o); });
-          if (zi.zone && zu.ZONES.indexOf(zi.zone) < 0) { var oc = document.createElement('option'); oc.value = zi.zone; oc.textContent = zi.zone; sel.appendChild(oc); }
-          sel.value = zi.zone || '';
+          if (!uiZoneVal) { var ph = document.createElement('option'); ph.value = ''; ph.textContent = '구역 선택'; sel.appendChild(ph); }
+          uiZones.forEach(function (z) { var o = document.createElement('option'); o.value = z; o.textContent = z; sel.appendChild(o); });
+          if (uiZoneVal && uiZones.indexOf(uiZoneVal) < 0) { var oc = document.createElement('option'); oc.value = uiZoneVal; oc.textContent = uiZoneVal; sel.appendChild(oc); }
+          sel.value = uiZoneVal;
+          if (zu.isTriZone && zu.isTriZone(zi.zone)) sel.title = '3교대(' + zi.zone + ') — 3교대를 고르면 기존 ' + zi.zone + ' 그대로 보존';
           sel.addEventListener('change', function () {
             if (!sel.value) return;
             var prevZone = zu.normZone(zi.zone);
-            var nextZone = zu.normZone(sel.value);
+            var nextZone = zu.resolveUiZone ? zu.resolveUiZone(sel.value, prevZone) : zu.normZone(sel.value);
+            if (prevZone && nextZone === prevZone) {
+              toast(u.name + ' · 3교대(' + prevZone + ') 그대로 — 기존 A/B/C구역은 보존돼요');
+              renderUsersForAdmin();
+              return;
+            }
             if (nextZone === '휴직') {
               zu.openLeaveConfirm({ emp_no: u.emp_id, name: u.name, is_admin: !!u.is_admin, is_owner: !!u.is_owner });
               renderUsersForAdmin();
@@ -2972,7 +2981,7 @@
               return;
             }
             zu.assignZoneNow({ emp_no: u.emp_id, name: u.name }, nextZone);
-            toast(u.name + ' · ' + nextZone + '로 배치했어요');
+            toast(u.name + ' · ' + (zu.uiZoneDisplay ? zu.uiZoneDisplay(nextZone) : nextZone) + '로 배치했어요');
             renderUsersForAdmin();
             if (typeof window.__rosterMembersChanged === 'function') window.__rosterMembersChanged();
           });
