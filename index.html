@@ -113,7 +113,7 @@
     max-width: 1360px;
     margin: 0 auto;
   }
-  /* v1.7.8 — 초경량 겨울 눈송이 헤더 테마 (매년 KST 12/20~1/5 자동 ON · .topbar 헤더에만 · 본문 카드/근무표/원티드 표 0 영향)
+  /* v1.7.8 — 초경량 겨울 눈송이 헤더 테마 (매년 KST 12/20~1/15 자동 ON · .topbar 헤더에만 · 본문 카드/근무표/원티드 표 0 영향)
      · 깊은 미드나잇 블루 그라데이션 + 하단 얇은 샴페인 골드 라인
      · 작은 반투명 흰색 눈송이 14개가 순수 CSS @keyframes 로 천천히 내림 (pointer-events:none · 글자/버튼 뒤 z-index 0) */
   body.winter-theme .topbar {
@@ -126,7 +126,7 @@
   body.winter-theme .winter-snow-layer {
     display: block; position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none;
   }
-  body.winter-theme .topbar > *:not(.winter-snow-layer) { position: relative; z-index: 1; }
+  body.winter-theme .topbar > *:not(.winter-snow-layer):not(.winter-sleigh-layer) { position: relative; z-index: 1; }
   .winter-snow {
     position: absolute; top: -12px; display: block; line-height: 1;
     /* 사용자 피드백(12/26) — 크고 진한 것 없이 작고 옅은 반투명 흰색 도트/눈송이 (유효 투명도 0.35~0.5) */
@@ -141,8 +141,70 @@
     85% { opacity: 0.38; }
     100% { transform: translate3d(var(--snow-drift, 8px), 240px, 0) rotate(160deg); opacity: 0; }
   }
+  /* v1.7.10 — 겨울 헤더 통과 2.5D 컬러 실루엣 2종(루돌프 썰매 · 크리스마스 구급차) — 54s 주기로 번갈아 겹치지 않게 지나감
+     · 0~9s 루돌프 썰매 → 9~27s 눈만 → 27~36s 경광등(빨강·파랑 교대 점멸) 구급차 → 36~54s 눈만
+     · 순수 인라인 SVG + CSS @keyframes (외부 이미지·네트워크 0) · 헤더 높이/레이아웃 변화 0 · pointer-events:none · 글자/버튼 뒤 z-index 0 · 최대 불투명도 0.82 */
+  .winter-sleigh-layer { display: none; }
+  body.winter-theme .winter-sleigh-layer {
+    display: block; position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none;
+  }
+  .winter-rig {
+    position: absolute; left: -132px; top: calc(50% - 18px); width: 104px; height: 38px;
+    opacity: 0; pointer-events: none; user-select: none; will-change: transform, opacity;
+    animation-duration: 54s; animation-timing-function: linear; animation-iteration-count: infinite;
+  }
+  .winter-rig svg { display: block; width: 104px; height: 38px; }
+  .winter-rig-bob { animation-duration: 1.05s; animation-timing-function: ease-in-out; animation-iteration-count: infinite; animation-direction: alternate; will-change: transform; }
+  .winter-rig-rudolph { animation-name: winterRudolphRide; }
+  .winter-rig-rudolph .winter-rig-bob { animation-name: winterRudolphBob; }
+  .winter-rig-ambulance { animation-name: winterAmbulanceRide; }
+  .winter-rig-ambulance .winter-rig-bob { animation-name: winterAmbulanceBob; animation-duration: 0.72s; }
+  @keyframes winterRudolphRide {
+    0% { transform: translate3d(0, 0, 0); opacity: 0; }
+    0.6% { opacity: 0.82; }
+    15.6% { transform: translate3d(calc(100vw + 150px), 0, 0); opacity: 0.82; }
+    16.6% { transform: translate3d(calc(100vw + 150px), 0, 0); opacity: 0; }
+    16.8% { transform: translate3d(0, 0, 0); opacity: 0; }
+    100% { transform: translate3d(0, 0, 0); opacity: 0; }
+  }
+  @keyframes winterAmbulanceRide {
+    0% { transform: translate3d(0, 0, 0); opacity: 0; }
+    50% { transform: translate3d(0, 0, 0); opacity: 0; }
+    50.6% { opacity: 0.82; }
+    65.6% { transform: translate3d(calc(100vw + 168px), 0, 0); opacity: 0.82; }
+    66.6% { transform: translate3d(calc(100vw + 168px), 0, 0); opacity: 0; }
+    66.8% { transform: translate3d(0, 0, 0); opacity: 0; }
+    100% { transform: translate3d(0, 0, 0); opacity: 0; }
+  }
+  @keyframes winterRudolphBob {
+    from { transform: translate3d(0, -2.6px, 0) rotate(-1.5deg); }
+    to { transform: translate3d(0, 2.6px, 0) rotate(1.5deg); }
+  }
+  @keyframes winterAmbulanceBob {
+    from { transform: translate3d(0, -1px, 0); }
+    to { transform: translate3d(0, 1px, 0); }
+  }
+  /* 루돌프 다리 스윙(순수 CSS · transform-box: fill-box) */
+  .winter-svg .ws-leg { transform-box: fill-box; transform-origin: top left; }
+  .winter-svg .ws-leg-b { transform-origin: top right; }
+  .winter-svg .ws-leg-f1, .winter-svg .ws-leg-b2 { animation: winterLegA 0.42s ease-in-out infinite alternate; }
+  .winter-svg .ws-leg-f2, .winter-svg .ws-leg-b1 { animation: winterLegB 0.42s ease-in-out infinite alternate; }
+  @keyframes winterLegA { from { transform: rotate(-6deg); } to { transform: rotate(5deg); } }
+  @keyframes winterLegB { from { transform: rotate(5deg); } to { transform: rotate(-6deg); } }
+  /* 구급차 바퀴 회전 */
+  .winter-svg .ws-wheel { transform-box: fill-box; transform-origin: center; animation: winterWheelSpin 0.6s linear infinite; }
+  @keyframes winterWheelSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+  /* 구급차 경광등 — 빨강(#ef4444) · 파랑(#3b82f6) 0.5s 간격 교대 점멸(1s 주기) · opacity 만 흔든다(fill 은 circle 속성 고정) */
+  .winter-beacon-red { animation: winterBeaconBlink 1s ease-in-out infinite; }
+  .winter-beacon-blue { animation: winterBeaconBlink 1s ease-in-out infinite; animation-delay: -0.5s; }
+  @keyframes winterBeaconBlink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.16; }
+  }
   @media (prefers-reduced-motion: reduce) {
     .winter-snow { animation: none !important; opacity: 0.42; transform: translate3d(0, var(--snow-rest, 40px), 0); }
+    .winter-sleigh-layer { display: none !important; }
+    .winter-sleigh-layer, .winter-sleigh-layer * { animation: none !important; }
   }
   .brand { display: flex; flex-direction: column; min-width: 0; }
   .brand-title {
@@ -1244,6 +1306,192 @@
 <div class="app-shell">
   <header class="topbar">
     <div class="winter-snow-layer" id="winterSnowLayer" aria-hidden="true"></div>
+    <!-- v1.7.10 — 겨울 테마(12/20~1/15)에만 보이는 통과 2.5D 컬러 실루엣 2종: 54s 주기로 번갈아 지나감 (pointer-events:none · 장식 전용) -->
+    <div class="winter-sleigh-layer" id="winterSleighLayer" aria-hidden="true">
+      <div class="winter-rig winter-rig-rudolph" id="winterRudolphRig">
+        <div class="winter-rig-bob">
+        <svg class="winter-svg" viewBox="0 0 128 46" width="104" height="38" role="presentation" focusable="false">
+          <defs>
+            <linearGradient id="wsSleigh" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#f87171"/><stop offset="0.5" stop-color="#ef4444"/><stop offset="1" stop-color="#b91c1c"/>
+            </linearGradient>
+            <linearGradient id="wsGold" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#fde68a"/><stop offset="0.5" stop-color="#eab308"/><stop offset="1" stop-color="#b45309"/>
+            </linearGradient>
+            <radialGradient id="wsCoat" cx="0.36" cy="0.2" r="0.9">
+              <stop offset="0" stop-color="#fca5a5"/><stop offset="0.5" stop-color="#ef4444"/><stop offset="1" stop-color="#b91c1c"/>
+            </radialGradient>
+            <radialGradient id="wsHat" cx="0.34" cy="0.2" r="0.9">
+              <stop offset="0" stop-color="#fecaca"/><stop offset="0.5" stop-color="#f87171"/><stop offset="1" stop-color="#dc2626"/>
+            </radialGradient>
+            <radialGradient id="wsFace" cx="0.38" cy="0.28" r="0.85">
+              <stop offset="0" stop-color="#fff4dd"/><stop offset="0.6" stop-color="#fed7aa"/><stop offset="1" stop-color="#fbbf77"/>
+            </radialGradient>
+            <linearGradient id="wsDeer" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#c07a10"/><stop offset="0.55" stop-color="#a16207"/><stop offset="1" stop-color="#7c4a06"/>
+            </linearGradient>
+            <filter id="winterNoseBlur" x="-200%" y="-200%" width="500%" height="500%"><feGaussianBlur stdDeviation="1.5"/></filter>
+          </defs>
+          <g stroke-linecap="round" stroke-linejoin="round">
+            <!-- 아래 아주 옅은 타원 그림자 -->
+            <ellipse cx="66" cy="42.8" rx="54" ry="2.4" fill="#0b1120" opacity="0.45"/>
+            <!-- 뒤쪽(먼) 러너 · 앞 러너(골드) · 스트럿 -->
+            <path d="M10.2 33.0 C9.0 33.8, 9.2 35.4, 11 35.4 L50 35.4 C53.2 35.4, 55.6 33.8, 56.4 31.6" fill="none" stroke="#b45309" stroke-width="1.4" opacity="0.8"/>
+            <path d="M5.9 35.0 C4.6 36.2, 5.0 38.5, 7.4 38.5 L50 38.5 C54.6 38.5, 57.5 36.3, 57.5 33.2 C57.5 31.8, 56.4 30.8, 55.0 31.2" fill="none" stroke="url(#wsGold)" stroke-width="2.0"/>
+            <path d="M16.2 28.2 L16.2 38.2 M43.4 28.0 L43.4 38.2" fill="none" stroke="#d97706" stroke-width="1.6"/>
+            <!-- 썰매 몸체(레드 그라디언트 + 골드 테두리 + 하이라이트) -->
+            <path d="M14 14 C14 12.2, 15.4 10.8, 17.2 10.8 L27 10.8 C28.4 10.8, 29.6 11.5, 30.4 12.6 L31.6 14 L47 14 C50.2 14, 52.6 16.2, 53.6 19.2 L55.6 25 C56.0 26.3, 55.1 27.6, 53.7 27.6 L18.4 27.6 C15.4 27.6, 13.2 25.4, 13.2 22.6 Z" fill="url(#wsSleigh)" stroke="#fbbf24" stroke-width="1.5"/>
+            <path d="M17.6 12.4 L26.6 12.4" fill="none" stroke="#ffffff" stroke-opacity="0.55" stroke-width="1.1"/>
+            <path d="M33.6 15.4 C40.4 14.8, 47.0 15.8, 51.0 18.6" fill="none" stroke="#ffffff" stroke-opacity="0.3" stroke-width="1.2"/>
+            <!-- 선물 자루(골드 3D) -->
+            <circle cx="22.2" cy="20.4" r="2.8" fill="url(#wsGold)" stroke="#b45309" stroke-width="0.7"/>
+            <circle cx="21.4" cy="19.6" r="0.8" fill="#ffffff" fill-opacity="0.6"/>
+            <!-- 산타 옷 · 흰 털 · 얼굴 · 수염 · 모자 · 방울 -->
+            <path d="M26.6 26 C26.4 19.8, 29.8 14.6, 34.8 14.6 C39.6 14.6, 42.4 18.4, 42.4 23 L42.4 26 Z" fill="url(#wsCoat)" stroke="#b91c1c" stroke-width="0.9"/>
+            <path d="M27.3 24.2 C31.2 25.2, 38.2 25.2, 42.2 24.0" fill="none" stroke="#ffffff" stroke-width="1.5"/>
+            <circle cx="39.6" cy="11.4" r="3.2" fill="url(#wsFace)"/>
+            <circle cx="38.4" cy="10.4" r="0.65" fill="#ffffff" fill-opacity="0.55"/>
+            <path d="M37.4 12.8 C37.8 15.0, 39.3 16.4, 41.2 16.2 C42.6 16.0, 43.6 14.8, 43.8 13.1 C42.0 14.2, 39.4 14.2, 37.4 12.8 Z" fill="#ffffff"/>
+            <path d="M36.2 10.2 C36.8 7.4, 38.8 5.4, 41.6 5.1 C42.6 5.0, 43.4 5.4, 43.9 6.0 C45.8 6.4, 47.2 7.2, 47.9 8.4 C46.4 8.2, 45.2 8.6, 44.4 9.4 L42.0 11.6 Z" fill="url(#wsHat)" stroke="#dc2626" stroke-width="0.8"/>
+            <path d="M36.4 10.6 C38.6 9.4, 41.0 9.8, 43.2 11.2" fill="none" stroke="#ffffff" stroke-width="1.8"/>
+            <circle cx="48.6" cy="9.0" r="1.35" fill="#ffffff"/>
+            <!-- 고삐(연골드/갈색) -->
+            <path d="M41.8 17.2 C45.8 16.4, 49.6 17.0, 52.4 18.8 C60.4 23.2, 69.4 24.8, 79.6 22.8 C86.0 21.8, 96.0 21.0, 106.6 19.4" fill="none" stroke="#d97706" stroke-width="1.4"/>
+            <!-- 루돌프: 먼 쪽 다리(어둡게) · 스윙 -->
+            <g class="ws-leg ws-leg-f1"><path d="M108.2 24.8 C112.0 26.4, 115.6 28.6, 118.6 31.0" fill="none" stroke="#78350f" stroke-width="1.8"/><circle cx="118.6" cy="31.0" r="1.15" fill="#451a03"/></g>
+            <g class="ws-leg ws-leg-b ws-leg-b1"><path d="M96.4 25.6 C93.4 28.4, 91.2 31.4, 89.6 34.6" fill="none" stroke="#78350f" stroke-width="1.8"/><circle cx="89.6" cy="34.6" r="1.15" fill="#451a03"/></g>
+            <!-- 루돌프 몸통 · 목/머리 · 주둥이 (갈색 그라디언트) -->
+            <path d="M92.5 22.2 C92.8 18.6, 96.5 16.4, 101.5 16.4 C106.2 16.4, 109.8 18.4, 110.6 21.4 C111.1 23.6, 110.2 25.8, 108.2 26.8 C104.6 28.2, 98.4 28.2, 95.0 27.0 C93.2 26.2, 92.3 24.4, 92.5 22.2 Z" fill="url(#wsDeer)" stroke="#854d0e" stroke-width="0.7"/>
+            <path d="M106.0 19.8 C108.0 16.4, 110.6 13.8, 113.8 12.9 C116.2 12.2, 118.8 12.6, 120.2 14.2 C121.3 15.4, 120.6 16.9, 119.0 17.4 L115.2 18.4 C113.0 19.0, 111.0 20.6, 109.8 22.8 Z" fill="url(#wsDeer)" stroke="#854d0e" stroke-width="0.7"/>
+            <ellipse cx="118.6" cy="15.6" rx="3.4" ry="2.3" fill="url(#wsDeer)" stroke="#854d0e" stroke-width="0.7"/>
+            <path d="M95.6 18.0 C97.2 17.0, 99.6 16.7, 101.6 17.1" fill="none" stroke="#ffffff" stroke-opacity="0.28" stroke-width="1.2"/>
+            <!-- 귀 · 뿔(짙은 갈색) -->
+            <path d="M111.9 12.2 C110.4 10.8, 110.0 9.4, 110.5 8.1 C111.8 9.0, 112.9 10.1, 113.5 11.4 Z" fill="#92400e"/>
+            <path d="M114.4 11.8 C114.3 8.8, 115.2 6.3, 117.4 4.1 M114.7 8.9 C112.4 8.1, 110.8 6.6, 109.8 4.6 M115.7 6.5 C117.5 6.3, 119.0 5.5, 120.0 4.0" fill="none" stroke="#78350f" stroke-width="1.4"/>
+            <!-- 가까운 쪽 다리 · 스윙 -->
+            <g class="ws-leg ws-leg-f2"><path d="M106.4 26.2 C109.8 28.6, 112.2 31.2, 113.2 34.2" fill="none" stroke="#a16207" stroke-width="1.9"/><circle cx="113.2" cy="34.2" r="1.2" fill="#78350f"/></g>
+            <g class="ws-leg ws-leg-b ws-leg-b2"><path d="M98.6 26.6 C96.6 29.8, 95.4 32.6, 94.4 35.4" fill="none" stroke="#a16207" stroke-width="1.9"/><circle cx="94.4" cy="35.4" r="1.2" fill="#78350f"/></g>
+            <!-- 꼬리 · 눈 -->
+            <path d="M92.6 19.6 C90.8 18.4, 89.6 18.4, 88.4 19.2" fill="none" stroke="#92400e" stroke-width="1.6"/>
+            <circle cx="116.2" cy="13.9" r="0.9" fill="#ffffff"/>
+            <circle cx="116.5" cy="14.1" r="0.42" fill="#1f2937"/>
+            <!-- 빨간 코 (3D 구슬 + glow · fill 직접 명시) -->
+            <circle cx="121.6" cy="15.7" r="3.4" fill="#ef4444" fill-opacity="0.5" filter="url(#winterNoseBlur)"/>
+            <circle class="ws-nose-dot" cx="121.6" cy="15.7" r="2.05" fill="#ef4444" stroke="#b91c1c" stroke-width="0.6"/>
+            <circle cx="120.9" cy="15.0" r="0.7" fill="#ffffff" fill-opacity="0.85"/>
+          </g>
+        </svg>
+        </div>
+      </div>
+      <div class="winter-rig winter-rig-ambulance" id="winterAmbulanceRig">
+        <div class="winter-rig-bob">
+        <svg class="winter-svg" viewBox="0 0 128 48" width="104" height="38" role="presentation" focusable="false">
+          <defs>
+            <linearGradient id="wsBody" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#ffffff"/><stop offset="0.55" stop-color="#f8fafc"/><stop offset="1" stop-color="#e2e8f0"/>
+            </linearGradient>
+            <linearGradient id="wsCab" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#ffffff"/><stop offset="0.6" stop-color="#f8fafc"/><stop offset="1" stop-color="#dbe2ec"/>
+            </linearGradient>
+            <linearGradient id="wsSnow" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#ffffff"/><stop offset="0.7" stop-color="#ffffff"/><stop offset="1" stop-color="#e2e8f0"/>
+            </linearGradient>
+            <linearGradient id="wsGlass" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#bfdbfe"/><stop offset="0.55" stop-color="#93c5fd"/><stop offset="1" stop-color="#60a5fa"/>
+            </linearGradient>
+            <linearGradient id="wsRedX" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#f87171"/><stop offset="0.5" stop-color="#dc2626"/><stop offset="1" stop-color="#991b1b"/>
+            </linearGradient>
+            <linearGradient id="wsGoldStar" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#fef08a"/><stop offset="0.55" stop-color="#eab308"/><stop offset="1" stop-color="#ca8a04"/>
+            </linearGradient>
+            <linearGradient id="wsWreath" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#4ade80"/><stop offset="0.6" stop-color="#16a34a"/><stop offset="1" stop-color="#166534"/>
+            </linearGradient>
+            <linearGradient id="wsBar" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#64748b"/><stop offset="1" stop-color="#334155"/>
+            </linearGradient>
+            <radialGradient id="wsTire" cx="0.4" cy="0.32" r="0.85">
+              <stop offset="0" stop-color="#64748b"/><stop offset="0.55" stop-color="#334155"/><stop offset="1" stop-color="#1e293b"/>
+            </radialGradient>
+            <radialGradient id="wsHub" cx="0.38" cy="0.3" r="0.85">
+              <stop offset="0" stop-color="#ffffff"/><stop offset="0.6" stop-color="#cbd5e1"/><stop offset="1" stop-color="#94a3b8"/>
+            </radialGradient>
+            <linearGradient id="wsHatRed" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#f87171"/><stop offset="0.55" stop-color="#dc2626"/><stop offset="1" stop-color="#991b1b"/>
+            </linearGradient>
+            <filter id="winterBeaconBlur" x="-250%" y="-250%" width="600%" height="600%"><feGaussianBlur stdDeviation="1.5"/></filter>
+          </defs>
+          <g stroke-linecap="round" stroke-linejoin="round">
+            <!-- 아래 아주 옅은 타원 그림자 -->
+            <ellipse cx="64" cy="43.2" rx="56" ry="2.4" fill="#0b1120" opacity="0.45"/>
+            <!-- 먼 쪽 바퀴(원근) -->
+            <circle cx="32.5" cy="35.0" r="4.6" fill="#1e293b" opacity="0.85"/>
+            <circle cx="92.5" cy="35.0" r="4.6" fill="#1e293b" opacity="0.85"/>
+            <!-- 가까운 쪽 바퀴(회전 · 타이어·휠 음영) -->
+            <g class="ws-wheel ws-wheel-rear">
+              <circle cx="28.5" cy="36.4" r="5.3" fill="url(#wsTire)" stroke="#1e293b" stroke-width="0.9"/>
+              <circle cx="28.5" cy="36.4" r="2.1" fill="url(#wsHub)" stroke="#64748b" stroke-width="0.7"/>
+              <circle cx="28.5" cy="34.4" r="0.75" fill="#64748b"/>
+            </g>
+            <g class="ws-wheel ws-wheel-front">
+              <circle cx="95.5" cy="36.4" r="5.3" fill="url(#wsTire)" stroke="#1e293b" stroke-width="0.9"/>
+              <circle cx="95.5" cy="36.4" r="2.1" fill="url(#wsHub)" stroke="#64748b" stroke-width="0.7"/>
+              <circle cx="95.5" cy="34.4" r="0.75" fill="#64748b"/>
+            </g>
+            <!-- 뒤쪽 환자실 박스(캡보다 한 단 높게 · 둥근 모서리 · 상하 그라디언트) -->
+            <path d="M8 12 C8 10, 9.8 8.6, 11.8 8.6 L72.2 8.6 C74.3 8.6, 76 10.2, 76 12.3 L76 34.4 L8 34.4 Z" fill="url(#wsBody)" stroke="#475569" stroke-width="1.6"/>
+            <path d="M11.6 10.4 L72.4 10.4" fill="none" stroke="#ffffff" stroke-opacity="0.85" stroke-width="1.1"/>
+            <!-- 운전석(앞 · 오른쪽 · 낮은 캡) -->
+            <path d="M76 15.6 L98.5 15.6 C101.2 15.6, 103.4 16.8, 105.2 18.8 L113.3 27.2 C114.9 28.9, 115.8 30.6, 115.8 32.6 L115.8 34.4 L76 34.4 Z" fill="url(#wsCab)" stroke="#475569" stroke-width="1.6"/>
+            <!-- 앞유리 (하늘빛 유리 + 반사광) -->
+            <path d="M80.4 19 L96.8 19 C98.0 19, 98.9 19.5, 99.8 20.4 L106 26.6 L80.4 26.6 Z" fill="url(#wsGlass)" stroke="#475569" stroke-width="1.2"/>
+            <path d="M84.2 20.0 L88.0 20.0 L83.8 25.6 L81.6 25.6 Z" fill="#ffffff" fill-opacity="0.55"/>
+            <path d="M90.6 20.0 L92.6 20.0 L88.2 25.6 L86.2 25.6 Z" fill="#ffffff" fill-opacity="0.35"/>
+            <!-- 문 선 · 범퍼 · 헤드라이트 -->
+            <path d="M80.4 27 L80.4 34.2 M76 27 L76 34.2" fill="none" stroke="#475569" stroke-width="1.2"/>
+            <path d="M115.8 33.4 L120.6 33.4" fill="none" stroke="#475569" stroke-width="1.9"/>
+            <circle cx="113.4" cy="30.6" r="1.8" fill="#fde68a" stroke="#d97706" stroke-width="0.7"/>
+            <!-- 측면 레드 포인트 줄 · 십자(입체) · 골드 별 -->
+            <path d="M11 31.2 L72 31.2" fill="none" stroke="#dc2626" stroke-width="1.4"/>
+            <rect x="43.6" y="22.2" width="13" height="2.6" rx="1.1" fill="url(#wsRedX)"/>
+            <rect x="48.8" y="17" width="2.6" height="13" rx="1.1" fill="url(#wsRedX)"/>
+            <path d="M44.6 22.9 L55.6 22.9" fill="none" stroke="#ffffff" stroke-opacity="0.4" stroke-width="0.8"/>
+            <path d="M66.4 17.2 L67.5 20.6 L70.9 21.7 L67.5 22.8 L66.4 26.2 L65.3 22.8 L61.9 21.7 L65.3 20.6 Z" fill="url(#wsGoldStar)" stroke="#ca8a04" stroke-width="0.5"/>
+            <!-- 리스(초록 그라디언트 + 빨간 열매/리본) -->
+            <circle cx="24.6" cy="22.4" r="5.5" fill="none" stroke="url(#wsWreath)" stroke-width="2.2"/>
+            <circle cx="24.6" cy="22.4" r="3.4" fill="none" stroke="#15803d" stroke-width="1.0"/>
+            <path d="M20.0 20.0 C21.4 18.2, 23.6 17.2, 26.0 17.2" fill="none" stroke="#bbf7d0" stroke-opacity="0.7" stroke-width="0.9"/>
+            <circle cx="21.4" cy="18.4" r="0.95" fill="#ef4444"/>
+            <circle cx="24.7" cy="17.3" r="0.95" fill="#ef4444"/>
+            <circle cx="27.9" cy="18.7" r="0.95" fill="#ef4444"/>
+            <path d="M24.6 27.4 L21.2 29.8 L24.0 29.2 Z" fill="#ef4444"/>
+            <path d="M24.6 27.4 L28.0 29.8 L25.2 29.2 Z" fill="#ef4444"/>
+            <!-- 높아진 지붕 위 소복한 눈 더미 -->
+            <path d="M15.2 8.8 C16.0 6.4, 19.2 5.6, 21.6 6.6 C23.2 4.8, 27.0 4.8, 28.8 6.4 C31.0 4.6, 35.2 4.6, 37.0 6.2 C39.2 5.0, 42.6 5.2, 44.4 6.6 C47.0 5.2, 50.6 5.4, 52.6 6.8 C55.2 5.6, 58.8 5.8, 60.6 7.0 C63.4 6.0, 66.8 6.2, 68.8 7.2 C71.2 6.6, 74.4 7.0, 76.2 8.0 C78.0 8.0, 79.6 8.4, 80.4 9.2 L80.4 9.6 L15.2 9.6 Z" fill="url(#wsSnow)" stroke="#e2e8f0" stroke-width="0.8"/>
+            <!-- 앞 보닛(후드) 위 눈 더미 -->
+            <path d="M101.8 18.6 C102.2 16.2, 104.4 16.0, 105.8 18.0 C107.2 17.8, 109.0 19.4, 109.6 21.0 C111.2 21.0, 112.9 22.6, 113.8 24.3 C115.0 24.8, 116.2 26.0, 116.9 27.4 C115.0 27.0, 113.2 25.8, 111.6 24.4 C109.6 23.6, 107.4 22.0, 106.0 20.4 C104.4 20.2, 102.8 19.6, 101.8 18.6 Z" fill="url(#wsSnow)" stroke="#e2e8f0" stroke-width="0.8"/>
+            <!-- 뒤 지붕 모서리 산타 모자(빨강 + 흰 챙·방울) -->
+            <path d="M14.6 8.8 C13.6 5.4, 11.2 3.6, 8.2 3.3 C7.1 3.2, 6.2 3.6, 5.8 4.4 C4.0 4.8, 2.8 5.9, 2.4 7.2 C3.7 6.9, 4.9 7.4, 5.6 8.3 Z" fill="url(#wsHatRed)" stroke="#b91c1c" stroke-width="0.8"/>
+            <path d="M5.6 8.0 C8.0 6.6, 11.6 6.8, 14.8 8.6" fill="none" stroke="#ffffff" stroke-width="2.1"/>
+            <circle cx="2.0" cy="7.7" r="1.4" fill="#ffffff" stroke="#e2e8f0" stroke-width="0.5"/>
+            <!-- 경광등: 빨강(#ef4444) · 파랑(#3b82f6) 교대 점멸 (fill 직접 명시 · opacity 만 애니메이션) -->
+            <rect x="82.2" y="10.2" width="18.6" height="5.4" rx="2.2" fill="url(#wsBar)" stroke="#1e293b" stroke-width="0.8"/>
+            <g class="winter-beacon-red">
+              <circle cx="86.8" cy="13.0" r="4.4" fill="#ef4444" fill-opacity="0.5" filter="url(#winterBeaconBlur)"/>
+              <circle class="ws-beacon-dot" cx="86.8" cy="13.0" r="2.25" fill="#ef4444" stroke="#b91c1c" stroke-width="0.5"/>
+              <circle cx="86.0" cy="12.2" r="0.62" fill="#ffffff" fill-opacity="0.9"/>
+            </g>
+            <g class="winter-beacon-blue">
+              <circle cx="96.2" cy="13.0" r="4.4" fill="#3b82f6" fill-opacity="0.5" filter="url(#winterBeaconBlur)"/>
+              <circle class="ws-beacon-dot" cx="96.2" cy="13.0" r="2.25" fill="#3b82f6" stroke="#1d4ed8" stroke-width="0.5"/>
+              <circle cx="95.4" cy="12.2" r="0.62" fill="#ffffff" fill-opacity="0.9"/>
+            </g>
+          </g>
+        </svg>
+        </div>
+      </div>
+    </div>
     <div class="topbar-row">
       <div class="brand">
         <div class="brand-title">서울대학교병원 응급구조사 근무표</div>
@@ -1451,7 +1699,7 @@
       <div id="settingsCopyright" class="copyright-notice" role="note">
         <div>© 2026 최명재. All rights reserved.</div>
         <div>본 앱의 화면 구성·계산 규칙·기능의 무단 복제 및 외부 배포를 금합니다. (서울대학교병원 응급의학과 응급구조사 내부 업무용)</div>
-        <div class="app-version-line">앱 버전 <span id="settingsAppVersion" class="app-version-label">v1.7.9</span></div>
+        <div class="app-version-line">앱 버전 <span id="settingsAppVersion" class="app-version-label">v1.7.10</span></div>
       </div>
     </section>
 
@@ -1615,7 +1863,7 @@
     <footer id="mainCopyright" class="copyright-notice" role="note">
       <div>© 2026 최명재. All rights reserved.</div>
       <div>본 앱의 화면 구성·계산 규칙·기능의 무단 복제 및 외부 배포를 금합니다. (서울대학교병원 응급의학과 응급구조사 내부 업무용)</div>
-      <div class="app-version-line">앱 버전 <span id="mainAppVersion" class="app-version-label">v1.7.9</span></div>
+      <div class="app-version-line">앱 버전 <span id="mainAppVersion" class="app-version-label">v1.7.10</span></div>
     </footer>
   </main>
 
@@ -5851,13 +6099,14 @@
     applyBoardCollapse();
   }
 
-  /* v1.7.8 — 초경량 겨울 눈송이 헤더 테마: 매년 KST 12월 20일 ~ 1월 5일 자동 ON, 1월 6일 ~ 12월 19일 OFF.
-     헤더(.topbar)에만 적용 — 본문 카드·근무표·원티드 표는 건드리지 않는다. 눈송이는 pointer-events:none · 글자/버튼 뒤(z-index 0). */
+  /* v1.7.8 — 초경량 겨울 눈송이 헤더 테마: 매년 KST 12월 20일 ~ 1월 15일 자동 ON, 1월 16일 ~ 12월 19일 OFF (v1.7.10 기간 연장).
+     헤더(.topbar)에만 적용 — 본문 카드·근무표·원티드 표는 건드리지 않는다. 눈송이는 pointer-events:none · 글자/버튼 뒤(z-index 0).
+     v1.7.10 — 같은 겨울 테마 안에서 루돌프 썰매 · 크리스마스 구급차 2.5D 컬러 실루엣이 54s 주기로 번갈아 지나간다(CSS 전용 · JS 무관). */
   function winterThemeActiveFor(dt) {
     const t = (dt instanceof Date && !isNaN(dt.getTime())) ? dt : new Date();
     const k = new Date(t.getTime() + 9 * 3600 * 1000);   /* KST */
     const mo = k.getUTCMonth() + 1, day = k.getUTCDate();
-    return (mo === 12 && day >= 20) || (mo === 1 && day <= 5);
+    return (mo === 12 && day >= 20) || (mo === 1 && day <= 15);
   }
   function applyWinterTheme() {
     const on = winterThemeActiveFor(wantedNowDate());
@@ -5889,7 +6138,7 @@
   }
   function renderAll(rebuildSettings = true) {
     applyAdminVisibility();
-    applyWinterTheme();   /* v1.7.8 — 겨울 눈송이 헤더 테마(매년 KST 12/20~1/5 자동 · 헤더에만) */
+    applyWinterTheme();   /* v1.7.8 — 겨울 눈송이 헤더 테마(매년 KST 12/20~1/15 자동 · 헤더에만 · v1.7.10 루돌프 썰매·구급차 2.5D 실루엣) */
     /* 이 달의 구역·행 순서 스냅샷을 입힌 명단 — 구역이 달라져도 계산은 같은 member.id 로 따라간다 */
     const allMembers = getMembersForMonth(currentYear, currentMonth);
     /* v1.7.6 — 구역대기·휴직은 전체 근무표·정산표·집계에서 자동 제외 (개인 달력 선택·팀원 명단에는 배지로 남는다) */
