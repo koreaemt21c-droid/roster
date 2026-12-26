@@ -2,6 +2,10 @@
  * 서울대학교병원 응급구조사 근무표 — 안드로이드 클라우드 동기화 어댑터 (offline-shim.js) v1.7.0
  * ---------------------------------------------------------------------------
  * [v1.7.0] 🛡 관리자 전용 탭(v1.7.0) — 원티드 설정·승인/명단·🤖 근무표 자동 편성 탭이 Firebase Auth 세션으로 RTDB 직결하도록 window.__rosterCloud 브리지 추가
+ * [v1.7.5] 🔧 새 기기 규칙 덮어쓰기 방지 · 잠금 캐시 자동 PUT 제거 · 원티드 안내 문구
+ *   · pullAll 첫 pull 완료(또는 rules 가 바뀐 pull) 때 window.__schedSyncRulesFromPull() 로 자동 편성 ⚙ 규칙 shiftTimes 를 서버 roster_v2_rules 기준으로 재동기화.
+ *   · window.__rosterCloud.cacheSet(key, value) 추가 — 로컬 캐시만 조용히 갱신(저장 훅을 건너뛴다). fetchFreshMonthLock 의 잠금 캐시 갱신이 PUT roster_locks 를 자동으로 보내지 않게.
+ *   · 원티드 실서버 안내 문구 교체: 🟢 실서버(/roster/)에 저장돼요 — 연습은 상단 [🧪 테스트 서버로 전환]을 눌러 주세요
  * [v1.7.4] 🚨 긴급 — 조건부 쓰기(If-Match)를 실제 Firebase 가 허용하는 PUT 으로만 전송
  *   · 실제 Firebase RTDB 는 GET·PATCH·POST + If-Match 를 HTTP 400 으로 거부한다 — "The 'if-match' header is not supported with GET, PATCH or POST requests".
  *   · flushPush: ETag 가 있으면 자식 전체를 PUT + If-Match(+X-Firebase-ETag:true)로 올려 일치 200(새 ETag 수신)·불일치 412(충돌 배너+새로고침, 덮어쓰지 않음).
@@ -135,7 +139,7 @@
 (function () {
   'use strict';
 
-  var APP_VERSION = '1.7.4-pwa-1';
+  var APP_VERSION = '1.7.5-pwa-1';
   var registerInFlight = {};   /* 가입 요청이 진행 중인 uid — 중복 클릭으로 두 번째 요청이 끼어들지 못하게 막는다(v1.6.6) */
   var CLOUD_BASE = 'https://snuh-ems-roster-default-rtdb.asia-southeast1.firebasedatabase.app';
   var PROJECT_ID = 'snuh-ems-roster';
@@ -1251,8 +1255,14 @@
           toast('팀 근무표가 업데이트되어 새로 반영했어요');
         }
       }
+      var wasFirstPull = !state.firstPullDone;   /* v1.7.5 — 첫 pull 완료 여부 기록 */
       state.firstPullDone = true;
       scheduleAlarmSync();   /* 받은 근무표로 다음 알람 다시 계산 */
+      /* v1.7.5 — 첫 pull 완료(또는 다른 기기가 rules 를 바꾼 pull) 때 자동 편성 ⚙ 규칙 shiftTimes 를
+         서버 roster_v2_rules 기준으로 재동기화한다(부팅 직후 pull 전 마운트된 기본 시각 고정 방지). */
+      if ((wasFirstPull || changed.indexOf('rules') >= 0) && typeof window.__schedSyncRulesFromPull === 'function') {
+        try { window.__schedSyncRulesFromPull(); } catch (e) {}
+      }
       return { changed: changed };
     });
   }
@@ -2831,7 +2841,7 @@
       if (cb) cb.classList.toggle('hidden', !state.conflict);
       var live = !staging;
       var notice = live
-        ? '⚠ 원티드 설정·신청은 실제 근무표에 저장돼요 (자동 편성만 테스트 서버 분리)'
+        ? '🟢 실서버(/roster/)에 저장돼요 — 연습은 상단 [🧪 테스트 서버로 전환]을 눌러 주세요'
         : '🧪 테스트 서버(/roster_staging/)에 저장돼요 — 실제 근무표는 바뀌지 않아요';
       ['wantedSaveNotice', 'wantedAdminSaveNotice'].forEach(function (id) {
         var el = document.getElementById(id);
@@ -3610,6 +3620,9 @@
       request: cloudRequest,   /* (method, path, body, query[, opts]) → Promise<data> · ?auth=idToken 자동·만료 시 갱신 1회 */
       getEtag: cloudGetEtag,   /* v1.7.3 — { data, etag } */
       setEtag: function (child, etag) { if (child && etag) { state.etags = state.etags || {}; state.etags[child] = etag; } },
+      /* v1.7.5 — 순수 로컬 캐시 갱신: Storage.prototype.setItem 훅(서버 저장 트리거)을 건너뛰고 localStorage 에만 쓴다.
+         fetchFreshMonthLock 이 서버에서 막 읽어 온 잠금 상태를 캐시에 반영할 때 PUT roster_locks 가 나가지 않게. */
+      cacheSet: function (key, value) { try { lsSet(String(key), String(value)); return true; } catch (e) { return false; } },
       lastEtag: function () { return lastResponseEtag; },
       mode: function () { return effectiveMode(); },
       root: rosterRoot,

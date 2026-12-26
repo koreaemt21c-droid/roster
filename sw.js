@@ -6,7 +6,7 @@
  * 클라이언트가 가로채는 /api/* 경로는 절대 캐시하지 않는다(브라우저가 바로 network-only).
  * 앱을 새 버전으로 올릴 때는 CACHE_VERSION 을 올린다(예: v1.6.20-pwa-1).
  */
-const CACHE_VERSION = 'v1.7.4-pwa-1';
+const CACHE_VERSION = 'v1.7.5-pwa-1';
 const CACHE_NAME = 'snuh-roster-' + CACHE_VERSION;
 const SCOPE_URL = new URL('./', self.location.href).href;
 const INDEX_URL = new URL('./index.html', self.location.href).href;

@@ -6,6 +6,8 @@
  * · 4단계 위저드: 1 자료 → 2 초안 → 3 확정 → 4 전송(미리보기 · 단일 PATCH · 되돌리기)
  * · 상단 모드 배너는 열 때마다 항상 🧪 테스트 서버(/roster_staging/) 로 시작한다.
  * · 임시 저장은 기기 localStorage 에만 한다(api/draft 대체 · Firebase 보안규칙 변경 없음).
+ * · [v1.7.5] 첫 pull 완료·규칙 창 열 때 shiftTimes 를 서버 roster_v2_rules 기준으로 재동기화하고,
+ *           ⚙ 규칙 저장 시 shiftTimes 를 실제로 편집했을 때만 알림·설정 규칙으로 역반영한다(새 기기 기본값 덮어쓰기 방지).
  */
 (function () {
   'use strict';
@@ -52,11 +54,33 @@
     return out;
   }
 
+  /* ---------------- v1.7.5 — 서버 roster_v2_rules 기준 shiftTimes 재동기화 ---------------- */
+  /* SC.rules.shiftTimes 와 _target 을 storedShiftTimes() 기준으로 다시 맞춘다.
+     storedShiftTimes() = 알림·설정에서 이 기기에 저장한 값(SHIFT_TIMES_STORE) → 없으면 서버에서 받은
+     roster_v2_rules → 내장 기본값. 새 기기(빈 저장소)는 첫 pull 로 받은 서버 roster_v2_rules 시각을 쓴다.
+     ⚙ 규칙 편집 중(rulesEditing)에는 초안을 건드리지 않는다. */
+  function refreshSchedRulesTimes() {
+    try {
+      if (!SC || rulesEditing) return false;
+      var next = clone(storedShiftTimes());
+      if (!SC.rules) SC.rules = rulesForTarget(SC.target);
+      var cur = JSON.stringify(SC.rules.shiftTimes || {});
+      SC.rules.shiftTimes = next;
+      SC.rules._target = SC.target;
+      var changed = JSON.stringify(next) !== cur;
+      if (changed) { saveState(); if (mounted) renderAll(); }
+      return changed;
+    } catch (e) { return false; }
+  }
+  /* offline-shim.js pullAll 이 첫 pull 완료·rules 변경 때 호출 */
+  window.__schedSyncRulesFromPull = function () { return refreshSchedRulesTimes(); };
+
   var SC = null;        /* 상태 */
   var mounted = false;
   var worker = null, reqSeq = 0, waits = {};
   var rulesEditing = false;   /* v1.7.1 — 자동 편성 ⚙ 규칙 잠금/편집 상태(기본 잠김, 새로고침 시 다시 잠김) */
   var rulesDraft = null;      /* 편집 중 초안 — 저장 후 잠그기 때 SC.rules 로 확정 */
+  var rulesTimesBase = null;  /* v1.7.5 — ⚙ 규칙 편집 시작 시점의 shiftTimes(JSON) · 실제 편집(dirty) 판정용 */
   var staffAddOpen = false;
   var staffDelPending = null; /* 삭제 확인 시트 대기 */
 
@@ -214,6 +238,7 @@
       rulesDraft._target = SC.target;
       rulesDraft.shiftTimes = Object.assign({}, base.shiftTimes, inc.shiftTimes || {});
       rulesDraft.holidays = (inc.holidays || base.holidays || []).filter(function (x) { return String(x).indexOf(SC.target + '-') === 0; }).sort();
+      rulesTimesBase = JSON.stringify(base.shiftTimes || {});   /* v1.7.5 — 불러오기 전 기준과 비교해 실제 편집 여부 판정 */
       rulesEditing = true;
       renderAll();
       toast('규칙 JSON을 불러왔어요 — 내용을 확인하고 [🔒 저장 후 잠그기]를 눌러 주세요', 3400);
@@ -1352,8 +1377,13 @@
     var err = validateRulesDraft(); if (err) { toast(err, 3200); return; }
     var r = clone(rulesDraft); r._target = SC.target;
     SC.rules = r; rulesEditing = false; rulesDraft = null;
-    var synced = syncTimesToCalcRules(r.shiftTimes);
-    try { if (r.shiftTimes) localStorage.setItem(SHIFT_TIMES_STORE, JSON.stringify(r.shiftTimes)); } catch (e) {}
+    /* v1.7.5 — shiftTimes 를 실제로 편집(dirty)했을 때만 알림·설정 규칙으로 역반영한다.
+       새 기기에서 첫 pull 전 마운트된 내장 기본 시각이 서버 rules 를 덮어쓰던 문제 방지. */
+    var timesEdited = true;
+    try { timesEdited = !rulesTimesBase || JSON.stringify(r.shiftTimes || {}) !== rulesTimesBase; } catch (e) { timesEdited = true; }
+    rulesTimesBase = null;
+    var synced = timesEdited ? syncTimesToCalcRules(r.shiftTimes) : false;
+    try { if (timesEdited && r.shiftTimes) localStorage.setItem(SHIFT_TIMES_STORE, JSON.stringify(r.shiftTimes)); } catch (e) {}
     saveState(); renderAll();
     toast('자동 편성 규칙을 저장하고 다시 잠갔어요 — 다음 편성부터 반영돼요' + (synced ? ' · 알림·설정 근무 시각에도 반영' : ''), 3200);
   }
@@ -1726,7 +1756,7 @@
     if (!/^\d{4}-\d{2}$/.test(target)) { setErr1('대상 월 형식(YYYY-MM)이 올바르지 않아요'); return; }
     if (target !== SC.target) {
       SC.target = target; SC.rules = rulesForTarget(target); SC.rules._target = target;
-      rulesEditing = false; rulesDraft = null; staffAddOpen = false;
+      rulesEditing = false; rulesDraft = null; rulesTimesBase = null; staffAddOpen = false;
       if (SC.plan && SC.plan.target !== target) { SC.plan = null; SC.stage = 'none'; SC.preview = null; }
     }
     SC.busy = true; setErr1(''); setProgress('웹에서 불러오는 중…'); renderStep1();
@@ -2123,7 +2153,7 @@
       if (!/^\d{4}-\d{2}$/.test(v)) return;
       if (v !== SC.target) {
         SC.target = v; SC.rules = rulesForTarget(v); SC.rules._target = v;
-        rulesEditing = false; rulesDraft = null; staffAddOpen = false;
+        rulesEditing = false; rulesDraft = null; rulesTimesBase = null; staffAddOpen = false;
         if (SC.plan && SC.plan.target !== v) { SC.plan = null; SC.stage = 'none'; SC.preview = null; }
         saveState(); renderAll();
       }
@@ -2161,7 +2191,10 @@
     /* v1.7.1 — ⚙ 규칙 잠금/편집 · 직원 추가/삭제 · 불러온 자료 비우기 */
     $('schedRulesUnlockBtn').addEventListener('click', function () {
       if (!guardAdmin()) return;
-      rulesDraft = clone(currentRules()); rulesEditing = true; renderAll();
+      refreshSchedRulesTimes();   /* v1.7.5 — 규칙 창을 열 때 서버 roster_v2_rules 기준으로 shiftTimes 재동기화 */
+      rulesDraft = clone(currentRules()); rulesEditing = true;
+      rulesTimesBase = JSON.stringify(rulesDraft.shiftTimes || {});
+      renderAll();
     });
     $('schedRulesSaveLockBtn').addEventListener('click', saveAndLockSchedRules);
     $('schedRulesResetBtn').addEventListener('click', function () {
@@ -2171,7 +2204,7 @@
       toast('규칙을 기본값으로 되돌렸어요 — 🔒 저장 후 잠그기를 누르면 저장됩니다', 2800);
     });
     $('schedRulesCancelBtn').addEventListener('click', function () {
-      rulesEditing = false; rulesDraft = null; renderAll();
+      rulesEditing = false; rulesDraft = null; rulesTimesBase = null; renderAll();
       toast('변경을 저장하지 않고 규칙을 다시 잠갔어요', 2200);
     });
     /* v1.7.2 — 규칙·명단 JSON 내보내기/불러오기 */
@@ -2279,15 +2312,15 @@
         mounted = false;
         return;
       }
-      if (!mounted) { SC = loadState(); mount(); } else { SC = loadState(); goStep(activeStepFromState()); }
+      if (!mounted) { SC = loadState(); mount(); refreshSchedRulesTimes(); } else { SC = loadState(); refreshSchedRulesTimes(); goStep(activeStepFromState()); }
     } catch (e) {}
   };
   window.__schedTabShown = function () {
     try {
       if (!isAdmin()) return;
       lastRoleKey = 'A';
-      if (!mounted) { SC = loadState(); mount(); }
-      else { renderAll(); checkCloudDraft(); }
+      if (!mounted) { SC = loadState(); mount(); refreshSchedRulesTimes(); }
+      else { refreshSchedRulesTimes(); renderAll(); checkCloudDraft(); }
     } catch (e) {}
   };
   window.__schedDebug = function () { return { cloudDraft: SC.cloudDraft ? { target: SC.cloudDraft.target, stage: SC.cloudDraft.stage, saved_at_kst: SC.cloudDraft.saved_at_kst } : null, draftBanner: !!(($('schedDraftBanner') || {}).classList && !$('schedDraftBanner').classList.contains('hidden')), stage: SC.stage, target: SC.target, mode: SC.mode, busy: SC.busy, plan: SC.plan, preview: SC.preview, pulled: SC.pulled, members: SC.members, membersAll: (SC.members || []).length, includedNames: buildMembers().map(function (m) { return m.name; }), wanted: SC.wanted, lastPush: SC.lastPush, rules: SC.rules, rulesEditing: rulesEditing, rulesDraft: rulesDraft, backupKeep: BACKUP_KEEP, holidaysSource: holidaysJson ? 'holidays.json' : 'builtin', holidaysJsonCount: Object.keys(holidaysJson || {}).length, staff: loadStaff() }; };

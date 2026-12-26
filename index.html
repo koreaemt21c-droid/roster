@@ -1219,7 +1219,7 @@
           <button class="btn btn-sm admin-only hidden" id="wantedExportCsvBtn">CSV</button>
         </div>
       </div>
-      <div class="wanted-save-notice" id="wantedSaveNotice" role="note">⚠ 원티드 설정·신청은 실제 근무표에 저장돼요 (자동 편성만 테스트 서버 분리)</div>
+      <div class="wanted-save-notice" id="wantedSaveNotice" role="note">🟢 실서버(/roster/)에 저장돼요 — 연습은 상단 [🧪 테스트 서버로 전환]을 눌러 주세요</div>
       <div class="wanted-badge" id="wantedStatusBadge" data-state="before" data-open="0" role="status"></div>      <div class="matrix-wrap">
         <table class="roster-table wanted-table" id="wantedTable"></table>
       </div>
@@ -1373,7 +1373,7 @@
       <div id="settingsCopyright" class="copyright-notice" role="note">
         <div>© 2026 최명재. All rights reserved.</div>
         <div>본 앱의 화면 구성·계산 규칙·기능의 무단 복제 및 외부 배포를 금합니다. (서울대학교병원 응급의학과 응급구조사 내부 업무용)</div>
-        <div class="app-version-line">앱 버전 <span id="settingsAppVersion" class="app-version-label">v1.7.4</span></div>
+        <div class="app-version-line">앱 버전 <span id="settingsAppVersion" class="app-version-label">v1.7.5</span></div>
       </div>
     </section>
 
@@ -1392,7 +1392,7 @@
               <div class="card-desc" id="wantedAdminDesc"></div>
             </div>
           </div>
-          <div class="wanted-save-notice" id="wantedAdminSaveNotice" role="note">⚠ 원티드 설정·신청은 실제 근무표에 저장돼요 (자동 편성만 테스트 서버 분리)</div>
+          <div class="wanted-save-notice" id="wantedAdminSaveNotice" role="note">🟢 실서버(/roster/)에 저장돼요 — 연습은 상단 [🧪 테스트 서버로 전환]을 눌러 주세요</div>
           <div class="wanted-step wanted-step-first" id="wantedStepPeriod">
             <div class="wanted-step-title">1) 신청 기간 · 대상 월</div>
             <div class="wanted-date-row" id="wantedDateRow" role="group" aria-label="원티드 신청 기간 설정">
@@ -1492,7 +1492,7 @@
     <footer id="mainCopyright" class="copyright-notice" role="note">
       <div>© 2026 최명재. All rights reserved.</div>
       <div>본 앱의 화면 구성·계산 규칙·기능의 무단 복제 및 외부 배포를 금합니다. (서울대학교병원 응급의학과 응급구조사 내부 업무용)</div>
-      <div class="app-version-line">앱 버전 <span id="mainAppVersion" class="app-version-label">v1.7.4</span></div>
+      <div class="app-version-line">앱 버전 <span id="mainAppVersion" class="app-version-label">v1.7.5</span></div>
     </footer>
   </main>
 
@@ -1637,7 +1637,7 @@
             <li>관리자: 🛡 관리자 전용 → <b>원티드 설정</b> — ① 신청 기간(시작일·차단일)·대상 월 ② OFF 개수·구역 배치(구역 설정 열기 · 전월 배치 불러오기) ③ ✅ 구역 확정 및 원티드 오픈.</li>
             <li>팀원: <b>원티드 신청</b> 탭 → 칸 → 항목 선택 → 설명 확인 → 하단 [저장]. OFF 는 사유 필수, 기타 는 내용(필수)+시간(필수 · 시작~종료).</li>
             <li>기타는 0h 라 시간외·인정 합산과 OFF 한도에서 빠지고, 근무 시간과 겹치면 자동 편성에서 시간 충돌로 처리됩니다.</li>
-            <li>⚠ 원티드 설정·신청은 <b>실제 근무표</b>에 저장됩니다. 테스트 서버로 분리되는 것은 자동 편성뿐입니다.</li>
+            <li>🟢 실서버(/roster/)에 저장돼요 — 연습은 상단 [🧪 테스트 서버로 전환]을 눌러 주세요.</li>
             <li>📝 신청 사유 · 기타 기록: 관리자가 모든 신청의 사유·기타 내용을 한 목록으로 보고 엑셀/CSV 로 받습니다.</li>
           </ul></div>
           <div class="help-item"><h4>📊 시간 계산 · 정산 · 엑셀/CSV</h4><ul>
