@@ -1,14 +1,14 @@
 # 서울대학교병원 응급구조사 근무표 — 아이폰 PWA (무료 · GitHub Pages)
 
-안드로이드 APK v1.7.11(`assets/www`)과 **같은 Firebase DB(`snuh-ems-roster-default-rtdb`)**를 쓰는 정적 웹앱입니다.
+안드로이드 APK v1.7.12(`assets/www`)과 **같은 Firebase DB(`snuh-ems-roster-default-rtdb`)**를 쓰는 정적 웹앱입니다.
 아이폰 Safari에서 열어 [공유(⬆️) → 홈 화면에 추가]하면 앱처럼(standalone) 실행되고, 안드로이드 앱과 실시간으로 연동됩니다.
 
 **공개 저장소용 정리본**: 내장 시드(팀원 이름·사번·근무표·시간외/병가 메모)를 모두 제거했습니다.
 로그인하면 Firebase `/roster` 에서 팀 근무표를 받아 화면에 표시합니다.
 
 ## 파일
-- `index.html` — APK v1.7.11 원본 + iOS PWA 메타·안전 영역 스타일·서비스워커 등록·설치 안내 배너 (내장 시드 `DEFAULT_MEMBERS=[]`, `SEED_2026_12={}`)
-- `offline-shim.js` — APK v1.7.11 원본에서 내장 `SEED` 의 members·shifts·ots 만 빈 값으로 비운 것 (Firebase 인증·RTDB 동기화·xlsx 읽기·내보내기 로직은 동일)
+- `index.html` — APK v1.7.12 원본 + iOS PWA 메타·안전 영역 스타일·서비스워커 등록·설치 안내 배너 (내장 시드 `DEFAULT_MEMBERS=[]`, `SEED_2026_12={}`)
+- `offline-shim.js` — APK v1.7.12 원본에서 내장 `SEED` 의 members·shifts·ots 만 빈 값으로 비운 것 (Firebase 인증·RTDB 동기화·xlsx 읽기·내보내기 로직은 동일)
 - `manifest.webmanifest` — 앱 이름(Android 와 동일 `응급구조사 근무표`)·아이콘·standalone 설정
 - `sw.js` — 앱 셸 캐시(외부 Firebase/API 요청은 캐시 우회)
 - `scheduler-engine.js` — 🤖 근무표 자동 편성 엔진(순수 JS 이식, 개인정보 0건)
@@ -27,9 +27,10 @@
 5. 아이폰 Safari로 접속 → 공유(⬆️) → **홈 화면에 추가** → 홈 화면 아이콘으로 실행
 
 ## 업데이트할 때
-- `index.html`·`offline-shim.js`를 새 APK 버전에 맞춰 다시 만들고 `sw.js`의 `CACHE_VERSION`을 올린다(예: `v1.7.11-pwa-1`).
+- `index.html`·`offline-shim.js`를 새 APK 버전에 맞춰 다시 만들고 `sw.js`의 `CACHE_VERSION`을 올린다(예: `v1.7.12-pwa-1`).
 
 ## 버전
+- **v1.7.12-pwa-1** (2026-12-26) — APK v1.7.12 와 동일 · 승인·명단 1️⃣↔2️⃣ 구역 기준 통일(보고 있는 달 스냅샷 우선 · 다음 달부터 예약은 `→ YYYY-MM 구역 예정` 표시) · 승인·명단 ↔ 원티드 구역 설정 양방향 동기화 · 2️⃣ 비근무 배지 줄 [삭제] 줄바꿈 수정.
 - **v1.7.11-pwa-1** (2026-12-26) — APK v1.7.11 과 동일 · 겨울 헤더 실루엣 2종의 이동 키프레임을 곡선 궤적으로 — 루돌프 썰매는 S자 비행(+14→-14→+3.5→-28px · rotate -7.5~+6deg), 구급차는 완만한 언덕(+9↔-9px · rotate -3.5~+4deg). 54초 주기·겹침 0·기간 12/20~1/15·디자인·기능 변경 없음.
 - **v1.7.10-pwa-1** (2026-12-26) — APK v1.7.10 과 동일 · 겨울 테마(`body.winter-theme`) 기간 `12/20~1/15` 연장 · 헤더 통과 2.5D 컬러 실루엣 2종(루돌프 썰매 · 경광등 켜진 크리스마스 구급차)이 54초 주기로 번갈아 지나감(0~9s 루돌프 → 27~36s 구급차 · 겹침 0 · pointer-events:none · reduced-motion 숨김 · 외부 요청 0).
 - **v1.7.9-pwa-1** (2026-12-26) — APK v1.7.9 와 동일 · `pushMemberMeta()` 테스트 서버(`/roster_staging/memberMeta`) 격리 + `If-Match` 조건부 쓰기(412 시 덮어쓰지 않고 안내) · `☁️ 클라우드 동기화 · [지금 동기화]` 와 `🖼️ 첫 화면(시작 이미지) 설정`(대표 전용)을 `🛡 관리자 전용 → [시간 규칙]` 아래로 이동 · `알림 · 설정` 은 `👤 내 계정 · 로그아웃` + `⏰ 근무별 자동 알람` + `📅 .ics 캘린더 등록`(기본 접힘)만 · 사용 설명서 새 경로 반영.

@@ -690,6 +690,18 @@
     border-radius: 10px;
     background: var(--surface-alt);
   }
+  /* v1.7.12 — 2️⃣ 구역·팀원 명단 행: [구역 드롭다운][이름][배지?][삭제]를 한 줄로 고정.
+     비근무 배지(⏸ 구역대기 · 🛌 휴직자)가 붙은 줄에서 [삭제]가 다음 줄로 밀리던(grid 3열에 4번째 항목) 문제 수정 */
+  #memberList .member-row { display: flex; flex-wrap: nowrap; align-items: center; gap: 10px; }
+  #memberList .member-row > .member-zone-select { flex: 0 1 96px; width: 96px; min-width: 0; }
+  #memberList .member-row > input.input { flex: 1 1 0; width: auto; min-width: 0; }
+  #memberList .member-row > .zone-badge { flex: 0 0 auto; margin-left: 0; }
+  #memberList .member-row > .btn { flex: 0 0 auto; white-space: nowrap; }
+  @media (max-width: 430px) {
+    #memberList .member-row { gap: 6px; padding: 9px 8px; }
+    #memberList .member-row > .member-zone-select { flex-basis: 82px; width: 82px; padding: 6px 4px; font-size: 13px; }
+    #memberList .member-row > .zone-badge { font-size: 10.5px; padding: 1px 5px; }
+  }
 
   .kpi-strip { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   @media (min-width: 680px) { .kpi-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
@@ -1183,6 +1195,8 @@
   .zone-badge.pending { background: #e0e7ff; color: #3730a3; }
   .zone-badge.admin { background: #dbeafe; color: #1e40af; }
   .zone-badge.member { background: #dcfce7; color: #166534; }
+  /* v1.7.12 — 1️⃣ 승인·명단: 다음 달부터 예약된 구역 변경 표시 (→ 2027-01 휴직 예정) */
+  .user-pending-zone { display: inline-block; margin-left: 4px; padding: 1px 6px; border-radius: 999px; font-size: 10.5px; font-weight: 700; background: var(--surface); border: 1px dashed var(--border-strong); color: var(--text-muted); white-space: nowrap; flex-shrink: 0; }
   .member-row.user-row { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
   .user-row-main { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
   .user-row-info { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; font-weight: 700; min-width: 0; }
@@ -1728,7 +1742,7 @@
       <div id="settingsCopyright" class="copyright-notice" role="note">
         <div>© 2026 최명재. All rights reserved.</div>
         <div>본 앱의 화면 구성·계산 규칙·기능의 무단 복제 및 외부 배포를 금합니다. (서울대학교병원 응급의학과 응급구조사 내부 업무용)</div>
-        <div class="app-version-line">앱 버전 <span id="settingsAppVersion" class="app-version-label">v1.7.11</span></div>
+        <div class="app-version-line">앱 버전 <span id="settingsAppVersion" class="app-version-label">v1.7.12</span></div>
       </div>
     </section>
 
@@ -1892,7 +1906,7 @@
     <footer id="mainCopyright" class="copyright-notice" role="note">
       <div>© 2026 최명재. All rights reserved.</div>
       <div>본 앱의 화면 구성·계산 규칙·기능의 무단 복제 및 외부 배포를 금합니다. (서울대학교병원 응급의학과 응급구조사 내부 업무용)</div>
-      <div class="app-version-line">앱 버전 <span id="mainAppVersion" class="app-version-label">v1.7.11</span></div>
+      <div class="app-version-line">앱 버전 <span id="mainAppVersion" class="app-version-label">v1.7.12</span></div>
     </footer>
   </main>
 
@@ -2717,24 +2731,123 @@
     const hit = list.find(x => normalizeEmpNo(memberEmpNoRaw(x)) === em);
     return hit || null;
   }
-  /* 승인된 회원의 배치 구역 — members[].zone 기준. members 에 없으면 member:null */
+  /* v1.7.12 — 지금 보고 있는 달(currentYear·currentMonth)의 월별 스냅샷 구역 — 승인·명단 1️⃣↔2️⃣ 단일 기준 */
+  function memberZoneInView(member) {
+    if (!member) return '';
+    const list = getMembersForMonth(currentYear, currentMonth);
+    const hit = (list || []).find(x => x && x.id === member.id);
+    if (hit) return normZoneLabel(hit.zone || '');
+    return normZoneLabel(member.zone || '');
+  }
+  /* 승인된 회원의 배치 구역 — 지금 보고 있는 달 스냅샷(getMembersForMonth)의 구역을 먼저 쓰고(2️⃣ 구역·팀원 명단과 같은 기준),
+     스냅샷에 없을 때만 members[].zone 으로 폴백한다. members 에 없으면 member:null.
+     다음 달부터 예약된 변경(pendingZoneChange)은 pending 으로 함께 돌려준다. */
   function zoneInfoOfUser(u) {
     const empNo = String((u && (u.emp_no || u.emp_id || u.empNo)) || '').trim();
     const member = findMemberByEmpNo(empNo);
-    if (!member) return { member: null, zone: '' };
-    return { member, zone: normZoneLabel(member.zone || '') };
+    if (!member) return { member: null, zone: '', pending: null };
+    const curMk = monthKey(currentYear, currentMonth);
+    const snapList = getMembersForMonth(currentYear, currentMonth);
+    const snapHit = (snapList || []).find(x => x && x.id === member.id);
+    const zone = snapHit ? normZoneLabel(snapHit.zone || '') : normZoneLabel(member.zone || '');
+    const pz = member.pendingZoneChange;
+    const pending = (pz && pz.zone && /^\d{4}-\d{2}$/.test(String(pz.fromMonth || '')) && String(pz.fromMonth) > curMk)
+      ? { zone: normZoneLabel(pz.zone), fromMonth: String(pz.fromMonth) } : null;
+    return { member: snapHit || member, zone, pending };
+  }
+  /* 승인·명단 구역 변경 대상 찾기 — 1️⃣ 은 사번(emp_no)으로, 2️⃣ 는 명단 행 id(member_id)로 찾는다 */
+  function findMemberForZoneChange(u) {
+    if (!u) return null;
+    const id = String(u.member_id || u.memberId || u.id || '').trim();
+    if (id) { const byId = getMembers().find(x => x && x.id === id); if (byId) return byId; }
+    const empNo = String(u.emp_no || u.emp_id || u.empNo || '').trim();
+    if (empNo) return findMemberByEmpNo(empNo);
+    return null;
+  }
+  /* v1.7.12 — 승인·명단 구역 변경 → 원티드 구역 설정(layout.zones) 양방향 동기화.
+     · startMk 이상의 wanted 월 중 layout.zones 가 이미 있는 달만 맞춘다(없는 달은 새로 만들지 않는다).
+     · 잠긴 달(isMonthLocked)은 건드리지 않는다.
+     · '3교대' 선택이면 그 달 wanted 에 이미 A/B/C구역이 있으면 보존하고, 없으면 z(기본 A구역)로 맞춘다.
+     · 같은 사번 또는 같은 이름의 항목도 함께 맞춘다. */
+  function syncWantedZonesFromZoneChange(member, z, startMk, uiChoice) {
+    if (!member || !member.id) return 0;
+    const store = getWantedStore();
+    const ids = {};
+    ids[member.id] = true;
+    const em = normEmpNo(memberEmpNoRaw(member));
+    const nm = normMemberName(member.name);
+    getMembers().forEach(x => {
+      if (!x || !x.id) return;
+      if ((em && normEmpNo(memberEmpNoRaw(x)) === em) || (nm && normMemberName(x.name) === nm)) ids[x.id] = true;
+    });
+    let touched = 0;
+    Object.keys(store || {}).forEach(mk => {
+      if (!/^\d{4}-\d{2}$/.test(mk) || mk < startMk) return;
+      if (isMonthLocked(mk)) return;
+      const md = store[mk];
+      const layout = md && md.layout;
+      if (!layout || !layout.zones || typeof layout.zones !== 'object') return;
+      let changed = false;
+      Object.keys(ids).forEach(id => {
+        if (!Object.prototype.hasOwnProperty.call(layout.zones, id)) return;
+        const prevW = normZoneLabel(layout.zones[id]);
+        /* 3교대 선택은 resolveUiZoneChoice 가 이미 '기존 A/B/C 보존, 없으면 A구역' 으로 푼 z 를 넘겨준다
+           → 1️⃣·2️⃣·원티드 설정 3곳이 같은 구역이 된다 */
+        const nz = z;
+        if (normZoneLabel(nz) !== prevW) { layout.zones[id] = nz; changed = true; }
+      });
+      if (changed) touched++;
+    });
+    if (touched) saveWantedStore(store);
+    return touched;
+  }
+  /* v1.7.12 — 원티드 구역 설정에서 바꾼 구역을 근무표 쪽으로도 동기화한다.
+     · ym 이 지금 보고 있는 달이면 즉시: members[].zone + ym 이상 스냅샷
+     · ym 이 다음 달 이후면: ym 이상 스냅샷에만 + members[].zone 은 그대로(예약 pending)
+     · 잠긴 달(isMonthLocked) · 퇴사자 · 이미 같은 구역이면 아무 일도 하지 않는다. */
+  function syncRosterZoneFromWanted(member, zone, ym) {
+    if (!member || !member.id) return false;
+    const z = normZoneLabel(zone);
+    if (!z || !/^\d{4}-\d{2}$/.test(String(ym || ''))) return false;
+    if (isMonthLocked(ym)) return false;
+    if (member.retiredFromMonth) return false;
+    const y = parseInt(String(ym).slice(0, 4), 10), mo = parseInt(String(ym).slice(5, 7), 10);
+    const hit = (getMembersForMonth(y, mo) || []).find(x => x && x.id === member.id);
+    const beforeZone = hit ? normZoneLabel(hit.zone || '') : normZoneLabel(member.zone || '');
+    if (beforeZone === z) return false;
+    applyMemberZoneFromMonth({ member_id: member.id, emp_no: memberEmpNoRaw(member), name: member.name }, z, ym, toUiZone(z), { fromWanted: true });
+    return true;
+  }
+  /* 원티드 구역 확정/재확정 — 확정한 구역 배치(layout.zones)를 승인·명단(스냅샷·members 정책)에도 반영 */
+  function syncRosterZonesFromWantedLayout(mk, zones) {
+    if (!zones || typeof zones !== 'object') return 0;
+    const all = getMembers();
+    let n = 0;
+    Object.keys(zones).forEach(id => {
+      const m = all.find(x => x && x.id === id);
+      if (!m) return;
+      if (syncRosterZoneFromWanted(m, zones[id], mk)) n++;
+    });
+    return n;
   }
   /* v1.7.6 — 적용 시작 월(startMk)부터 구역을 바꾼다.
      · startMk 이전(과거 달) 스냅샷은 절대 건드리지 않는다.
      · startMk 스냅샷이 없으면 지금 보이는 명단으로 만든다(members.zone 을 바꾸기 전의 구역 기준).
      · startMk 이상의 기존 스냅샷에도 같은 구역을 반영한다(없는 사람이면 맨 끝에 추가).
-     · 일반 근무 구역으로 바뀌면 wantedAllowOnLeave(복직 예정·원티드 허용)는 자동 해제. */
-  function applyMemberZoneFromMonth(u, zone, startMk) {
+     · 일반 근무 구역으로 바뀌면 wantedAllowOnLeave(복직 예정·원티드 허용)는 자동 해제.
+     · v1.7.12 — startMk 가 지금 보고 있는 달보다 뒤(다음 달부터)면: 지금 달 스냅샷과 members[].zone 은
+       기존 구역을 그대로 두고 startMk 이상 스냅샷에만 반영 + pendingZoneChange(예약) 기록.
+       지금 달 이하면 members[].zone 과 startMk 이상 스냅샷을 모두 새 구역으로 맞춘다.
+     · 구역을 바꾸면 원티드 구역 설정(layout.zones)도 함께 동기화한다(uiChoice = 드롭다운에서 고른 값). */
+  function applyMemberZoneFromMonth(u, zone, startMk, uiChoice, opts) {
+    opts = opts || {};
     const z = normZoneLabel(zone);
     const empNo = String((u && (u.emp_no || u.emp_id || u.empNo)) || '').trim();
     const name = String((u && u.name) || '').trim();
-    const before = findMemberByEmpNo(empNo);
-    const prevZone = before ? normZoneLabel(before.zone) : '';
+    const before = findMemberForZoneChange(u);
+    const curMk = monthKey(currentYear, currentMonth);
+    const future = String(startMk) > curMk;   /* v1.7.12 — 다음 달부터: 지금 달·members 정책은 그대로 */
+    const prevZone = before ? (memberZoneInView(before) || normZoneLabel(before.zone || '')) : '';
     const firstRegistration = !before || isNonWorkingZone(prevZone);   /* v1.7.7 — 신규 승인 · 휴직/구역대기에서 처음 등록 */
     const layout = getLayoutByMonth();
     const ensureSnap = (mk) => {
@@ -2743,18 +2856,8 @@
       layout[mk] = getMembersForMonth(y, m).map(v => ({ id: v.id, zone: v.zone || '기타' }));
       saveLayoutByMonth(layout);
     };
-    const curMk = monthKey(currentYear, currentMonth);
-    if (startMk > curMk) ensureSnap(curMk);   /* 다음 달부터 — 이번 달은 지금 모습 그대로 보존 */
+    if (future) ensureSnap(curMk);   /* 다음 달부터 — 이번 달은 지금 모습 그대로 보존 */
     ensureSnap(startMk);
-    Object.keys(layout).forEach(k => {
-      if (!/^\d{4}-\d{2}$/.test(k) || k < startMk) return;
-      let arr = layout[k];
-      if (!Array.isArray(arr)) return;
-      const entry = arr.find(e => e && e.id === (before && before.id));
-      if (before && entry) entry.zone = z;
-      else if (before) arr.push({ id: before.id, zone: z });
-      else if (!arr.some(e => e && e.id === '__new__' )) { /* 새 사번은 아래에서 추가 */ }
-    });
     const all = getMembers();
     let m;
     if (!before) {
@@ -2767,13 +2870,31 @@
       all.push(m);
     } else {
       m = all.find(x => x.id === before.id) || before;
-      m.zone = z;
+      if (future) {
+        /* members[].zone 은 기존 구역 그대로 유지 — 다음 달부터 바뀔 구역만 예약으로 기록 */
+        if (z !== prevZone) m.pendingZoneChange = { zone: z, fromMonth: String(startMk) };
+        else delete m.pendingZoneChange;
+      } else {
+        m.zone = z;
+        delete m.pendingZoneChange;
+      }
     }
-    if (z !== '휴직') delete m.wantedAllowOnLeave;   /* 일반 근무 구역으로 바뀌면 복직 예정(원티드 허용) 자동 해제 */
+    Object.keys(layout).forEach(k => {
+      if (!/^\d{4}-\d{2}$/.test(k) || k < startMk) return;
+      const arr = layout[k];
+      if (!Array.isArray(arr)) return;
+      const entry = arr.find(e => e && e.id === m.id);
+      if (entry) entry.zone = z;
+      else if (before) arr.push({ id: m.id, zone: z });
+    });
+    if (!future && z !== '휴직') delete m.wantedAllowOnLeave;   /* 일반 근무 구역으로 바뀌면 복직 예정(원티드 허용) 자동 해제 */
     delete m.retiredFromMonth;   /* 퇴사 처리됐던 사번이 다시 배치되면 명단·원티드에 다시 살아난다 */
-    if (firstRegistration) resetMemberMetaDefaults(empNo, name);   /* v1.7.7 — 신규 승인(구역대기 포함) · 휴직/구역대기 첫 등록은 A구역 가능·소아 가능 false/false 시작 */
+    if (firstRegistration) resetMemberMetaDefaults(empNo || (before ? memberEmpNoRaw(before) : ''), name || (before ? before.name : ''));   /* v1.7.7 — 신규 승인(구역대기 포함) · 휴직/구역대기 첫 등록은 A구역 가능·소아 가능 false/false 시작 */
     saveMembers(all);
     saveLayoutByMonth(layout);
+    if (!opts.fromWanted) {   /* v1.7.12 — 승인·명단 구역 변경을 원티드 구역 설정에도 동기화 */
+      try { syncWantedZonesFromZoneChange(m, z, String(startMk), uiChoice || toUiZone(z)); } catch (e) {}
+    }
     return m;
   }
   function setWantedAllowOnLeave(empNo, on) {
@@ -4018,15 +4139,14 @@
         if (!(await ensureMonthUnlockedFresh(lockMk))) { renderAll(false); return; }
         const prevZ = normZoneLabel(m.zone || '');
         if (!zInp.value.trim()) { renderAll(); return; }
-        const z = resolveUiZoneChoice(zInp.value.trim(), prevZ);
+        const uiChoice = zInp.value.trim();
+        const z = resolveUiZoneChoice(uiChoice, prevZ);
         if (prevZ && z === prevZ) { showToast(`${m.name} · 3교대(${prevZ}) 그대로 — 기존 A/B/C구역은 보존돼요`); renderAll(); return; }
-        const next = getMembers();
-        const target = next.find(x => x.id === m.id);
-        if (target) { target.zone = z; if (z !== '휴직') delete target.wantedAllowOnLeave; saveMembers(next); }
-        if (isNonWorkingZone(prevZ)) resetMemberMetaDefaults((target && target.empNo) || m.empNo || '', (target && target.name) || m.name || '');   /* v1.7.7 — 휴직/구역대기에서 나오는 첫 등록 false/false */
-        /* 구역 수정은 지금 보고 있는 달 스냅샷에만 반영 — 다른 달 구역은 그대로 */
-        updateZoneForMonth(currentYear, currentMonth, m.id, z);
+        /* v1.7.12 — 2️⃣ 구역 변경도 1️⃣·원티드 구역 설정과 같은 경로(applyMemberZoneFromMonth)로 반영:
+           지금 보고 있는 달 스냅샷 + members[].zone + startMk 이상 스냅샷 + 원티드 구역 설정(layout.zones) 동기화 */
+        applyMemberZoneFromMonth({ member_id: m.id, emp_no: memberEmpNoRaw(m), name: m.name }, z, lockMk, uiChoice);
         renderAll();
+        refreshZoneUserLists();
         showToast(`${m.name} · ${uiZoneDisplay(z)}로 배치했어요`);
       });
       const nInp = document.createElement('input'); nInp.className = 'input'; nInp.value = m.name; nInp.placeholder = '이름';
@@ -5246,12 +5366,23 @@
       sel.addEventListener('change', () => {
         if (sel.value === '__custom__') { custom.classList.remove('hidden'); try { custom.focus(); } catch (e) {} return; }
         custom.classList.add('hidden');
-        if (mutateWantedLayout(mk, cur => { cur.zones[mem.id] = sel.value; })) showToast(`${mem.name} · ${sel.value}로 구역을 바꿨어요`);
+        if (mutateWantedLayout(mk, cur => { cur.zones[mem.id] = sel.value; })) {
+          /* v1.7.12 — 원티드 구역 변경을 승인·명단(스냅샷·members 정책)에도 동기화 */
+          let synced = false;
+          try { synced = syncRosterZoneFromWanted(mem, sel.value, mk); } catch (e) {}
+          if (synced) { renderAll(); refreshZoneUserLists(); }   /* 2️⃣ 구역·팀원 명단 목록도 새 구역으로 다시 그린다 */
+          showToast(`${mem.name} · ${sel.value}로 구역을 바꿨어요` + (synced ? ' · 승인·명단에도 반영' : ''));
+        }
       });
       custom.addEventListener('change', () => {
         const v = custom.value.trim();
         if (!v) { showToast('구역 이름을 입력해 주세요'); return; }
-        if (mutateWantedLayout(mk, cur => { cur.zones[mem.id] = v; })) showToast(`${mem.name} · ${v}로 구역을 바꿨어요`);
+        if (mutateWantedLayout(mk, cur => { cur.zones[mem.id] = v; })) {
+          let synced = false;
+          try { synced = syncRosterZoneFromWanted(mem, v, mk); } catch (e) {}
+          if (synced) { renderAll(); refreshZoneUserLists(); }   /* 2️⃣ 구역·팀원 명단 목록도 새 구역으로 다시 그린다 */
+          showToast(`${mem.name} · ${v}로 구역을 바꿨어요` + (synced ? ' · 승인·명단에도 반영' : ''));
+        }
       });
       /* v1.7.8 — 수동 ↑↓ 이동 버튼 제거: 구역 순서(총괄→A→B→C→술기→구역대기→휴직) → 사번 자동 정렬 */
       if (wzEl) row.append(idxEl, nameEl, wzEl, sel, custom);
@@ -5964,6 +6095,7 @@
       }
     });
     if (needRender) renderAll(false);
+    if (needRender) refreshZoneUserLists();   /* v1.7.12 — 원티드 탭 ↔ 월 이동 시 1️⃣ 회원 목록 구역도 다시 */
     applyTabChrome();
     /* 한 화면 보기는 개인 달력 탭에서만 화면을 고정한다 */
     applyCalFitMode();
@@ -6489,6 +6621,7 @@
     currentYear = y;
     currentMonth = m;
     renderAll();
+    refreshZoneUserLists();   /* v1.7.12 — 1️⃣ 승인·명단도 보고 있는 달 스냅샷 기준으로 다시 그린다 */
   }
   // v1.6.14 — 월별 근무표 잠금/해제 버튼 + 1단계 확인 시트
   document.getElementById('toggleMonthLockBtn').addEventListener('click', openMonthLockConfirm);
@@ -6616,6 +6749,7 @@
     wantedOffLimitDirty = false;
     wantedOffLimitDirtyMonth = '';
     renderAll(false);
+    refreshZoneUserLists();   /* v1.7.12 — 1️⃣ 승인·명단도 새 대상 월 스냅샷 기준으로 */
   });
   document.getElementById('wantedTargetMonthSaveBtn').addEventListener('click', () => {
     if (!isAdmin) return;
@@ -6633,6 +6767,7 @@
     wantedOffLimitDirty = false;
     wantedOffLimitDirtyMonth = '';
     renderAll(false);
+    refreshZoneUserLists();   /* v1.7.12 — 1️⃣ 승인·명단도 새 대상 월 스냅샷 기준으로 */
     showToast(`원티드 기본 대상 월을 ${val}로 설정했어요`);
   });
   document.getElementById('wantedZonePanelToggle').addEventListener('click', () => {
@@ -6735,7 +6870,11 @@
     wantedOffLimitDirty = false;
     wantedOffLimitDirtyMonth = '';
     clearWantedDateError();
-    renderAll(false);
+    /* v1.7.12 — 확정한 구역 배치(layout.zones)를 승인·명단(스냅샷·members 정책)에도 동기화 */
+    let syncedN = 0;
+    try { syncedN = syncRosterZonesFromWantedLayout(mk, (md.layout && md.layout.zones) || {}); } catch (e) {}
+    renderAll(syncedN > 0);   /* 2️⃣ 구역·팀원 명단 목록도 새 구역으로 다시 그린다 */
+    if (syncedN) refreshZoneUserLists();
     const stNow = getWantedStatus(mk, md.settings);
     showToast(`${wasConfirmed ? '✅ 구역 재확정 완료' : '✅ 구역 확정 완료'} · ${stNow.currentLabel}`);
   });
@@ -7774,6 +7913,14 @@
         sbEl.className = 'zone-badge ' + sb.cls + ' user-status-badge';
         sbEl.textContent = sb.text;
         info.appendChild(sbEl);
+        if (zi.pending) {
+          /* v1.7.12 — 다음 달부터 예약된 구역 변경 표시 (예: → 2027-01 휴직 예정) */
+          const pdEl = document.createElement('span');
+          pdEl.className = 'user-pending-zone';
+          pdEl.textContent = `→ ${zi.pending.fromMonth} ${zi.pending.zone} 예정`;
+          pdEl.title = `${zi.pending.fromMonth}부터 ${zi.pending.zone}(으)로 바뀌는 예약이 있어요 — 지금 보고 있는 달은 ${zi.zone} 그대로입니다`;
+          info.appendChild(pdEl);
+        }
         main.appendChild(info);
 
         const btns = document.createElement('div');
@@ -7806,7 +7953,7 @@
               loadUsersList();
               return;
             }
-            applyMemberZoneFromMonth(u, nextZone, monthKey(currentYear, currentMonth));
+            applyMemberZoneFromMonth(u, nextZone, monthKey(currentYear, currentMonth), sel.value);
             showToast(`${u.name} · ${uiZoneDisplay(nextZone)}로 배치했어요`);
             loadUsersList();
             renderAll();
@@ -7895,6 +8042,12 @@
   let returnPending = null;    /* { user:{emp_no,name}, zone } — 구역대기·휴직 → 일반 근무 구역(복직·배치) */
   let retirePending = null;    /* { user:{emp_no,name} } */
 
+  /* v1.7.12 — 1️⃣ 승인·명단(회원 목록)을 지금 보고 있는 달 기준으로 다시 그린다.
+     구역 표시(zoneInfoOfUser)가 지금 달 스냅샷을 따르므로 월 이동 · 원티드 구역 변경 뒤에 부른다. */
+  function refreshZoneUserLists() {
+    try { if (isOwner) loadUsersList(); } catch (e) {}
+    try { if (typeof window.__rosterAdminUsersRefresh === 'function') window.__rosterAdminUsersRefresh(); } catch (e) {}
+  }
   function refreshUserListsAfterMemberChange() {
     try { if (isOwner) loadUsersList(); } catch (e) {}
     try { if (typeof window.__rosterAdminUsersRefresh === 'function') window.__rosterAdminUsersRefresh(); } catch (e) {}
@@ -7939,8 +8092,8 @@
       /* v1.7.6 — 같은 사번이 이미 members 에 있으면 중복 추가 0. 새 사번이면 members + 현재 달 layout 에 자동 편입(선택 구역, 기본 구역대기) */
       const before = zoneInfoOfUser(u);
       let added = false;
-      if (!before.member) { applyMemberZoneFromMonth(u, zone, monthKey(currentYear, currentMonth)); added = true; }
-      else if (normZoneLabel(before.zone) !== zone) { applyMemberZoneFromMonth(u, zone, monthKey(currentYear, currentMonth)); }
+      if (!before.member) { applyMemberZoneFromMonth(u, zone, monthKey(currentYear, currentMonth), toUiZone(zone)); added = true; }
+      else if (normZoneLabel(before.zone) !== zone) { applyMemberZoneFromMonth(u, zone, monthKey(currentYear, currentMonth), toUiZone(zone)); }
       showToast(`${u.name}님을 ${p.action === 'approve_admin' ? '지정 관리자' : '일반 팀원'}으로 승인했어요` + (added ? ` · ${zone}로 명단에 편입` : ''));
       refreshUserListsAfterMemberChange();
     } catch (e) { showToast('승인 중 오류가 났어요'); }
@@ -8005,7 +8158,7 @@
       }
       const before = zoneInfoOfUser(u);
       if (!before.member || normZoneLabel(before.zone) !== '휴직') {
-        applyMemberZoneFromMonth(u, '휴직', startMk);
+        applyMemberZoneFromMonth(u, '휴직', startMk, '휴직');
       }
       showToast(`${u.name}님을 휴직으로 바꿨어요 · ${startMk}부터 적용` + (demote ? ' · 지정 관리자 해제' : ''));
       refreshUserListsAfterMemberChange();
@@ -8039,7 +8192,7 @@
     const rNext = document.getElementById('returnStartNext');
     const startMk = (rNext && rNext.checked) ? nextMonthKeyOf(curMk) : curMk;
     closeReturnConfirm();
-    applyMemberZoneFromMonth(p.user, p.zone, startMk);
+    applyMemberZoneFromMonth(p.user, p.zone, startMk, toUiZone(p.zone));
     showToast(`${p.user.name} · ${uiZoneDisplay(p.zone)}로 복직·배치했어요 · ${startMk}부터 적용`);
     refreshUserListsAfterMemberChange();
   }
@@ -8356,7 +8509,7 @@
     buildMetaEditor: buildUserMetaEditor,
     saveMemberMeta: saveUserMemberMeta,
     ensureMemberMeta: function () { const api = window.__schedStaffApi; if (!api || typeof api.ensureMeta !== 'function') return Promise.resolve(false); return Promise.resolve(api.ensureMeta()); },
-    assignZoneNow: function (u, zone) { return applyMemberZoneFromMonth(u, zone, monthKey(currentYear, currentMonth)); },
+    assignZoneNow: function (u, zone, uiChoice) { return applyMemberZoneFromMonth(u, zone, monthKey(currentYear, currentMonth), uiChoice || toUiZone(zone)); },
     openLeaveConfirm: function (u) { openLeaveConfirm(u); },
     openReturnConfirm: function (u, zone) { openReturnConfirm(u, zone); },
     openApproveModal: function (u, action) { openApproveZoneModal(u, action); },

@@ -144,7 +144,7 @@
 (function () {
   'use strict';
 
-  var APP_VERSION = '1.7.11-pwa-1';
+  var APP_VERSION = '1.7.12-pwa-1';
   var registerInFlight = {};   /* 가입 요청이 진행 중인 uid — 중복 클릭으로 두 번째 요청이 끼어들지 못하게 막는다(v1.6.6) */
   var CLOUD_BASE = 'https://snuh-ems-roster-default-rtdb.asia-southeast1.firebasedatabase.app';
   var PROJECT_ID = 'snuh-ems-roster';
@@ -2985,6 +2985,13 @@
           if (uiZoneVal && uiZones.indexOf(uiZoneVal) < 0) { var oc = document.createElement('option'); oc.value = uiZoneVal; oc.textContent = uiZoneVal; sel.appendChild(oc); }
           sel.value = uiZoneVal;
           if (zu.isTriZone && zu.isTriZone(zi.zone)) sel.title = '3교대(' + zi.zone + ') — 3교대를 고르면 기존 ' + zi.zone + ' 그대로 보존';
+          if (zi && zi.pending) {
+            var pdEl = document.createElement('span');
+            pdEl.className = 'user-pending-zone';
+            pdEl.textContent = '→ ' + zi.pending.fromMonth + ' ' + zi.pending.zone + ' 예정';
+            pdEl.title = zi.pending.fromMonth + '부터 ' + zi.pending.zone + '(으)로 바뀌는 예약이 있어요 — 지금 보고 있는 달은 ' + zi.zone + ' 그대로입니다';
+            info.appendChild(pdEl);
+          }
           sel.addEventListener('change', function () {
             if (!sel.value) return;
             var prevZone = zu.normZone(zi.zone);
@@ -3004,7 +3011,7 @@
               renderUsersForAdmin();
               return;
             }
-            zu.assignZoneNow({ emp_no: u.emp_id, name: u.name }, nextZone);
+            zu.assignZoneNow({ emp_no: u.emp_id, name: u.name }, nextZone, sel.value);
             toast(u.name + ' · ' + (zu.uiZoneDisplay ? zu.uiZoneDisplay(nextZone) : nextZone) + '로 배치했어요');
             renderUsersForAdmin();
             if (typeof window.__rosterMembersChanged === 'function') window.__rosterMembersChanged();
