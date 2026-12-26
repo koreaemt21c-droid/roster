@@ -163,7 +163,9 @@
       var next = Object.assign({}, cur);
       ['name', 'empNo', 'hireDate', 'rank', 'memo'].forEach(function (f) { if (r[f] !== undefined) next[f] = r[f]; });
       if (r.sonaOk !== undefined) next.sonaOk = !!r.sonaOk;
+      if (r.aOk !== undefined) next.aOk = !!r.aOk;   /* v1.7.7 — A구역 가능 체크 공유 */
       ['attendanceCount', 'swapReqCount'].forEach(function (f) { if (r[f] !== undefined) next[f] = parseInt(r[f] || 0, 10) || 0; });
+      if (r.aOk === undefined) { next.aOk = undefined; next = migrateStaffRecord(next, ymdKstNow()); }   /* v1.7.7 이전 서버 기록은 기존 기준으로 초기값 재계산 */
       staff[k] = next; used++;
     });
     if (used) saveStaff(staff);
@@ -176,7 +178,7 @@
       var st = staff[k] || {};
       var key = normEmp(st.empNo || '') || normName(st.name || k) || k;
       if (!key) return;
-      var rec = { name: st.name || '', empNo: st.empNo || '', hireDate: st.hireDate || '', sonaOk: !!st.sonaOk };
+      var rec = { name: st.name || '', empNo: st.empNo || '', hireDate: st.hireDate || '', aOk: !!st.aOk, sonaOk: !!st.sonaOk };
       if (st.rank) rec.rank = st.rank;
       if (st.memo) rec.memo = st.memo;
       if (st.attendanceCount) rec.attendanceCount = parseInt(st.attendanceCount, 10) || 0;
@@ -364,17 +366,52 @@
       localStorage.setItem(LS_KEY, JSON.stringify(d));
     } catch (e) {}
   }
+  /* ---- v1.7.7 — A구역 가능(aOk) · 소아 가능(sonaOk) 체크값 전용 판정.
+     v1.7.7 이전 기록(aOk 필드 없음)은 최초 1회만 기존 기준(경력 2년 / 1년 + 소아 가능 예외)으로 초기값을 계산해
+     기존 자격이 날아가지 않게 한다. 신규 승인·복직자는 aOk:false, sonaOk:false 로 명시 저장된다. ---- */
+  function ymdKstNow() { var d = kstNow(); return d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate()); }
+  function legacyEligible(rec, years, refIso) {
+    var s = String((rec && rec.hireDate) || '').trim();
+    var m = /^(\d{4})[-./](\d{1,2})[-./](\d{1,2})/.exec(s);
+    if (!m) return false;
+    var y = parseInt(m[1], 10) + years, mo = parseInt(m[2], 10), dd = parseInt(m[3], 10);
+    if (mo < 1 || mo > 12 || dd < 1 || dd > 31) return false;
+    if (mo === 2 && dd === 29) dd = 28;
+    var lim = y + '-' + pad2(mo) + '-' + pad2(dd);
+    return lim <= refIso;
+  }
+  function migrateStaffRecord(rec, refIso) {
+    if (!rec || typeof rec !== 'object') return rec;
+    if (rec.aOk !== undefined) return rec;   /* v1.7.7 이후 기록은 그대로 */
+    var out = Object.assign({}, rec);
+    out.sonaOk = (rec.sonaOk === true) || legacyEligible(rec, 1, refIso);
+    out.aOk = legacyEligible(rec, 2, refIso);
+    return out;
+  }
+  function migrateStaffMap(staff) {
+    var refIso = ymdKstNow(), changed = false;
+    Object.keys(staff || {}).forEach(function (k) {
+      var rec = staff[k];
+      if (!rec || typeof rec !== 'object' || rec.aOk !== undefined) return;
+      staff[k] = migrateStaffRecord(rec, refIso);
+      changed = true;
+    });
+    return changed;
+  }
   function loadStaff() {
+    var staff = null;
     try {
       var raw = localStorage.getItem(STAFF_KEY);
-      if (raw) { var d = JSON.parse(raw); if (d && typeof d === 'object') return d; }
+      if (raw) { var d = JSON.parse(raw); if (d && typeof d === 'object') staff = d; }
     } catch (e) {}
-    if (Array.isArray(window.__ROSTER_STAFF_SEED)) {
-      var m = {};
-      window.__ROSTER_STAFF_SEED.forEach(function (a) { m[normEmp(a.empNo) || normName(a.name)] = a; });
-      return m;
+    if (!staff) {
+      staff = {};
+      if (Array.isArray(window.__ROSTER_STAFF_SEED)) {
+        window.__ROSTER_STAFF_SEED.forEach(function (a) { staff[normEmp(a.empNo) || normName(a.name)] = Object.assign({}, a); });
+      }
     }
-    return {};
+    if (migrateStaffMap(staff)) { try { localStorage.setItem(STAFF_KEY, JSON.stringify(staff)); } catch (e) {} }
+    return staff;
   }
   function saveStaff(m) { try { localStorage.setItem(STAFF_KEY, JSON.stringify(m)); } catch (e) {} }
   function staffKeyOf(m) { return normEmp(m.empNo) || normName(m.name); }
@@ -428,7 +465,7 @@
       if (st.excluded) return;   /* v1.7.1 — 휴직/편성 제외 */
       out.push({
         id: m.id, zone: m.zone, name: m.name, empNo: m.empNo || st.empNo || '', hireDate: st.hireDate || '', rank: st.rank || '',
-        sonaOk: !!st.sonaOk, memo: st.memo || '', attendanceCount: parseInt(st.attendanceCount || 0, 10) || 0, swapReqCount: parseInt(st.swapReqCount || 0, 10) || 0
+        aOk: st.aOk === true, sonaOk: st.sonaOk === true, memo: st.memo || '', attendanceCount: parseInt(st.attendanceCount || 0, 10) || 0, swapReqCount: parseInt(st.swapReqCount || 0, 10) || 0
       });
     });
     return out;
@@ -1216,7 +1253,7 @@
     var lb = $('schedModeLabel');
     if (lb) { lb.textContent = live ? '🟢 실서버 (/roster/)' : '🧪 테스트 서버 (/roster_staging/)'; lb.setAttribute('data-mode', SC.mode); }
     var bar = $('schedModeBar'); if (bar) bar.classList.toggle('live', live);
-    var tb = $('schedModeToggleBtn'); if (tb) { tb.textContent = live ? '🧪 테스트 서버로 전환' : '🟢 실서버로 전환'; tb.disabled = !!SC.busy; }
+    /* v1.7.7 — 전환 버튼은 상단 헤더(실서버) / 노란 배너(테스트 모드) 중 1곳만. 모드바는 현재 모드 상태 표시만 */
     var meta = $('schedModeMeta');
     if (meta) {
       var s = cloudSession();
@@ -1248,7 +1285,7 @@
     renderStaffBox();
     renderRulesEditor(false);
     var busy = SC.busy;
-    ['schedPullBtn', 'schedCopyBtn', 'schedClearDataBtn', 'schedRunDraftBtn', 'schedModeToggleBtn'].forEach(function (id) { var b = $(id); if (b) b.disabled = busy; });
+    ['schedPullBtn', 'schedCopyBtn', 'schedClearDataBtn', 'schedRunDraftBtn'].forEach(function (id) { var b = $(id); if (b) b.disabled = busy; });
   }
   function renderStaffBox() {
     /* v1.7.6 — 읽기 전용 요약 테이블. 직원 구역·휴직·복직·임용일·소아 자격·퇴사는 승인·명단 한 곳에서 관리한다 */
@@ -1270,10 +1307,11 @@
         : (excluded ? '<span class="sched-staff-badge">휴직/제외</span>' : '편성');
       return '<tr class="' + (offUi ? 'sched-staff-off' : '') + '"><td>' + esc(m.zone) + '</td><td>' + esc(m.name) + '</td><td>' + esc(m.empNo || '') + '</td>' +
         '<td>' + (st.hireDate ? esc(st.hireDate) : '<span style="opacity:0.45">-</span>') + '</td>' +
-        '<td style="text-align:center">' + (st.sonaOk ? '✓' : '<span style="opacity:0.45">-</span>') + '</td>' +
+        '<td style="text-align:center">' + (st.aOk === true ? '✓' : '<span style="opacity:0.45">-</span>') + '</td>' +
+        '<td style="text-align:center">' + (st.sonaOk === true ? '✓' : '<span style="opacity:0.45">-</span>') + '</td>' +
         '<td>' + state + '</td></tr>';
     }).join('');
-    box.innerHTML = '<table class="sched-table sched-staff-table"><thead><tr><th>구역</th><th>이름</th><th>사번</th><th>임용일</th><th>소아 가능</th><th>편성 상태</th></tr></thead><tbody>' + rows + '</tbody></table>';
+    box.innerHTML = '<table class="sched-table sched-staff-table"><thead><tr><th>구역</th><th>이름</th><th>사번</th><th>임용일</th><th>A구역 가능</th><th>소아 가능</th><th>편성 상태</th></tr></thead><tbody>' + rows + '</tbody></table>';
   }
 
   /* ---------------- v1.7.1 — ⚙ 규칙 잠금 보호 편집 · 직원 추가/제외/삭제 · 불러온 자료 비우기 ---------------- */
@@ -1478,7 +1516,7 @@
     SC.members = (SC.members || []).concat([m]);
     var staff = loadStaff(); var k = normEmp(empNo) || normName(name);
     var old = staff[k] || staff[normName(name)] || {};
-    staff[k] = Object.assign({}, old, { empNo: empNo, name: name, hireDate: hire, sonaOk: sona, custom: true, id: id, zone: zone });
+    staff[k] = Object.assign({}, old, { empNo: empNo, name: name, hireDate: hire, aOk: false, sonaOk: sona, custom: true, id: id, zone: zone });
     delete staff[k].excluded;
     saveStaff(staff);
     staffAddOpen = false;
@@ -2045,7 +2083,7 @@
     root.innerHTML = [
       '<div class="sched-draft-banner hidden" id="schedDraftBanner" role="status"><span id="schedDraftBannerText"></span><span class="sched-draft-ops"><button type="button" class="btn btn-primary btn-sm" id="schedDraftResumeBtn">이어서 하기</button><button type="button" class="btn btn-sm" id="schedDraftDiscardBtn">버리기</button></span></div>',
       '<div class="sched-modebar" id="schedModeBar"><div class="sched-mode-label" id="schedModeLabel">🟢 실서버 (/roster/)</div>',
-      '<button type="button" class="btn btn-sm" id="schedModeToggleBtn">🟢 실서버로 전환</button><div class="sched-mode-meta" id="schedModeMeta"></div></div>',
+      '<div class="sched-mode-meta" id="schedModeMeta"></div></div>',
       '<div class="sched-stepper" id="schedStepper" role="tablist" aria-label="자동 편성 4단계">',
       '<button type="button" class="sched-step active" data-goto="1">1 자료</button>',
       '<button type="button" class="sched-step" data-goto="2" disabled>2 초안</button>',
@@ -2063,8 +2101,8 @@
       '    <div class="sched-row"><label class="btn btn-sm" for="schedWantedFile">원티드 엑셀 선택</label><input type="file" id="schedWantedFile" accept=".xlsx,.csv" class="hidden"><span class="sched-note" id="schedWantedFileName">선택 안 함</span></div>',
       '    <div class="sched-row"><label class="btn btn-sm" for="schedRosterFile">전달 근무표 엑셀</label><input type="file" id="schedRosterFile" accept=".xlsx,.csv" class="hidden"><span class="sched-note" id="schedRosterFileName">선택 안 함</span></div>',
       '    <div class="sched-note" id="schedFileInfo"></div></div>',
-      '  <details class="sched-card sched-fold" id="schedStaffFold"><summary>👥 직원 명단 (읽기 전용 요약 · 임용일 · 소아 자격) — A구역 2년 · C구역 1년 판정</summary>',
-      '    <div class="sched-note" id="schedStaffHubNote" style="font-weight:700">직원 구역·휴직·복직·임용일·소아 자격·퇴사 관리는 <b>[승인·명단]</b> 한 곳에서 해요.</div>',
+      '  <details class="sched-card sched-fold" id="schedStaffFold"><summary>👥 직원 명단 (읽기 전용 요약 · 임용일 · A구역 가능 · 소아 가능) — 체크값 기준</summary>',
+      '    <div class="sched-note" id="schedStaffHubNote" style="font-weight:700">직원 구역·휴직·복직·임용일·A구역 가능·소아 가능·퇴사 관리는 <b>[승인·명단]</b> 한 곳에서 해요.</div>',
       '    <div class="sched-row"><button type="button" class="btn btn-primary btn-sm" id="schedGoMembersBtn">🛡 승인·명단에서 수정하기</button><span class="sched-note" id="schedStaffSummary"></span></div>',
       '    <div class="sched-row"><button type="button" class="btn btn-sm" id="schedStaffExportBtn">⬇ 명단 JSON</button>',
       '      <button type="button" class="btn btn-sm" id="schedStaffImportBtn">📤 명단 JSON 불러오기</button>',
@@ -2142,7 +2180,6 @@
   function bindEvents() {
     var root = $('schedRoot');
     if (!root) return;
-    $('schedModeToggleBtn').addEventListener('click', function () { setMode(SC.mode === 'live' ? 'staging' : 'live'); });
     $('schedDraftResumeBtn').addEventListener('click', resumeCloudDraft);
     $('schedDraftDiscardBtn').addEventListener('click', discardCloudDraft);
     $('schedPullBtn').addEventListener('click', doPull);
@@ -2331,16 +2368,27 @@
       }
       return null;
     },
-    saveMeta: function (empNo, name, hireDate, sonaOk) {
+    saveMeta: function (empNo, name, hireDate, sonaOk, aOk) {
       if (!isAdmin()) return Promise.resolve({ ok: false, error: 'admin_only' });
       var staff = loadStaff();
       var key = normEmp(empNo) || normName(name);
       if (!key) return Promise.resolve({ ok: false, error: 'no_key' });
       var cur = staff[key] || staff[normName(name || '')] || {};
-      var next = Object.assign({}, cur, { empNo: String(empNo || cur.empNo || ''), name: String(name || cur.name || ''), hireDate: String(hireDate || ''), sonaOk: !!sonaOk });
+      var next = Object.assign({}, cur, { empNo: String(empNo || cur.empNo || ''), name: String(name || cur.name || ''), hireDate: String(hireDate || ''), aOk: (aOk === undefined ? (cur.aOk === true) : !!aOk), sonaOk: !!sonaOk });
       staff[key] = next;
       saveStaff(staff);
       return pushMemberMeta().then(function (ok) { return { ok: true, shared: !!ok }; }, function () { return { ok: true, shared: false }; });
+    },
+    resetDefaults: function (empNo, name) {
+      /* v1.7.7 — 신규 승인 · 휴직/구역대기에서 처음 등록되는 인원은 A구역 가능·소아 가능 둘 다 꺼짐(false/false)에서 시작 */
+      var key = normEmp(empNo) || normName(name);
+      if (!key) return false;
+      var staff = loadStaff();
+      var cur = staff[key] || staff[normName(name || '')] || {};
+      staff[key] = Object.assign({}, cur, { empNo: String(empNo || cur.empNo || ''), name: String(name || cur.name || ''), aOk: false, sonaOk: false });
+      saveStaff(staff);
+      if (isAdmin()) { try { pushMemberMeta(); } catch (e) {} }
+      return true;
     },
     ensureMeta: function () {
       if (window.__schedMetaLoaded) return Promise.resolve(false);
@@ -2352,7 +2400,7 @@
     }
   };
 
-  window.__schedDebug = function () { return { cloudDraft: SC.cloudDraft ? { target: SC.cloudDraft.target, stage: SC.cloudDraft.stage, saved_at_kst: SC.cloudDraft.saved_at_kst } : null, draftBanner: !!(($('schedDraftBanner') || {}).classList && !$('schedDraftBanner').classList.contains('hidden')), stage: SC.stage, target: SC.target, mode: SC.mode, busy: SC.busy, plan: SC.plan, preview: SC.preview, pulled: SC.pulled, members: SC.members, membersAll: (SC.members || []).length, includedNames: buildMembers().map(function (m) { return m.name; }), wanted: SC.wanted, lastPush: SC.lastPush, rules: SC.rules, rulesEditing: rulesEditing, rulesDraft: rulesDraft, backupKeep: BACKUP_KEEP, holidaysSource: holidaysJson ? 'holidays.json' : 'builtin', holidaysJsonCount: Object.keys(holidaysJson || {}).length, staff: loadStaff() }; };
+  window.__schedDebug = function () { return { cloudDraft: SC.cloudDraft ? { target: SC.cloudDraft.target, stage: SC.cloudDraft.stage, saved_at_kst: SC.cloudDraft.saved_at_kst } : null, draftBanner: !!(($('schedDraftBanner') || {}).classList && !$('schedDraftBanner').classList.contains('hidden')), stage: SC.stage, target: SC.target, mode: SC.mode, busy: SC.busy, plan: SC.plan, preview: SC.preview, pulled: SC.pulled, members: SC.members, membersAll: (SC.members || []).length, includedNames: buildMembers().map(function (m) { return m.name; }), builtMembers: buildMembers(), wanted: SC.wanted, lastPush: SC.lastPush, rules: SC.rules, rulesEditing: rulesEditing, rulesDraft: rulesDraft, backupKeep: BACKUP_KEEP, holidaysSource: holidaysJson ? 'holidays.json' : 'builtin', holidaysJsonCount: Object.keys(holidaysJson || {}).length, staff: loadStaff() }; };
 
   /* 탭이 열려 있을 때만(관리자) 마운트 */
   function boot() {

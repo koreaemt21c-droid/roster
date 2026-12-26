@@ -144,7 +144,7 @@
 (function () {
   'use strict';
 
-  var APP_VERSION = '1.7.6-pwa-1';
+  var APP_VERSION = '1.7.7-pwa-1';
   var registerInFlight = {};   /* 가입 요청이 진행 중인 uid — 중복 클릭으로 두 번째 요청이 끼어들지 못하게 막는다(v1.6.6) */
   var CLOUD_BASE = 'https://snuh-ems-roster-default-rtdb.asia-southeast1.firebasedatabase.app';
   var PROJECT_ID = 'snuh-ems-roster';
@@ -2731,9 +2731,9 @@
         um.classList.remove('owner-only');
         um.classList.add('admin-only', 'hidden');
         var title = um.querySelector('.card-title');
-        if (title) title.textContent = '👥 회원 가입 승인 · 권한 관리';
+        if (title) title.textContent = '👥 승인·명단';
         var desc = um.querySelector('.card-desc');
-        if (desc) desc.textContent = '가입 신청한 팀원을 승인하거나 거절합니다. 지정 관리자 승격·해제와 회원 삭제는 대표 관리자만 할 수 있습니다.';
+        if (desc) desc.textContent = '가입 신청한 팀원을 승인하거나 거절하고 구역·팀원 명단을 관리합니다. 지정 관리자 승격·해제와 회원 삭제는 대표 관리자만 할 수 있습니다. [상세] 안에서 임용일·A구역 가능·소아 가능(🔒 잠금)을 저장할 수 있습니다.';
       }
       /* 근무표 주기(전월 26일~) 전환은 팀 전체에 영향을 주므로 관리자만 */
       var tc = document.getElementById('toggleCycleBtn');
@@ -2823,19 +2823,20 @@
       var admin = hasWriteRight();
       var mode = effectiveMode();
       var staging = mode === 'staging';
+      /* v1.7.7 — 전환 버튼은 1곳만: 🟢 실서버일 때 헤더 오른쪽 [🧪 테스트 서버로 전환] / 🧪 테스트 모드일 때 노란 배너 [🟢 실서버로 돌아가기] */
       var btn = document.getElementById('rosterModeToggleBtn');
       if (btn) {
-        if (!admin) { btn.classList.add('hidden'); btn.setAttribute('aria-hidden', 'true'); }
+        if (!admin || staging) { btn.classList.add('hidden'); btn.setAttribute('aria-hidden', 'true'); }
         else {
           btn.classList.remove('hidden'); btn.removeAttribute('aria-hidden');
-          btn.textContent = staging ? '🟢 실서버로 전환' : '🧪 테스트 서버로 전환';
-          btn.classList.toggle('staging', staging);
+          btn.textContent = '🧪 테스트 서버로 전환';
+          btn.classList.remove('staging');
           btn.setAttribute('data-mode', mode);
-          btn.title = staging ? '실서버 /roster/ 로 돌아가기' : '관리자 테스트 서버 /roster_staging/ 로 전환';
+          btn.title = '관리자 테스트 서버 /roster_staging/ 로 전환';
         }
       }
       var bar = document.getElementById('rosterModeBar');
-      if (bar) bar.classList.toggle('hidden', !admin);
+      if (bar) bar.classList.toggle('hidden', !admin || staging);
       var banner = document.getElementById('rosterStagingBanner');
       if (banner) {
         banner.classList.toggle('hidden', !(admin && staging));
@@ -2993,36 +2994,10 @@
         det.className = 'user-detail' + (isOpen ? '' : ' hidden');
         det.dataset.empNo = u.emp_id;
         var meta = (zu && typeof zu.memberMetaOf === 'function') ? (zu.memberMetaOf(u.emp_id, u.name) || {}) : {};
-        var r1 = document.createElement('div');
-        r1.className = 'user-detail-row';
-        var hireLbl = document.createElement('label');
-        hireLbl.className = 'user-detail-label';
-        hireLbl.appendChild(document.createTextNode('임용일 '));
-        var hireInp = document.createElement('input');
-        hireInp.type = 'date';
-        hireInp.className = 'input user-detail-hire';
-        hireInp.dataset.empNo = u.emp_id;
-        hireInp.value = String(meta.hireDate || '');
-        hireLbl.appendChild(hireInp);
-        var sonaLbl = document.createElement('label');
-        sonaLbl.className = 'leave-wanted-label';
-        var sonaChk = document.createElement('input');
-        sonaChk.type = 'checkbox';
-        sonaChk.className = 'user-detail-sona';
-        sonaChk.dataset.empNo = u.emp_id;
-        sonaChk.checked = !!meta.sonaOk;
-        sonaLbl.appendChild(sonaChk);
-        sonaLbl.appendChild(document.createTextNode(' 소아 가능'));
-        var metaSave = document.createElement('button');
-        metaSave.className = 'btn btn-primary btn-sm user-detail-save';
-        metaSave.dataset.empNo = u.emp_id;
-        metaSave.textContent = '저장';
-        metaSave.addEventListener('click', function () {
-          if (!zu || typeof zu.saveMemberMeta !== 'function') { toast('임용일·소아 자격 저장 경로를 찾지 못했어요'); return; }
-          Promise.resolve(zu.saveMemberMeta(u.emp_id, u.name, hireInp.value, sonaChk.checked)).then(function () { renderUsersForAdmin(); });
-        });
-        r1.append(hireLbl, sonaLbl, metaSave);
-        det.appendChild(r1);
+        /* v1.7.7 — [상세] 임용일 · A구역 가능 · 소아 가능 (🔒 잠금 편집) — index.html 과 같은 편집기를 쓴다 */
+        if (zu && typeof zu.buildMetaEditor === 'function') {
+          det.appendChild(zu.buildMetaEditor(u.emp_id, u.name, meta));
+        }
         if (zu && zu.normZone(zi.zone) === '휴직' && zi.member) {
           var lw = document.createElement('label');
           lw.className = 'leave-wanted-label';

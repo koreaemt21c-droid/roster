@@ -1423,6 +1423,7 @@
         hireDate: String(mm.hireDate || '').trim(),
         rank: String(mm.rank || '').trim(),
         sonaOk: !!mm.sonaOk,
+        aOk: !!mm.aOk,   /* v1.7.7 — A구역 가능 체크값 */
         memo: String(mm.memo || '').trim(),
         attendanceCount: parseInt(mm.attendanceCount || 0, 10) || 0,
         swapReqCount: parseInt(mm.swapReqCount || 0, 10) || 0
@@ -1520,19 +1521,10 @@
       }
     });
     c.blocked = blocked;
-    c.c_ok = function (m6, dt) {
-      if (m6.sonaOk) return true;
-      var hd = parseDateStr(m6.hireDate);
-      if (!hd) return null;
-      var ref = dt || c.first;
-      return addYearStr(hd) <= ref;
-    };
-    c.a_ok = function (m7, dt) {
-      var hd = parseDateStr(m7.hireDate);
-      if (!hd) return null;
-      var ref = dt || c.first;
-      return addYearsStr(hd, 2) <= ref;
-    };
+    /* v1.7.7 — 날짜 자동 판정(경력 1년·2년) 대신 승인·명단 [상세] 체크값만 기준으로 판단한다.
+       C구역(소아) 지원 = sonaOk === true · A구역 지원 = aOk === true */
+    c.c_ok = function (m6, dt) { return m6.sonaOk === true; };
+    c.a_ok = function (m7, dt) { return m7.aOk === true; };
     c.is_peds_ok = function (m8, dt) { return c.c_ok(m8, dt) === true; };
     c.is_a_ok = function (m9, dt) { return c.a_ok(m9, dt) === true; };
     c.dropped = [];
@@ -1588,7 +1580,7 @@
       var lv = c.leave[mid], bm = c.blocked[mid];
       var inel = (zone === 'C구역' && cOk(m) === false);
       inelFlags.push(inel);
-      if (inel) { self.targets.push(0); self.notes.push(m.name + ': C구역 경력 1년 미만 — 자동 편성 제외'); }
+      if (inel) { self.targets.push(0); self.notes.push(m.name + ': 소아 가능 미체크 — 자동 편성 제외'); }
       else self.targets.push(targetWorkdays(c, mid));
       var lock = new Array(self.D).fill(false);
       for (var d = 0; d < self.D; d++) if (lv[d]) lock[d] = true;
@@ -3029,8 +3021,8 @@
           var w = cands[0], wid = w.id, zp2 = w.zone, hire = w.hireDate || '';
           grid[wid][d] = kind;
           var basis;
-          if (z === 'A구역') basis = 'A구역 최고 선임(임용일 ' + hire + ' 기준)';
-          else if (z === 'C구역') basis = w.sonaOk ? '소아 가능' : ('소아 경력 1년 이상(임용일 ' + hire + ' 기준)');
+          if (z === 'A구역') basis = 'A구역 가능 체크 · 최고 선임(임용일 ' + hire + ' 기준)';
+          else if (z === 'C구역') basis = '소아 가능 체크';
           else basis = '최고 선임(임용일 ' + hire + ' 기준)';
           var tip = '타 구역 지원: 원래 ' + zp2 + ' 11 → ' + z + ' ' + kind + ' 결원 커버 · ' + w.name + ' · ' + basis;
           var key = wid + '|' + date;
@@ -3226,13 +3218,13 @@
       } else if (role === 'zone') {
         if (m.zone === 'C구역' && c.c_ok(m) === false) {
           for (var d8 = 0; d8 < N; d8++) if (isWork(seq[d8]) && !c.leave[mid][d8]) {
-            hard.push({ type: 'C구역자격', memberId: mid, name: name, date: dstr(d8), message: name + ' · C구역(소아) 경력 1년 미만인데 ' + ws(d8) + ' ' + seq[d8] + ' 배정' });
+            hard.push({ type: 'C구역자격', memberId: mid, name: name, date: dstr(d8), message: name + ' · 소아 가능 미체크인데 ' + ws(d8) + ' ' + seq[d8] + ' 배정' });
             break;
           }
         }
         if (m.zone === 'A구역' && c.a_ok(m) === false) {
           for (var d9 = 0; d9 < N; d9++) if (isWork(seq[d9]) && !c.leave[mid][d9]) {
-            hard.push({ type: 'A구역자격', memberId: mid, name: name, date: dstr(d9), message: name + ' · A구역 경력 2년 미만인데 ' + ws(d9) + ' ' + seq[d9] + ' 배정' });
+            hard.push({ type: 'A구역자격', memberId: mid, name: name, date: dstr(d9), message: name + ' · A구역 가능 미체크인데 ' + ws(d9) + ' ' + seq[d9] + ' 배정' });
             break;
           }
         }
@@ -3246,8 +3238,8 @@
         if (!mm) return;
         var tz3 = String(sp3.toZone || '');
         var dt3 = parseDateStr(sp3.date);
-        if (tz3 === 'A구역' && c.a_ok(mm, dt3) === false) hard.push({ type: 'A구역자격', memberId: mm.id, name: mm.name, date: sp3.date, message: mm.name + ' · 타 구역 지원(' + tz3 + ' ' + sp3.toShift + ') — A구역은 입사 2년 이상만 가능' });
-        if (tz3 === 'C구역' && c.c_ok(mm, dt3) === false) hard.push({ type: 'C구역자격', memberId: mm.id, name: mm.name, date: sp3.date, message: mm.name + ' · 타 구역 지원(' + tz3 + ' ' + sp3.toShift + ') — C구역(소아) 경력 1년 미만' });
+        if (tz3 === 'A구역' && c.a_ok(mm, dt3) === false) hard.push({ type: 'A구역자격', memberId: mm.id, name: mm.name, date: sp3.date, message: mm.name + ' · 타 구역 지원(' + tz3 + ' ' + sp3.toShift + ') — [A구역 가능] 체크 필요' });
+        if (tz3 === 'C구역' && c.c_ok(mm, dt3) === false) hard.push({ type: 'C구역자격', memberId: mm.id, name: mm.name, date: sp3.date, message: mm.name + ' · 타 구역 지원(' + tz3 + ' ' + sp3.toShift + ') — [소아 가능] 체크 필요' });
       });
     }
     var chief = c.chief;
@@ -3512,14 +3504,12 @@
     }
     for (var mk2 = 0; mk2 < members.length; mk2++) {
       var m11 = members[mk2];
-      if (m11.zone === 'C구역' && !m11.sonaOk) {
-        var r = c.c_ok(m11);
-        if (r === null) warnings.push({ type: '입사일미입력', memberId: m11.id, name: m11.name, message: m11.name + ' · 입사일 미입력 — C구역(소아) 경력 1년 이상 확인 필요' });
-        else if (r === false) warnings.push({ type: 'C구역자격', memberId: m11.id, name: m11.name, message: m11.name + ' · C구역(소아) 경력 1년 미만 — 자동 편성·대체 후보 제외' });
+      if (m11.zone === 'C구역' && c.c_ok(m11) === false) {
+        warnings.push({ type: 'C구역자격', memberId: m11.id, name: m11.name, message: m11.name + ' · C구역(소아) — [소아 가능] 미체크 (자동 편성·대체 후보 제외)' });
       }
     }
     var missingHire = members.filter(function (m12) { return !parseDateStr(m12.hireDate); }).map(function (m13) { return m13.name; });
-    if (missingHire.length) warnings.push({ type: '입사일미입력', message: '입사일 미입력 ' + missingHire.length + '명(' + missingHire.join(', ') + ') — 선임 대체·C구역 1년 이상 판정 제한' });
+    if (missingHire.length) warnings.push({ type: '입사일미입력', message: '입사일 미입력 ' + missingHire.length + '명(' + missingHire.join(', ') + ') — 최고 선임(임용일) 표시 제한' });
     if (c.unmatched_wanted.length) {
       var nmSet = {};
       c.unmatched_wanted.forEach(function (w2) { nmSet[String(w2.name || '')] = 1; });
@@ -3591,9 +3581,9 @@
     }
     if (z === 'C구역') {
       var cq = cand.cQualified || [], cu = cand.cUnknown || [], ce = cand.cExcluded || [];
-      if (cq.length) parts.push('C구역 1년 이상 후보: ' + cq.join(', '));
-      if (cu.length) parts.push('입사일 미입력(확인 필요): ' + cu.join(', '));
-      if (ce.length) parts.push('1년 미만 제외: ' + ce.join(', '));
+      if (cq.length) parts.push('소아 가능 후보: ' + cq.join(', '));
+      if (cu.length) parts.push('확인 필요: ' + cu.join(', '));
+      if (ce.length) parts.push('소아 가능 미체크 제외: ' + ce.join(', '));
     }
     return ' — ' + parts.join(' · ');
   }

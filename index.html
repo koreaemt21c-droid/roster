@@ -1006,6 +1006,29 @@
   .subtab-btn.active { background: #1d4ed8; color: #fff !important; border-color: #1d4ed8; }
   .admin-subpanel { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
   .admin-subpanel.hidden { display: none !important; }
+  /* v1.7.7 — 하위 탭 4개(원티드 설정·승인·명단·자동 편성·시간 규칙)도 390px에서 글자가 잘리지 않게 */
+  .admin-subtabs { gap: 4px; }
+  .subtab-btn { padding: 10px 3px; font-size: 12px; }
+  /* v1.7.7 — 승인·명단 단일 허브(카드 1장) · 내부 구역 나눔 · 지정 관리자 접기 */
+  .hub-block { border-top: 1px dashed var(--border); padding-top: 10px; margin-top: 10px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .hub-block-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+  .hub-block-title { font-weight: 800; font-size: 13px; }
+  .hub-hint { font-size: 11px; font-weight: 600; color: var(--text-muted); margin-left: 4px; }
+  .hub-fold > summary { cursor: pointer; list-style: none; }
+  .hub-fold > summary::-webkit-details-marker { display: none; }
+  .hub-fold > summary .hub-block-title::before { content: '▸ '; font-size: 12px; color: var(--text-muted); }
+  .hub-fold[open] > summary .hub-block-title::before { content: '▾ '; }
+  /* v1.7.7 — [상세] 임용일 · A구역 가능 · 소아 가능 잠금 편집 */
+  .user-detail-hint { font-size: 10.5px; font-weight: 600; color: var(--text-muted); margin-left: 2px; }
+  .user-meta-editor { gap: 6px; }
+  .user-meta-flags { display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .user-meta-lockbar { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-left: auto; }
+  .meta-lock-badge { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 800; background: var(--surface-alt); border: 1px solid var(--border); color: var(--text-muted); }
+  .meta-lock-badge.unlocked { background: #fef3c7; border-color: #f59e0b; color: #92400e; }
+  .user-meta-editor input:disabled { opacity: 0.65; cursor: not-allowed; }
+  .help-routes { margin: 4px 0 0; padding-left: 18px; font-size: 12.5px; line-height: 1.75; }
+  .help-routes li { margin: 1px 0; overflow-wrap: anywhere; }
+  .help-routes b { color: var(--text); }
   /* v1.7.6 — 구역대기·휴직 배지 · 승인·명단 구역 드롭다운 · 적용 월 라디오 */
   .zone-badge { display: inline-block; margin-left: 4px; padding: 1px 6px; border-radius: 999px; font-size: 11px; font-weight: 800; white-space: nowrap; }
   .zone-badge.off { background: #fef3c7; color: #92400e; }
@@ -1350,23 +1373,6 @@
         </div>
       </div>
 
-      <div class="card admin-only hidden" id="rulesCard">
-        <div class="card-head">
-          <div>
-            <div class="card-title">⏱️ 근무 형태별 시간 계산 규칙 (관리자 전용)</div>
-            <div class="card-desc" id="rulesCardDesc">시간 계산 규칙은 실수로 바뀌지 않도록 앱을 열 때마다 🔒 잠김 상태로 시작합니다. 🔓 잠금 해제 → 수정 → 🔒 저장 후 잠그기 순서로 바꿔 주세요.</div>
-          </div>
-          <div class="btn-row rules-lock-bar" id="rulesLockBar">
-            <span class="rules-lock-badge" id="rulesLockBadge">🔒 규칙 잠김</span>
-            <button class="btn btn-primary btn-sm" id="rulesUnlockBtn">🔓 잠금 해제</button>
-            <button class="btn btn-emerald btn-sm hidden" id="rulesSaveLockBtn">🔒 저장 후 잠그기</button>
-            <button class="btn btn-sm hidden" id="rulesLockCancelBtn">🔒 잠그기 (취소)</button>
-            <button class="btn btn-sm" id="resetRulesBtn" disabled>기본값 복원</button>
-          </div>
-        </div>
-        <div class="rules-grid rules-locked" id="rulesGrid"></div>
-      </div>
-
       <div class="card owner-only hidden" id="splashManageCard">
         <div class="card-head">
           <div>
@@ -1402,7 +1408,7 @@
       <div id="settingsCopyright" class="copyright-notice" role="note">
         <div>© 2026 최명재. All rights reserved.</div>
         <div>본 앱의 화면 구성·계산 규칙·기능의 무단 복제 및 외부 배포를 금합니다. (서울대학교병원 응급의학과 응급구조사 내부 업무용)</div>
-        <div class="app-version-line">앱 버전 <span id="settingsAppVersion" class="app-version-label">v1.7.6</span></div>
+        <div class="app-version-line">앱 버전 <span id="settingsAppVersion" class="app-version-label">v1.7.7</span></div>
       </div>
     </section>
 
@@ -1411,6 +1417,7 @@
         <button type="button" class="subtab-btn active" data-subtab="wanted" role="tab">원티드 설정</button>
         <button type="button" class="subtab-btn" data-subtab="members" role="tab">승인·명단</button>
         <button type="button" class="subtab-btn" data-subtab="sched" role="tab">자동 편성</button>
+        <button type="button" class="subtab-btn" data-subtab="rules" role="tab">시간 규칙</button>
       </nav>
       <div class="admin-subpanel" id="adminSub-wanted">
 
@@ -1480,38 +1487,58 @@
       </div>
       <div class="admin-subpanel hidden" id="adminSub-members">
 
+        <!-- v1.7.7 — 승인·명단 단일 허브(카드 1장): ① 회원 가입 승인·권한 ② 구역·팀원 명단 ③ 지정 관리자(접기) -->
         <div class="card owner-only hidden" id="userManageCard">
           <div class="card-head">
             <div>
-              <div class="card-title">👥 회원 가입 승인 · 권한 관리</div>
-              <div class="card-desc">승인·구역·휴직·복직·임용일·소아 자격·퇴사를 이 한 곳에서 관리합니다. [상세] 를 누르면 임용일·소아 가능·복직 예정(원티드 허용)과 승인/비번 버튼이 펼쳐집니다.</div>
+              <div class="card-title">👥 승인·명단</div>
+              <div class="card-desc">회원 가입 승인·구역·휴직·복직·임용일·A구역 가능·소아 가능·퇴사와 구역·팀원 명단, 지정 관리자를 이 한 곳에서 관리합니다. [상세] 를 누르면 임용일·A구역 가능·소아 가능(🔒 잠금)과 승인/비번 버튼이 펼쳐집니다.</div>
             </div>
             <button class="btn btn-sm" id="refreshUsersBtn">새로고침</button>
           </div>
-          <div id="userListBox" class="member-list"></div>
-        </div>
-
-        <div class="card owner-only hidden" id="adminManageCard">
-          <div class="card-head">
-            <div>
-              <div class="card-title">👑 지정 관리자 관리 (인원 제한 없음)</div>
-              <div class="card-desc">지정된 관리자는 근무표 입력·수정·엑셀 업로드·시간 정산을 할 수 있습니다. 일반 팀원은 조회만 가능합니다.</div>
+          <div class="hub-block" style="border-top:none;margin-top:0;padding-top:0;">
+            <div class="hub-block-head">
+              <div class="hub-block-title">1️⃣ 회원 가입 승인 · 권한 <span class="hub-hint">[상세] 안에서 승인·비번·퇴사</span></div>
             </div>
-            <button class="btn btn-sm" id="refreshAdminsBtn">새로고침</button>
+            <div id="userListBox" class="member-list"></div>
           </div>
-          <div id="adminListBox" class="member-list"></div>
-        </div>
-
-        <div class="card admin-only hidden">
-          <div class="card-head">
-            <div>
-              <div class="card-title">👥 구역 및 팀원 관리</div>
-              <div class="card-desc">구역(총괄/A구역/B구역/C구역/술기/구역대기/휴직)과 이름을 수정하거나 추가할 수 있습니다. 구역대기·휴직은 전체 근무표·정산·자동 편성에서 자동 제외됩니다.</div>
+          <div class="hub-block admin-only hidden" id="memberManageBlock">
+            <div class="hub-block-head">
+              <div class="hub-block-title">2️⃣ 구역 · 팀원 명단 <span class="hub-hint">구역대기·휴직은 자동 제외</span></div>
+              <button class="btn btn-primary btn-sm" id="addMemberBtn">+ 팀원 추가</button>
             </div>
-            <button class="btn btn-primary btn-sm" id="addMemberBtn">+ 팀원 추가</button>
+            <div class="card-desc">구역(총괄/A구역/B구역/C구역/술기/구역대기/휴직)과 이름을 수정하거나 추가할 수 있습니다. 구역대기·휴직은 전체 근무표·정산·자동 편성에서 자동 제외됩니다.</div>
+            <div class="member-list" id="memberList"></div>
           </div>
-          <div class="member-list" id="memberList"></div>
+          <details class="hub-block hub-fold owner-only hidden" id="adminManageCard">
+            <summary class="hub-block-head">
+              <span class="hub-block-title">3️⃣ 👑 지정 관리자 관리 (인원 제한 없음)</span>
+              <button class="btn btn-sm" id="refreshAdminsBtn" type="button">새로고침</button>
+            </summary>
+            <div class="card-desc">지정된 관리자는 근무표 입력·수정·엑셀 업로드·시간 정산을 할 수 있습니다. 일반 팀원은 조회만 가능합니다.</div>
+            <div id="adminListBox" class="member-list"></div>
+          </details>
         </div>
+      </div>
+      <div class="admin-subpanel hidden" id="adminSub-rules">
+        <!-- v1.7.7 — 알림·설정에서 🛡 관리자 전용 → 시간 규칙 하위 탭으로 이동 (roster_v2_rules · 자동 편성 시각 양방향 연동은 그대로) -->
+      <div class="card admin-only hidden" id="rulesCard">
+        <div class="card-head">
+          <div>
+            <div class="card-title">⏱️ 근무 형태별 시간 계산 규칙 (관리자 전용)</div>
+            <div class="card-desc" id="rulesCardDesc">시간 계산 규칙은 실수로 바뀌지 않도록 앱을 열 때마다 🔒 잠김 상태로 시작합니다. 🔓 잠금 해제 → 수정 → 🔒 저장 후 잠그기 순서로 바꿔 주세요.</div>
+          </div>
+          <div class="btn-row rules-lock-bar" id="rulesLockBar">
+            <span class="rules-lock-badge" id="rulesLockBadge">🔒 규칙 잠김</span>
+            <button class="btn btn-primary btn-sm" id="rulesUnlockBtn">🔓 잠금 해제</button>
+            <button class="btn btn-emerald btn-sm hidden" id="rulesSaveLockBtn">🔒 저장 후 잠그기</button>
+            <button class="btn btn-sm hidden" id="rulesLockCancelBtn">🔒 잠그기 (취소)</button>
+            <button class="btn btn-sm" id="resetRulesBtn" disabled>기본값 복원</button>
+          </div>
+        </div>
+        <div class="rules-grid rules-locked" id="rulesGrid"></div>
+      </div>
+
       </div>
       <div class="admin-subpanel hidden" id="adminSub-sched">
         <div id="schedRoot"></div>
@@ -1521,7 +1548,7 @@
     <footer id="mainCopyright" class="copyright-notice" role="note">
       <div>© 2026 최명재. All rights reserved.</div>
       <div>본 앱의 화면 구성·계산 규칙·기능의 무단 복제 및 외부 배포를 금합니다. (서울대학교병원 응급의학과 응급구조사 내부 업무용)</div>
-      <div class="app-version-line">앱 버전 <span id="mainAppVersion" class="app-version-label">v1.7.6</span></div>
+      <div class="app-version-line">앱 버전 <span id="mainAppVersion" class="app-version-label">v1.7.7</span></div>
     </footer>
   </main>
 
@@ -1702,7 +1729,7 @@
     <div class="sheet-head">
       <div>
         <div class="sheet-title" id="helpSheetTitle">❓ 사용 설명서</div>
-        <div class="card-desc" style="margin:2px 0 0;font-size:11.5px;">제1권 근무표 앱 · 제2권 자동 편성기 · 제3권 안전 연동 — 핵심 요약 · 체크리스트 · FAQ</div>
+        <div class="card-desc" style="margin:2px 0 0;font-size:11.5px;">한 줄 동선 치트시트 — 항목 → 탭 → 버튼 → 결과 · 체크리스트 · FAQ</div>
       </div>
       <button class="btn btn-sm" id="helpSheetClose">닫기</button>
     </div>
@@ -1713,153 +1740,250 @@
         <button type="button" class="btn btn-sm help-tab" role="tab" data-help-tab="checklist" aria-selected="false">✅ 체크리스트</button>
         <button type="button" class="btn btn-sm help-tab" role="tab" data-help-tab="faq" aria-selected="false">FAQ</button>
       </div>
-      <div class="help-search"><input type="search" class="input" id="helpSheetQuery" placeholder="검색: 예) 원티드, 잠금, 되돌리기, +4h, 기타, memberMeta, 공휴일" aria-label="사용 설명서 검색"></div>
+      <div class="help-search"><input type="search" class="input" id="helpSheetQuery" placeholder="검색: 예) 원티드, 잠금, 되돌리기, A구역, 소아, 412, 공휴일" aria-label="사용 설명서 검색"></div>
       <div class="help-empty" id="helpSheetEmpty" hidden>검색 결과가 없어요. 다른 단어로 찾아보세요 (예: 원티드, 잠금, 되돌리기, +4h).</div>
       <div class="help-body" id="helpSheetBody">
-        <!-- ===== 제1권 · 근무표 앱 ===== -->
+        <!-- ===== 제1권 · 근무표 앱 (한 줄 동선 치트시트: 항목 → 탭 → 버튼 → 결과) ===== -->
         <section class="help-pane" data-help-pane="book1">
-          <div class="help-item"><h4>📱 근무표 앱 3종</h4><ul>
-            <li>피클 미니앱 · Android APK(이 앱) · 아이폰 웹앱(PWA, <code>koreaemt21c-droid.github.io/roster/</code>) — 셋은 화면·시간 계산 규칙이 같습니다.</li>
-            <li>APK·PWA는 Firebase <code>/roster/</code> 를 함께 씁니다. 자동 편성의 🟢 실서버와 같은 곳이고, 🧪 테스트 서버는 <code>/roster_staging/</code> 로 따로 있습니다.</li>
-            <li>잠금화면 알람·홈 화면 위젯·백그라운드 진동은 Android APK 에서만 됩니다.</li>
+          <div class="help-item"><h4>📱 설치 · 첫 화면</h4><ul class="help-routes">
+            <li><b>Android</b> → APK 설치 → 첫 화면 → 로그인</li>
+            <li><b>iPhone</b> → Safari <code>koreaemt21c-droid.github.io/roster/</code> → 공유(⬆️) → [홈 화면에 추가] → 아이콘으로 실행</li>
+            <li><b>피클</b> → 피클에서 [서울대학교병원 응급구조사 근무표] 열기</li>
+            <li><b>첫 화면 이미지</b> → 로그인 전 첫 화면 → 로그인 → 개인 달력</li>
           </ul></div>
-          <div class="help-item"><h4>🔐 로그인 · 가입 승인 · 비밀번호</h4><ul>
-            <li>처음: [가입 신청(첫방문)] → 개인번호(사번)·이름·비밀번호 → 대표 관리자 승인 후 로그인.</li>
-            <li>🛡 관리자 전용 → <b>승인·명단</b>: 대표 관리자가 팀원 승인 · 관리자 승인(지정 관리자) · 비번 초기화 · 팀원 추가/삭제.</li>
-            <li>비밀번호 분실: [🔑 비밀번호를 잊으셨나요?] → 사번 → 요청 문구 복사 → 대표 관리자에게 전달 → 초기화 승인 뒤 새 비밀번호로 다시 가입.</li>
+          <div class="help-item"><h4>🔐 로그인 · 가입 · 비밀번호</h4><ul class="help-routes">
+            <li><b>로그인</b> → 첫 화면 → 개인번호(사번) · 비밀번호 → [로그인] → 개인 달력</li>
+            <li><b>첫 가입</b> → [가입 신청(첫방문)] → 사번 · 이름 · 비밀번호 → [가입 신청하기] → 대표 관리자 승인 → [로그인]</li>
+            <li><b>비밀번호 분실</b> → [🔑 비밀번호를 잊으셨나요?] → 사번 → 문구 복사 → 대표 관리자 전달 → 초기화 승인 → 새 비밀번호로 다시 가입</li>
+            <li><b>로그아웃</b> → 맨 위 브랜드 줄 오른쪽 [로그아웃]</li>
           </ul></div>
-          <div class="help-item" id="helpHrItem"><h4>👥 입사 · 휴직 · 복직 · 퇴사 (승인·명단 한 곳)</h4><ul>
-            <li><b>직원 구역·휴직·복직·임용일·소아 자격·퇴사는 🛡 관리자 전용 → 승인·명단 한 곳에서 관리해요.</b> 행의 <b>[상세]</b> 를 누르면 임용일·소아 가능 저장과 복직 예정(원티드 허용)이 펼쳐지고, 자동 편성의 직원 명단은 읽기 전용 요약이에요.</li>
-            <li><b>입사자·복직자 승인</b>: 🛡 관리자 전용 → <b>승인·명단</b> → <b>팀원 승인</b> → 배치 구역 선택 모달(기본 <b>구역대기</b>) → 승인하면 근무 명단(<code>members</code>)과 이번 달 스냅샷에 자동 편입됩니다(같은 사번이 이미 명단에 있으면 중복 추가 없음). 승인 뒤에는 행의 구역 드롭다운으로 바로 <b>구역대기 ↔ 휴직 ↔ A/B/C구역 · 술기 · 총괄</b> 로 옮길 수 있습니다.</li>
-            <li><b>휴직자</b>: 구역을 <b>휴직</b>으로 바꾸면(적용 시작 월: 이번 달 / 다음 달부터) 승인·명단·팀원 명단에는 <b>🛌 휴직자</b> 배지로 남고, <b>전체 근무표 · 근무시간/정산 · 자동 편성</b>에서는 자동 제외됩니다. <b>구역대기</b>는 <b>⏸ 구역대기</b> 배지로 표시되고 마찬가지로 제외됩니다. 휴직 기간에도 앱 로그인·본인 열람은 그대로입니다.</li>
-            <li><b>다음 달 복직 예정</b>이면 휴직 행의 <b>[복직 예정 · 원티드 허용]</b> 을 체크 → 근무표·정산·자동 편성에서는 빠지지만 원티드 신청 대상에는 <b>🛌 복직예정</b> 배지로 포함됩니다. 지정 관리자를 휴직으로 바꾸면 <b>[지정 관리자 권한도 같이 해제]</b>(기본 켜짐 · 대표 관리자만)를 함께 적용합니다.</li>
-            <li><b>복직·배치</b>: 구역 드롭다운에서 <b>A/B/C구역 · 술기 · 총괄</b> 로 바꾸면 선택한 월(이번 달 / 다음 달부터)부터 근무표·정산·원티드·자동 편성에 투입됩니다. 과거 달 스냅샷과 과거 근무 기록은 바뀌지 않습니다.</li>
-            <li><b>퇴사자</b>: 대표 관리자 전용 <b>[퇴사·삭제]</b> → 확인 모달(적용 월: 이번 달 / 다음 달부터) → 앱 로그인·접근이 즉시 차단되고 선택한 월부터 근무 명단에서 제외되며, <b>지난달 근무 기록은 보존</b>됩니다. 완전한 이메일 로그인 계정 삭제가 필요하면 Firebase 콘솔 → Authentication에서도 1회 삭제해 주세요(모달의 [Firebase 콘솔 Authentication 열기] 링크).</li>
+          <div class="help-item"><h4>🗓️ 개인 달력 · 오늘·내일 명단 (첫 화면)</h4><ul class="help-routes">
+            <li><b>내 달력</b> → 개인 달력 → [내 이름 선택] → 이번 달 내 근무 · 시간외</li>
+            <li><b>오늘·내일 명단</b> → [오늘] / [내일] → [▴ 명단 접기]</li>
+            <li><b>한 화면</b> → [📱 한 화면 보기] → 달력 5~6주 한 장</li>
+            <li><b>월 이동</b> → <code>‹ 2026-12 ›</code> → 이전 달 / 다음 달</li>
           </ul></div>
-          <div class="help-item"><h4>🧭 화면 탭</h4><ul>
-            <li><b>개인 달력 · 전체 근무표 · 원티드 신청 · 시간 계산 · 정산 · 알림 · 설정</b> 그리고 관리자에게만 <b>🛡 관리자 전용</b>(원티드 설정 · 승인·명단 · 자동 편성)이 보입니다.</li>
-            <li>월 넘김은 <code>‹ 2026-12 ›</code> 줄에서 합니다. 로그아웃은 맨 위 브랜드 줄 오른쪽.</li>
+          <div class="help-item"><h4>📋 전체 근무표 (팀원 보기)</h4><ul class="help-routes">
+            <li><b>월간 근무표</b> → 전체 근무표 → 구역별 표 → 내 줄 확인</li>
+            <li><b>주기</b> → [1일~말일] ↔ 전월 26일~말일</li>
+            <li><b>알림 파일</b> → [🔔 알림(.ics)] → 폰 캘린더로 열기</li>
           </ul></div>
-          <div class="help-item"><h4>✏️ 전체 근무표 — 칸 편집 · 시간외(15분 단위)</h4><ul>
-            <li>관리자 툴바: <b>🔓 이 달 잠금 / 🔒 잠금 해제</b> · 📤 엑셀 업로드 · 🖌️ 연속 입력 · 🗑️ 근무 비우기.</li>
-            <li>칸을 누르면 <b>근무 선택</b> 시트: 34종 코드(연차 (24/25) 같은 한도 표시) → 코드를 누르면 바로 저장.</li>
-            <li>시간외: +15분 · +30분 · +1시간 · +2시간 · +3시간 · +4시간 또는 직접 입력(0.25 = 15분) + 사유/메모 → <b>시간외만 저장</b>. 화면은 <code>+1시간 30분</code> 처럼 시간/분으로 보이고 저장값·엑셀 <code>시간외(h)</code> 열은 숫자(1.5)입니다.</li>
-            <li>근무 시각: D 07:00~15:00 · E 15:00~22:30 · N 22:30~07:00 · 9A 09:00~18:00 · 10A 10:00~18:30 · 11A 11:00~19:30 · 12P 12:00~20:30.</li>
+          <div class="help-item"><h4>🗓️ 원티드 신청 (팀원)</h4><ul class="help-routes">
+            <li><b>신청</b> → 원티드 신청 → 칸 → 항목 선택 → 설명 확인 → 하단 [저장]</li>
+            <li><b>OFF</b> → OFF 선택 → OFF 한도 2곳(인당 2일) 안 → 사유 필수 → [저장]</li>
+            <li><b>22종</b> → 코드 22종 중 선택 → 항목 설명 확인 → [저장]</li>
+            <li><b>기타</b> → 기타 → 내용(필수) · 시간(필수, 시작~종료) → [저장]</li>
+            <li><b>취소</b> → [지우기] → 저장</li>
+            <li>🟢 실서버(/roster/)에 저장돼요 — 연습은 상단 [🧪 테스트 서버로 전환]을 눌러 주세요</li>
           </ul></div>
-          <div class="help-item"><h4>🚨 당일 돌발 상황 — 병가 · 청가 · 시간외 즉시 수정</h4><ul>
-            <li>전체 근무표 → 그 팀원·그 날짜 칸 → <b>병가</b>(8h) 또는 <b>청가</b>(8h) → 바로 저장(원래 휴무일이면 병가OFF 0h).</li>
-            <li>그날 기존 시간외가 있으면 다시 칸을 눌러 없음 → 시간외만 저장, 또는 근무·시간외 비우기.</li>
-            <li>잠긴 달은 먼저 🔒 잠금 해제 → 수정 → 🔓 이 달 잠금 → 🔒 잠그기.</li>
+          <div class="help-item"><h4>🔔 알람 · 캘린더(.ics)</h4><ul class="help-routes">
+            <li><b>캘린더 알림</b> → 알림 · 설정 → [📅 내 근무 알림 캘린더(.ics) 다운] → 폰 캘린더로 열기 → 출근 전 알림 등록</li>
+            <li><b>알림 시각</b> → 알림 · 설정 → [알림 시각(출근 전)] → 30분 ~ 전날 밤 → .ics 다시 다운</li>
+            <li><b>근무별 자동 알람</b> → 알림 · 설정 → [⏰ 근무별 자동 알람] → 코드별 시각 · 켬/끔 → [알람 끄기]까지 2.2초 주기</li>
+            <li><b>Android 잠금화면</b> → APK → 앱이 꺼져 있어도 울림 (아이폰 PWA는 화면이 열려 있을 때만)</li>
           </ul></div>
-          <div class="help-item"><h4>🔒 월별 잠금</h4><ul>
-            <li>🔓 이 달 잠금 → 확인 시트 → 🔒 잠그기. 잠기면 그 달의 근무·시간외 입력, 엑셀 업로드(덮어쓰기), 구역 수정이 막힙니다. 조회·정산·다운로드는 그대로.</li>
-            <li>대표·지정 관리자만 잠금/해제를 할 수 있습니다.</li>
+          <div class="help-item"><h4>⚙️ 알림 · 설정 (내 기기)</h4><ul class="help-routes">
+            <li><b>내 이름</b> → 알림 · 설정 → [내 이름 (기본 달력/알림 기준)] → 선택</li>
+            <li><b>알림 시각</b> → 알림 · 설정 → [알림 시각(출근 전)] → 선택</li>
+            <li><b>첫 화면(시작 이미지)</b> → 대표 관리자만 → [📷 첫 화면 이미지 올리기]</li>
+            <li><b>시간 계산 규칙</b> → 🛡 관리자 전용 → [시간 규칙] 탭</li>
           </ul></div>
-          <div class="help-item"><h4>🗓️ 원티드 신청 · 관리</h4><ul>
-            <li>관리자: 🛡 관리자 전용 → <b>원티드 설정</b> — ① 신청 기간(시작일·차단일)·대상 월 ② OFF 개수·구역 배치(구역 설정 열기 · 전월 배치 불러오기) ③ ✅ 구역 확정 및 원티드 오픈.</li>
-            <li>팀원: <b>원티드 신청</b> 탭 → 칸 → 항목 선택 → 설명 확인 → 하단 [저장]. OFF 는 사유 필수, 기타 는 내용(필수)+시간(필수 · 시작~종료).</li>
-            <li>기타는 0h 라 시간외·인정 합산과 OFF 한도에서 빠지고, 근무 시간과 겹치면 자동 편성에서 시간 충돌로 처리됩니다.</li>
-            <li>🟢 실서버(/roster/)에 저장돼요 — 연습은 상단 [🧪 테스트 서버로 전환]을 눌러 주세요.</li>
-            <li>📝 신청 사유 · 기타 기록: 관리자가 모든 신청의 사유·기타 내용을 한 목록으로 보고 엑셀/CSV 로 받습니다.</li>
+          <div class="help-item"><h4>🧭 화면 탭</h4><ul class="help-routes">
+            <li><b>팀원</b> → 개인 달력 · 전체 근무표 · 원티드 신청 · 알림 · 설정</li>
+            <li><b>관리자</b> → + 시간 계산 · 정산 · 🛡 관리자 전용(원티드 설정 · 승인·명단 · 자동 편성 · 시간 규칙)</li>
           </ul></div>
-          <div class="help-item"><h4>📊 시간 계산 · 정산 · 엑셀/CSV</h4><ul>
-            <li>기준(h) = 평일 수 × 8h · 인정(h) = 시간외를 뺀 기본 근무 인정 · 시간외 = 별도(인정에 미포함) · 초과 = 인정 − 기준.</li>
-            <li>법정(h): 공휴일 당일 8h(당일 N 1h · 전날 N 이 넘어온 시간 7h) · 통상야근: E 1h · N 7h · 리오: 누적 N 20개마다 1개.</li>
-            <li>📊 엑셀(.xlsx) 다운로드(월간근무표 · 시간정산_내역) / CSV, ✏️ 사번 입력 · ✏️ 이월N 입력.</li>
+          <div class="help-item"><h4>✏️ 전체 근무표 — 칸 편집 · 시간외 (관리자)</h4><ul class="help-routes">
+            <li><b>근무 입력</b> → 전체 근무표 → 칸 누름 → 근무 선택 → 코드(34종, 한도 표시) → 저장</li>
+            <li><b>연속 입력</b> → [🖌️ 연속 입력] → 칸 여러 개 연속 입력</li>
+            <li><b>시간외</b> → 칸 → +15분/+30분/+1시간/+2시간/+3시간/+4시간 또는 직접 입력(0.25 = 15분) → 사유 → [시간외만 저장]</li>
+            <li><b>시간외 표시</b> → 화면 <code>+1시간 30분</code> · 저장값·엑셀 <code>시간외(h)</code> = 1.5</li>
+            <li><b>근무 시각</b> → D 07:00~15:00 · E 15:00~22:30 · N 22:30~07:00 · 9A 09:00~18:00 · 10A 10:00~18:30 · 11A 11:00~19:30 · 12P 12:00~20:30</li>
+          </ul></div>
+          <div class="help-item"><h4>🚨 당일 돌발 — 병가 · 청가 · 시간외</h4><ul class="help-routes">
+            <li><b>병가·청가</b> → 전체 근무표 → 그 팀원·그 날짜 칸 → 병가(8h) / 청가(8h) → 저장</li>
+            <li><b>휴무일 병가</b> → 병가OFF(0h) → 저장</li>
+            <li><b>시간외 정리</b> → 그 칸 → 없음 → [시간외만 저장] (또는 [근무·시간외 비우기])</li>
+            <li><b>잠긴 달</b> → [🔓 이 달 잠금] → 수정 → [🔒 이 달 잠금] → [🔒 잠그기]</li>
+          </ul></div>
+          <div class="help-item"><h4>🔒 월별 잠금</h4><ul class="help-routes">
+            <li><b>잠그기</b> → 전체 근무표 → [🔓 이 달 잠금] → 확인 시트 → [🔒 잠그기]</li>
+            <li><b>잠긴 달</b> → 근무·시간외 입력 · 엑셀 업로드 · 구역 수정 막힘 (조회·정산·다운로드는 그대로)</li>
+            <li><b>권한</b> → 대표 관리자 · 지정 관리자만 잠금/해제</li>
+          </ul></div>
+          <div class="help-item"><h4>🗓️ 원티드 관리 (관리자)</h4><ul class="help-routes">
+            <li><b>기간·대상 월</b> → 🛡 관리자 전용 → 원티드 설정 → [신청 시작일] · [신청 차단일] · [원티드 대상 월] → [기간·설정 저장]</li>
+            <li><b>구역 배치</b> → [구역 설정 열기] → [📋 전월(1월) 배치 불러오기] → [인당 원티드 OFF 최대 개수] → 구역 선택</li>
+            <li><b>오픈</b> → [✅ 구역 확정 및 원티드 오픈] → 확인 시트 → [✅ 확정하고 원티드 오픈]</li>
+            <li><b>되돌리기</b> → [↩️ 구역 수정으로 되돌리기]</li>
+            <li><b>기록</b> → 📝 신청 사유 · 기타 기록 → [📊 엑셀(.xlsx) 다운로드] / [CSV]</li>
+          </ul></div>
+          <div class="help-item"><h4>📊 시간 계산 · 정산 · 엑셀/CSV</h4><ul class="help-routes">
+            <li><b>열 읽기</b> → 시간 계산 · 정산 → 기준(h) = 평일 수 × 8h · 인정(h) = 시간외 제외 · 시간외 = 별도 · 초과 = 인정 − 기준</li>
+            <li><b>법정(h)</b> → 공휴일 당일 8h (당일 N 1h · 전날 N 넘어온 시간 7h) · 통상야근 E 1h · N 7h · 리오 누적 N 20개마다 1개</li>
+            <li><b>내보내기</b> → [📊 엑셀(.xlsx) 다운로드] / [CSV]</li>
+            <li><b>사번·이월N</b> → [✏️ 사번 입력] · [✏️ 이월N 입력] → 저장</li>
+          </ul></div>
+          <div class="help-item"><h4>👥 승인·명단 — 입사 · 복직 승인 (관리자)</h4><ul class="help-routes">
+            <li><b>입사 승인</b> → 🛡 관리자 전용 → 승인·명단 → 회원 행 [상세] → [팀원 승인] → 배치 구역 선택(기본 구역대기) → [승인] → 명단 자동 편입</li>
+            <li><b>복직자 승인</b> → 승인·명단 → 구역 드롭다운 [A/B/C구역 · 술기 · 총괄] → 적용 시작 월 → [복직·배치 적용] → 선택한 월부터 투입</li>
+            <li><b>복직 자격</b> → 복직·배치한 사람은 A구역 가능 · 소아 가능 꺼짐(false/false)에서 시작 → [상세]에서 직접 켜기</li>
+            <li><b>지정 관리자</b> → [상세] → [관리자 승인] → 배치 구역 → [승인]</li>
+            <li><b>비번 초기화</b> → [상세] → [비번 초기화] → Firebase 콘솔 안내 시트</li>
+            <li><b>팀원 추가</b> → 승인·명단 → 구역 · 팀원 명단 → [+ 팀원 추가] → 구역 · 이름 수정</li>
+            <li><b>지정 관리자 목록</b> → 승인·명단 아래 [👑 지정 관리자 관리] 펼침 → [승인] / [해제] / [새로고침]</li>
+          </ul></div>
+          <div class="help-item" id="helpHrItem"><h4>🛌 휴직 · 복직 · 퇴사 (다음 달 적용)</h4><ul class="help-routes">
+            <li><b>휴직</b> → 승인·명단 → 회원 구역 드롭다운 [휴직] → 적용 시작 월 [이번 달] / [다음 달부터] → [휴직으로 전환] → 근무표·정산·자동 편성 자동 제외</li>
+            <li><b>다음 달부터</b> → [다음 달부터] 선택 → 이번 달 근무표·정산은 그대로, 다음 달 스냅샷부터 적용</li>
+            <li><b>복직 예정·원티드 허용</b> → 휴직 행 [상세] → [복직 예정 · 원티드 허용] 체크 → 원티드 신청 대상에만 포함</li>
+            <li><b>지정 관리자 해제</b> → 휴직 전환 모달 → [지정 관리자 권한도 같이 해제](기본 켜짐 · 대표 관리자만)</li>
+            <li><b>복직·배치</b> → 구역 드롭다운 [A/B/C구역 · 술기 · 총괄] → 적용 시작 월 → [복직·배치 적용]</li>
+            <li><b>퇴사·삭제</b> → 대표 관리자 전용 [퇴사·삭제] → 적용 시작 월 → [퇴사·삭제 실행] → 앱 접근 즉시 차단 · 지난달 근무 기록은 보존</li>
+            <li><b>계정 완전 삭제</b> → 퇴사 모달 [Firebase 콘솔 Authentication 열기 ↗] → Users 에서 계정 1회 삭제</li>
+          </ul></div>
+          <div class="help-item"><h4>☑️ A구역 가능 · 소아 가능 (🔒 잠금)</h4><ul class="help-routes">
+            <li><b>보기</b> → 승인·명단 → 회원 행 [상세] → 임용일 · ☑ A구역 가능 · ☑ 소아 가능 (평소 🔒 잠김)</li>
+            <li><b>수정</b> → [🔓 수정하기] → 체크/해제 → [🔒 저장 후 잠그기] → /roster/memberMeta 공유 저장 → 다시 잠김</li>
+            <li><b>취소</b> → [취소] → 바꾼 값 버리기 · 다시 잠김</li>
+            <li><b>임용일</b> → 선택 입력 · 최고 선임 표시용</li>
+            <li><b>자동 편성 판정</b> → A구역 = ☑ A구역 가능만 · C구역(소아) = ☑ 소아 가능만 → 체크 안 된 사람은 배정·타 구역 지원 제외</li>
+            <li><b>하위 호환</b> → v1.7.7 이전 명단은 첫 실행 때 기존 기준(경력 2년 / 1년 + 소아 가능 예외)으로 초기값</li>
+            <li><b>신규·복직자</b> → 기본 false / false → 적응 후 직접 켜기</li>
+          </ul></div>
+          <div class="help-item"><h4>⏱️ 시간 계산 규칙 (🛡 관리자 전용 → 시간 규칙)</h4><ul class="help-routes">
+            <li><b>위치</b> → 🛡 관리자 전용 → [시간 규칙] 탭 (알림 · 설정에서 이동)</li>
+            <li><b>수정</b> → [🔓 잠금 해제] → 확인 시트 → 값 수정 → [🔒 저장 후 잠그기]</li>
+            <li><b>취소</b> → [🔒 잠그기 (취소)] → 저장 없이 다시 잠김</li>
+            <li><b>복원</b> → [기본값 복원] → [🔒 저장 후 잠그기]</li>
+            <li><b>자동 편성 연동</b> → 저장 즉시 자동 편성 기본 근무 시각에 반영 (양방향)</li>
+          </ul></div>
+          <div class="help-item"><h4>🧪 테스트 서버 전환 · ⚠️ 412 충돌</h4><ul class="help-routes">
+            <li><b>테스트 전환</b> → 🟢 실서버일 때 맨 위 헤더 오른쪽 [🧪 테스트 서버로 전환] 1곳 → /roster_staging/ · 노란 배너</li>
+            <li><b>실서버 복귀</b> → 노란 🧪 배너 [🟢 실서버로 돌아가기] 1곳 → /roster/</li>
+            <li><b>모드바</b> → 자동 편성 상단은 현재 모드 표시만 (전환 버튼 없음)</li>
+            <li><b>412 충돌</b> → 다른 기기에서 먼저 수정됨 빨간 배너 → [🔄 새로고침] → 최신 값 다시 불러오기</li>
+            <li>🟢 실서버(/roster/)에 저장돼요 — 연습은 상단 [🧪 테스트 서버로 전환]을 눌러 주세요</li>
           </ul></div>
         </section>
         <!-- ===== 제2권 · 자동 편성기 ===== -->
         <section class="help-pane" data-help-pane="book2" hidden>
-          <div class="help-item"><h4>🤖 자동 편성 4단계 (🛡 관리자 전용 → 자동 편성)</h4><ul>
-            <li><b>1 자료</b> 대상 월 · 🌐 웹에서 불러오기(또는 엑셀) · 👥 직원 명단(임용일·소아 자격) · ⚙ 규칙 → <b>2 초안</b> 초안 편성 · 총괄 투입 체크 → <b>3 확정</b> 재편성 · 배제 확인 · 최종 확정 → <b>4 전송</b> 미리보기 · 보내기 · 되돌리기.</li>
-            <li>맨 위 모드 배너는 열 때마다 🧪 테스트 서버 <code>/roster_staging/</code> 로 시작합니다. 🟢 실서버는 버튼을 눌러 바꾸고, 전송할 때 확인 모달이 한 번 더 뜹니다.</li>
-            <li>임시 저장은 이 기기의 localStorage 에만 합니다.</li>
+          <div class="help-item"><h4>🤖 자동 편성 4단계 (🛡 관리자 전용 → 자동 편성)</h4><ul class="help-routes">
+            <li><b>1 자료</b> → 대상 월 → [🌐 웹에서 불러오기] → 👥 직원 명단 · ⚙ 규칙 확인</li>
+            <li><b>2 초안</b> → [🤖 1단계: 초안 편성] → ☑ 이날 총괄 투입 체크 → [2단계: 재편성]</li>
+            <li><b>3 확정</b> → 배제 확인 → [최종 확정]</li>
+            <li><b>4 전송</b> → [전송 전 비교(미리보기)] → [웹으로 보내기] → [↩️ 되돌리기]</li>
+            <li><b>모드</b> → 자동 편성 모드바는 현재 모드 표시만 · 전환은 상단 헤더/노란 배너에서</li>
           </ul></div>
-          <div class="help-item"><h4>1️⃣ 자료 · 👥 직원 명단 · 📄 엑셀</h4><ul>
-            <li>🌐 웹에서 불러오기: 명단·원티드·전달 경계(전달 말일 N·연속)·월 잠금·최근 백업을 함께 읽습니다.</li>
-            <li>👥 직원 명단은 <b>읽기 전용 요약</b>(구역 · 이름 · 사번 · 임용일 · 소아 가능 · 편성 상태 / A구역 2년 · C구역 1년 판정)입니다. <b>직원 구역·휴직·복직·임용일·소아 자격·퇴사는 🛡 관리자 전용 → 승인·명단 한 곳에서 관리해요</b> — [승인·명단에서 수정하기] 버튼으로 바로 이동합니다.</li>
-            <li>승인·명단 <b>[상세]</b> 의 [저장] 은 비공개 Firebase <code>/roster/memberMeta</code> 에 임용일·소아 자격을 공유합니다(다른 관리자 기기에서도 불러오면 반영). 자동 편성의 [명단 저장]·[⬇ 명단 JSON]·[📤 명단 JSON 불러오기] 도 그대로 쓸 수 있습니다.</li>
-            <li>⬇ 규칙 JSON / 📤 규칙 JSON 불러오기 · ⬇ 명단 JSON / 📤 명단 JSON 불러오기 로 백업·이동할 수 있습니다(형식이 틀리면 오류 안내).</li>
+          <div class="help-item"><h4>1️⃣ 자료 · 👥 직원 명단 · 📄 엑셀</h4><ul class="help-routes">
+            <li><b>웹에서 불러오기</b> → [🌐 웹에서 불러오기] → 명단 · 원티드 · 전달 경계 · 월 잠금 · 최근 백업 함께 읽기</li>
+            <li><b>직원 명단</b> → 👥 직원 명단 펼침 → 구역 · 이름 · 사번 · 임용일 · A구역 가능 · 소아 가능 · 편성 상태 (읽기 전용)</li>
+            <li><b>명단 수정</b> → [🛡 승인·명단에서 수정하기] → 승인·명단 → [상세]</li>
+            <li><b>엑셀</b> → [원티드 엑셀 선택] · [전달 근무표 엑셀] → 파일 선택</li>
+            <li><b>백업</b> → [⬇ 명단 JSON] / [📤 명단 JSON 불러오기] · [⬇ 규칙 JSON] / [📤 규칙 JSON 불러오기]</li>
+            <li><b>비우기</b> → [🗑 불러온 자료 비우기] → [비우기] → 이 기기 자료만 초기화</li>
           </ul></div>
-          <div class="help-item"><h4>⚙ 규칙 (🔒 잠금 보호 · 편집 가능)</h4><ul>
-            <li>기본은 <b>🔒 규칙 잠김</b>. 🔓 수정하기 → 값을 고치고 → 🔒 저장 후 잠그기. 기본값 복원으로 언제든 원복.</li>
-            <li>편집: 최대 연속 근무일(기본 5) · N 최대 연속(기본 3 · 4연속 금지) · 근무 시각 7종 · 공휴일 추가/삭제/기본 공휴일 불러오기.</li>
-            <li>기본 공휴일은 <code>holidays.json</code>(2026~2028 공휴일 + 대체공휴일 + 10/15 개원기념일)을 읽고, 못 읽으면 내장 공휴일로 폴백합니다.</li>
+          <div class="help-item"><h4>⚙ 규칙 (🔒 잠금 보호 · 편집 가능)</h4><ul class="help-routes">
+            <li><b>수정</b> → ⚙ 규칙 → [🔓 수정하기] → 값 수정 → [🔒 저장 후 잠그기]</li>
+            <li><b>항목</b> → 최대 연속 근무일(기본 5) · N 최대 연속(기본 3 · 4연속 금지) · N 최소 연속(기본 2) · 월 최대 N(기본 8) · 근무 시각 7종 · 공휴일</li>
+            <li><b>공휴일</b> → 날짜 선택 → [➕ 공휴일 추가] · ✕ 삭제 · [기본 공휴일 불러오기]</li>
+            <li><b>시각 동기화</b> → [🔄 알림·설정 시각 불러오기] (시간 규칙 ↔ 자동 편성 양방향)</li>
+            <li><b>복원</b> → [기본값 복원] → [🔒 저장 후 잠그기]</li>
           </ul></div>
-          <div class="help-item"><h4>🚫 금지 패턴 (하드)</h4><ul>
-            <li>11 → D 금지(D → 11 → D 포함) · E → 11 금지 · E → D 금지</li>
-            <li>N 다음 날은 OFF/리오만 · N 블록 뒤 2일 이상 휴식 후 D/E 복귀 · N 4연속 금지</li>
-            <li>연속 근무 5일 초과 금지 · 주 52h 초과 금지 · 월 N 8개 초과 금지</li>
-            <li>토·일·공휴일 OFF 고정 · 총괄 N=0 · C구역(소아) 미자격 배정 금지 · A구역 2년 미만 배정 금지</li>
-            <li>총괄(평일 9 고정)의 평일 <b>기타</b> 원티드(예: 09:00~11:00)는 고정규칙 예외로 인정해 그 날 9 를 비웁니다.</li>
+          <div class="help-item"><h4>🚫 금지 패턴 (하드)</h4><ul class="help-routes">
+            <li><b>전환 금지</b> → 11 → D 금지 · E → 11 금지 · E → D 금지</li>
+            <li><b>N 규칙</b> → N 다음 날 OFF/리오 · N 블록 뒤 2일 휴식 · N 4연속 금지 · 월 N 8개 초과 금지</li>
+            <li><b>연속·주간</b> → 연속 근무 5일 초과 금지 · 주 52h 초과 금지</li>
+            <li><b>고정</b> → 토·일·공휴일 OFF 고정 · 총괄 N=0 · 총괄 평일 9 고정(기타 원티드 예외)</li>
+            <li><b>구역 자격</b> → ☑ A구역 가능 미체크 → A구역 배정 금지 · ☑ 소아 가능 미체크 → C구역(소아) 배정 금지</li>
           </ul></div>
-          <div class="help-item"><h4>🪜 편성 순서 · 원티드 충돌 1~3순위</h4><ul>
-            <li>구역 기본 배치 → 타 구역 11 지원 → 결원 D/E/N 지원 → 총괄 E 대타 후보 → E 공석 분할(+4h 시간외) → 그래도 안 되면 원티드 우선순위 강제 미반영.</li>
-            <li>1순위 회의(기타)·교육·훈련 · 2순위 연차·출장·예비군 · 3순위 교연·생휴·필교·검진 등 · 최하 일반 OFF.</li>
-            <li>동순위: 당해연도 근태 수 + 최근 6개월 근무교환 요청 수가 많은 순. 병가·병가OFF·청가·돌봄·결근은 자동으로 자르지 않고 <b>담당자 조정 필요</b>로 표시합니다.</li>
+          <div class="help-item"><h4>🪜 편성 순서 · 원티드 충돌 1~3순위</h4><ul class="help-routes">
+            <li><b>순서</b> → 구역 기본 배치 → 타 구역 11 지원 → 결원 D/E/N 지원 → 총괄 E 대타 후보 → E 공석 분할(+4h) → 원티드 우선순위 강제 미반영</li>
+            <li><b>1순위</b> → 회의(기타) · 교육 · 훈련</li>
+            <li><b>2순위</b> → 연차 · 출장 · 예비군</li>
+            <li><b>3순위</b> → 교연 · 생휴 · 필교 · 검진 등 · 최하 일반 OFF</li>
+            <li><b>동순위</b> → 당해연도 근태 수 + 최근 6개월 교환 요청 수 많은 순 · 병가·청가·돌봄·결근은 담당자 조정 필요로 표시</li>
           </ul></div>
-          <div class="help-item"><h4>🙋 총괄 투입 체크 · E 공석 분할</h4><ul>
-            <li>1단계 확인 패널의 빈칸 중 ☑ 이날 총괄 투입 — A·B구역 D·E 만(N·C구역 제외 · E 대타 다음 날 10A·그다음 날 9A 연계).</li>
-            <li>E 공석은 D +4h(E앞) / N 첫날 +4h(E뒤) 분할 시간외로 커버하고, 불필요해진 자동 분할만 제거하며 사람이 넣은 시간외는 보존합니다.</li>
+          <div class="help-item"><h4>🙋 총괄 투입 체크 · E 공석 분할</h4><ul class="help-routes">
+            <li><b>총괄 투입</b> → 1단계 확인 패널 빈칸 → ☑ 이날 총괄 투입 → A·B구역 D·E 만 (N·C구역 제외)</li>
+            <li><b>E 공석</b> → D +4h(E앞) / N 첫날 +4h(E뒤) 분할 시간외 → 자동 커버</li>
+            <li><b>수동 시간외</b> → 사람이 넣은 시간외는 보존</li>
+          </ul></div>
+          <div class="help-item"><h4>↩️ 미리보기 · 전송 · 되돌리기</h4><ul class="help-routes">
+            <li><b>미리보기</b> → 4 전송 → [전송 전 비교(미리보기)] → 바뀐 칸 · +4h · 미매칭 · rev · 잠금 확인</li>
+            <li><b>전송</b> → [웹으로 보내기] (실서버는 확인 모달 한 번 더) → [실서버로 전송]</li>
+            <li><b>되돌리기</b> → [↩️ 되돌리기] → 직전 백업으로 원복 · 되돌리기 전 상태도 새 백업</li>
+            <li><b>백업</b> → /backups 최근 15회 자동 보관 · 오래된 것 자동 삭제</li>
           </ul></div>
         </section>
         <!-- ===== 제3권 · 안전 연동 ===== -->
         <section class="help-pane" data-help-pane="book3" hidden>
-          <div class="help-item"><h4>🧪 테스트 ↔ 🟢 실서버</h4><ul>
-            <li>🟢 실서버(기본) <code>/roster/</code> — APK·PWA 가 쓰는 실제 근무표. 🧪 테스트 서버(관리자만 전환) <code>/roster_staging/</code> — 연습·검증용. 관리자가 상단 [🧪 테스트 서버로 전환]을 누르면 원티드·근무표·자동 편성까지 모든 화면이 테스트 서버를 보고, 상단에 노란 🧪 테스트 모드 배너가 떠요.</li>
-            <li>모드를 바꾸면 미리보기·불러온 데이터가 초기화됩니다. 실서버 쓰기는 🟢 모드 + 확인 모달 없이는 할 수 없습니다.</li>
-            <li>📋 실서버 → 테스트 새로 복사: 실서버는 읽기만 하고 테스트로 복사합니다.</li>
+          <div class="help-item"><h4>🧪 테스트 ↔ 🟢 실서버</h4><ul class="help-routes">
+            <li><b>실서버</b> → 기본 <code>/roster/</code> · 헤더 오른쪽 [🧪 테스트 서버로 전환]</li>
+            <li><b>테스트 서버</b> → <code>/roster_staging/</code> · 노란 배너 [🟢 실서버로 돌아가기]</li>
+            <li><b>범위</b> → 원티드 · 근무표 · 달력 · 자동 편성 모두 같은 서버를 봄</li>
+            <li><b>전환 시</b> → 미리보기·불러온 자료 초기화</li>
+            <li><b>실서버 복사</b> → [📋 실서버 → 테스트 새로 복사] → 실서버는 읽기만</li>
           </ul></div>
-          <div class="help-item"><h4>🔄 5단계 안전 흐름</h4><ul>
-            <li>모드 배너 확인 → (처음 한 번) 실서버 → 테스트 새로 복사 → 🌐 웹에서 불러오기 → 1 자료·규칙 확인 → 2 초안 → (총괄 체크) → 3 재편성 · 확정 → 4 미리보기 → 웹으로 보내기.</li>
+          <div class="help-item"><h4>🔄 5단계 안전 흐름</h4><ul class="help-routes">
+            <li><b>1</b> → 모드 배너 확인 (🧪 테스트 모드)</li>
+            <li><b>2</b> → (처음 한 번) [📋 실서버 → 테스트 새로 복사]</li>
+            <li><b>3</b> → [🌐 웹에서 불러오기] → 1 자료·규칙 확인 → [🤖 1단계: 초안 편성]</li>
+            <li><b>4</b> → ☑ 총괄 투입 체크 → [2단계: 재편성] → [최종 확정]</li>
+            <li><b>5</b> → [전송 전 비교(미리보기)] → [웹으로 보내기]</li>
           </ul></div>
-          <div class="help-item"><h4>👀 미리보기 모달 — 전송 전 비교</h4><ul>
-            <li>요약 칩: 바뀐 근무 칸 · +4h 시간외(제거) · 미매칭 인원 · 웹 원티드 변경 · rev 일치/불일치 · 잠금.</li>
-            <li>표: ① 바뀐 근무 칸(웹 현재 → 새 값) ② +4h(E앞/E뒤) 분할 시간외 ③ 미매칭 인원 ④ 웹에서 새로 바뀐 원티드.</li>
-            <li>코드 변환 9/10/11/12 → 9A/10A/11A/12P. 잠긴 달 · rev 불일치 · 미매칭 1명 이상 · 변경 0칸이면 보내기 버튼이 비활성됩니다.</li>
+          <div class="help-item"><h4>👀 미리보기 모달 — 전송 전 비교</h4><ul class="help-routes">
+            <li><b>요약 칩</b> → 바뀐 근무 칸 · +4h 시간외(제거) · 미매칭 · 웹 원티드 변경 · rev 일치/불일치 · 잠금</li>
+            <li><b>표</b> → ① 바뀐 근무 칸 ② +4h(E앞/E뒤) ③ 미매칭 ④ 웹에서 새로 바뀐 원티드</li>
+            <li><b>코드 변환</b> → 9/10/11/12 → 9A/10A/11A/12P</li>
+            <li><b>막힘</b> → 잠긴 달 · rev 불일치 · 미매칭 1명 이상 · 변경 0칸 → [웹으로 보내기] 비활성</li>
           </ul></div>
-          <div class="help-item"><h4>↩️ 전송 · 되돌리기 · 백업</h4><ul>
-            <li>전송은 단일 원자적 PATCH, rev +1. 결과 줄: ✅ 전송 완료 · rev N → N+1 · 바뀐 칸 · +4h 건수 · 백업 시각 (최근 15회 보관).</li>
-            <li>↩️ 되돌리기: 최근 백업 시점으로 원복하고, 되돌리기 전 상태도 새 백업으로 남깁니다. 원래 비어 있던 달의 첫 전송도 되돌릴 수 있습니다.</li>
-            <li><code>/backups</code> 가 15개를 넘으면 오래된 백업은 전송·되돌리기 때 자동 삭제됩니다.</li>
+          <div class="help-item"><h4>↩️ 전송 · 되돌리기 · 백업</h4><ul class="help-routes">
+            <li><b>전송</b> → 단일 원자적 PATCH · rev +1 → 결과 줄: ✅ 전송 완료 · rev N → N+1 · 바뀐 칸 · +4h 건수 · 백업 시각</li>
+            <li><b>되돌리기</b> → [↩️ 되돌리기] → 직전 백업 시점으로 원복 · 되돌리기 전 상태도 새 백업</li>
+            <li><b>빈 달</b> → 원래 비어 있던 달의 첫 전송도 되돌리기 가능</li>
+            <li><b>보관</b> → /backups 15개 초과 시 오래된 것 자동 삭제</li>
           </ul></div>
-          <div class="help-item"><h4>🛠️ 오류 대처 · 특수 케이스</h4><ul>
-            <li>401 로그인 만료 → 다시 로그인(작업 유지). 409 잠긴 달 → 근무표 앱에서 잠금 해제. rev 충돌 → 🌐 웹에서 불러오기 후 다시 편성·비교.</li>
-            <li>매칭: 사번 우선 → 이름(공백 제거). 사번이 둘 다 있는데 다르면 미매칭(전송 차단). 윤년 2028-02-29 · 말일 경계 자동 계산.</li>
-            <li>구역명 <b>슬기</b> 는 <b>술기</b> 로 자동 정규화되어 표시·편성됩니다.</li>
-            <li>비상: 근무표 앱 전체 근무표 → 📊 엑셀 다운로드 → 수정 → 📤 엑셀 업로드(잠긴 달은 잠금 해제 먼저).</li>
+          <div class="help-item"><h4>🛠️ 오류 대처 · 특수 케이스</h4><ul class="help-routes">
+            <li><b>401</b> → 로그인 만료 → 다시 로그인 (작업 유지)</li>
+            <li><b>409 잠긴 달</b> → 전체 근무표에서 [🔓 이 달 잠금]으로 해제</li>
+            <li><b>rev 충돌</b> → [🌐 웹에서 불러오기] → 다시 편성 · 비교</li>
+            <li><b>412 충돌</b> → 빨간 배너 [🔄 새로고침] → 최신 값 다시 불러오기</li>
+            <li><b>매칭</b> → 사번 우선 → 이름(공백 제거) · 사번이 둘 다 있는데 다르면 미매칭(전송 차단)</li>
+            <li><b>구역명</b> → 슬기 → 술기 자동 정규화</li>
+            <li><b>비상</b> → 전체 근무표 → [📊 엑셀 다운로드] → 수정 → [📤 엑셀 업로드] (잠긴 달은 해제 먼저)</li>
           </ul></div>
         </section>
         <!-- ===== 체크리스트 ===== -->
         <section class="help-pane" data-help-pane="checklist" hidden>
-          <div class="help-item"><h4>✅ 편성 전</h4><ul>
-            <li>대상 월과 기준 시간·공휴일을 확인했어요.</li>
-            <li>모드 배너가 🧪 테스트 서버 인지 확인했어요.</li>
-            <li>🌐 웹에서 불러오기로 명단·원티드·전달 경계를 불러왔어요. 규칙은 🔒 잠김 그대로인지 확인했어요.</li>
+          <div class="help-item"><h4>✅ 편성 전</h4><ul class="help-routes">
+            <li>대상 월 · 기준 시간 · 공휴일 확인 → [🌐 웹에서 불러오기]</li>
+            <li>모드 배너 🧪 테스트 서버 확인 → 규칙 🔒 잠김 확인</li>
+            <li>승인·명단 [상세] → ☑ A구역 가능 · ☑ 소아 가능 확인</li>
           </ul></div>
-          <div class="help-item"><h4>✅ 편성</h4><ul>
-            <li>1단계 초안 → 2단계 재편성 → 최종 확정 후 <b>하드 위반 0건</b>을 확인했어요.</li>
-            <li>원티드 미반영 목록과 담당자 조정 필요를 확인했어요.</li>
-            <li>E 공석 분할 +4h 는 총괄 E 대타 또는 D·N 분할 중 하나를 정했어요.</li>
+          <div class="help-item"><h4>✅ 편성</h4><ul class="help-routes">
+            <li>[🤖 1단계: 초안 편성] → ☑ 총괄 투입 체크 → [2단계: 재편성] → [최종 확정] → 하드 위반 0건</li>
+            <li>원티드 미반영 목록 · 담당자 조정 필요 확인</li>
+            <li>E 공석 분할 +4h → 총괄 E 대타 또는 D·N 분할 선택</li>
           </ul></div>
-          <div class="help-item"><h4>✅ 전송 전 · 후</h4><ul>
-            <li>그사이 웹이 바뀌지 않았는지 다시 확인했어요. 대상 월이 잠겨 있지 않아요. 미리보기의 미매칭 0명을 확인했어요.</li>
-            <li>보낼 서버가 🧪 테스트 인지 🟢 실서버 인지 한 번 더 확인했어요.</li>
-            <li>전송 후: rev 증가 · 바뀐 칸 · +4h 건수 확인 → 근무표 앱에서 반영 확인 → 문제가 있으면 되돌리기 → 월 확정 후 🔓 이 달 잠금 → 🔒 잠그기.</li>
+          <div class="help-item"><h4>✅ 전송 전 · 후</h4><ul class="help-routes">
+            <li>대상 월 잠금 해제 · 미매칭 0명 · rev 최신 확인</li>
+            <li>보낼 서버 🧪 테스트 / 🟢 실서버 한 번 더 확인 → [웹으로 보내기]</li>
+            <li>전송 후 → rev 증가 · 바뀐 칸 · +4h 확인 → [↩️ 되돌리기](필요 시) → [🔒 이 달 잠금]</li>
           </ul></div>
         </section>
         <!-- ===== FAQ ===== -->
         <section class="help-pane" data-help-pane="faq" hidden>
-          <div class="help-item"><h4>🧪 테스트에 보냈는데 실제 근무표가 안 바뀌어요</h4><p>테스트 서버는 <code>/roster_staging/</code>, 실제 근무표(APK·PWA)는 <code>/roster/</code> 입니다. 배너에서 🟢 실서버로 바꾸고 같은 흐름으로 보내야 반영됩니다.</p></div>
-          <div class="help-item"><h4>실서버에 잘못 보냈어요</h4><p>↩️ 되돌리기를 누르면 직전 백업으로 원복됩니다. 최근 15회 백업을 보관하고, 되돌리기 전 상태도 새 백업으로 남습니다.</p></div>
-          <div class="help-item"><h4>"웹 근무표가 그사이 바뀌었어요 (rev …)" 가 떠요</h4><p>다른 관리자가 먼저 보냈습니다. 🌐 웹에서 불러오기로 최신을 다시 불러오고 다시 편성·미리보기 후 보냅니다. 덮어쓰지 않도록 자동으로 막혀 있습니다.</p></div>
-          <div class="help-item"><h4>"잠긴 달" 이라 전송이 안 돼요</h4><p>근무표 앱 전체 근무표에서 관리자가 🔒 잠금 해제로 그 달을 풀어야 합니다. 확정된 달을 실수로 바꾸지 않게 막는 장치입니다.</p></div>
-          <div class="help-item"><h4>미매칭 인원이 1명 있어 전송이 막혀요</h4><p>웹 명단에 없는 사람의 근무를 조용히 버리지 않기 위해서입니다. 이름 띄어쓰기·사번을 확인하고 다시 불러와 보세요. 사번이 둘 다 있는데 다르면 미매칭입니다.</p></div>
-          <div class="help-item"><h4>총괄 평일 기타 원티드가 왜 반영되나요?</h4><p>총괄의 평일 9 고정은 원티드 휴가뿐 아니라 시간 지정 <b>기타</b>(회의·점검 등)도 예외로 인정합니다. 그 날 9 대신 기타 일정이 표시되고 하드 위반이 되지 않습니다.</p></div>
-          <div class="help-item"><h4>사번이 겹치거나 비어 있으면 직원을 추가할 수 없어요</h4><p>➕ 직원 추가는 <b>사번 필수</b>이고, 이미 명단에 있는 사번·이름은 즉시 차단하며 입력칸 아래에 이유를 표시합니다.</p></div>
-          <div class="help-item"><h4>임용일·소아 자격은 어디에 저장되나요?</h4><p>[명단 저장] 시 이 기기(localStorage)와 비공개 Firebase <code>/roster/memberMeta</code> 에 저장되어 관리자 기기끼리 공유됩니다. 공개 웹앱(PWA) 소스에는 명단 시드가 들어 있지 않습니다.</p></div>
-          <div class="help-item"><h4>엑셀에는 7.25 인데 화면은 7시간 15분이에요</h4><p>화면은 시간/분으로 읽기 쉽게 보여 주고, 저장값과 엑셀·CSV 의 시간외(h) 열은 계산 호환을 위해 숫자(7.25)입니다. 0.25h = 15분입니다.</p></div>
-          <div class="help-item"><h4>원티드 신청 기간은 어떤 시각 기준인가요?</h4><p>Firebase 응답의 <code>Date</code> 헤더(서버 시각)를 KST 로 바꿔 오픈·마감을 판정합니다. 헤더가 없으면 기기 시각을 씁니다.</p></div>
+          <div class="help-item"><h4>🧪 테스트에 보냈는데 실제 근무표가 안 바뀌어요</h4><p>테스트 = <code>/roster_staging/</code> · 실제 = <code>/roster/</code> → 노란 배너 [🟢 실서버로 돌아가기] → 다시 전송.</p></div>
+          <div class="help-item"><h4>실서버에 잘못 보냈어요</h4><p>4 전송 → [↩️ 되돌리기] → 직전 백업으로 원복 (최근 15회 보관).</p></div>
+          <div class="help-item"><h4>"웹 근무표가 그사이 바뀌었어요 (rev …)" 가 떠요</h4><p>[🌐 웹에서 불러오기] → 다시 편성 → 미리보기 → 전송.</p></div>
+          <div class="help-item"><h4>"잠긴 달" 이라 전송이 안 돼요</h4><p>전체 근무표 → [🔓 이 달 잠금] → 그 달 해제 → 다시 전송.</p></div>
+          <div class="help-item"><h4>미매칭 인원이 1명 있어 전송이 막혀요</h4><p>승인·명단에서 이름 띄어쓰기·사번 확인 → [🌐 웹에서 불러오기] → 다시 미리보기.</p></div>
+          <div class="help-item"><h4>빨간 412 충돌 배너가 떠요</h4><p>다른 기기에서 먼저 저장됨 → [🔄 새로고침] → 최신 값 확인 → 다시 수정.</p></div>
+          <div class="help-item"><h4>A구역·소아 가능이 체크돼 있지 않아 자동 편성에서 빠져요</h4><p>승인·명단 → [상세] → [🔓 수정하기] → ☑ A구역 가능 / ☑ 소아 가능 → [🔒 저장 후 잠그기].</p></div>
+          <div class="help-item"><h4>총괄 평일 기타 원티드가 왜 반영되나요?</h4><p>총괄 평일 9 고정은 시간 지정 기타 원티드도 예외 → 그 날 9 대신 기타 표시.</p></div>
+          <div class="help-item"><h4>임용일·A구역 가능·소아 가능은 어디에 저장되나요?</h4><p>[🔒 저장 후 잠그기] → 이 기기 + 비공개 Firebase <code>/roster/memberMeta</code> 공유.</p></div>
+          <div class="help-item"><h4>엑셀에는 7.25 인데 화면은 7시간 15분이에요</h4><p>화면은 시간/분 표시 · 저장값·엑셀 <code>시간외(h)</code> 는 숫자 (0.25h = 15분).</p></div>
+          <div class="help-item"><h4>원티드 신청 기간은 어떤 시각 기준인가요?</h4><p>Firebase 응답 <code>Date</code> 헤더(서버 시각)를 KST 로 변환 → 헤더가 없으면 기기 시각.</p></div>
         </section>
       </div>
     <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px;">
@@ -2237,6 +2361,8 @@
     const empNo = String((u && (u.emp_no || u.emp_id || u.empNo)) || '').trim();
     const name = String((u && u.name) || '').trim();
     const before = findMemberByEmpNo(empNo);
+    const prevZone = before ? normZoneLabel(before.zone) : '';
+    const firstRegistration = !before || isNonWorkingZone(prevZone);   /* v1.7.7 — 신규 승인 · 휴직/구역대기에서 처음 등록 */
     const layout = getLayoutByMonth();
     const ensureSnap = (mk) => {
       if (Array.isArray(layout[mk]) && layout[mk].length) return;
@@ -2272,6 +2398,7 @@
     }
     if (z !== '휴직') delete m.wantedAllowOnLeave;   /* 일반 근무 구역으로 바뀌면 복직 예정(원티드 허용) 자동 해제 */
     delete m.retiredFromMonth;   /* 퇴사 처리됐던 사번이 다시 배치되면 명단·원티드에 다시 살아난다 */
+    if (firstRegistration) resetMemberMetaDefaults(empNo, name);   /* v1.7.7 — 신규 승인(구역대기 포함) · 휴직/구역대기 첫 등록은 A구역 가능·소아 가능 false/false 시작 */
     saveMembers(all);
     saveLayoutByMonth(layout);
     return m;
@@ -3513,9 +3640,11 @@
         if (isMonthLocked(lockMk)) { showToast(monthLockMessage(lockMk)); renderAll(); return; }
         if (!(await ensureMonthUnlockedFresh(lockMk))) { renderAll(false); return; }
         const z = zInp.value.trim();
+        const prevZ = normZoneLabel(m.zone || '');
         const next = getMembers();
         const target = next.find(x => x.id === m.id);
         if (target) { target.zone = z; if (z !== '휴직') delete target.wantedAllowOnLeave; saveMembers(next); }
+        if (isNonWorkingZone(prevZ)) resetMemberMetaDefaults((target && target.empNo) || m.empNo || '', (target && target.name) || m.name || '');   /* v1.7.7 — 휴직/구역대기에서 나오는 첫 등록 false/false */
         /* 구역 수정은 지금 보고 있는 달 스냅샷에만 반영 — 다른 달 구역은 그대로 */
         updateZoneForMonth(currentYear, currentMonth, m.id, z);
         renderAll();
@@ -5810,12 +5939,13 @@
     subBtns.forEach(btn => btn.addEventListener('click', () => {
       const key = btn.dataset.subtab;
       subBtns.forEach(b => b.classList.toggle('active', b === btn));
-      ['wanted', 'members', 'sched'].forEach(k => {
+      ['wanted', 'members', 'sched', 'rules'].forEach(k => {
         const el = document.getElementById('adminSub-' + k);
         if (el) el.classList.toggle('hidden', k !== key);
       });
       if (key === 'wanted') { try { renderWantedSection(); } catch (e) {} }
       if (key === 'sched' && window.__schedTabShown) { try { window.__schedTabShown(); } catch (e) {} }
+      if (key === 'rules') { try { renderRulesGrid(getRules()); applyRulesLockUi(); } catch (e) {} }
     }));
   })();
   document.getElementById('calFitToggleBtn').addEventListener('click', () => setCalFitMode(!calFitMode));
@@ -6616,7 +6746,7 @@
     } catch (e) {}
   }
 
-  document.getElementById('refreshAdminsBtn').addEventListener('click', loadAdminList);
+  document.getElementById('refreshAdminsBtn').addEventListener('click', (ev) => { ev.preventDefault(); ev.stopPropagation(); loadAdminList(); });
   document.getElementById('sendAdminReqBtn').addEventListener('click', async () => {
     const name = document.getElementById('adminReqNameInput').value.trim();
     if (!name) { showToast('이름을 입력해 주세요'); return; }
@@ -6924,15 +7054,136 @@
       if (changed) refreshUserListsAfterMemberChange();
     }).catch(() => { memberMetaEnsureStarted = false; });
   }
-  async function saveUserMemberMeta(empNo, name, hireDate, sonaOk) {
+  async function saveUserMemberMeta(empNo, name, hireDate, sonaOk, aOk) {
     const api = window.__schedStaffApi;
-    if (!api || typeof api.saveMeta !== 'function') { showToast('임용일·소아 자격 저장 경로를 찾지 못했어요'); return; }
+    if (!api || typeof api.saveMeta !== 'function') { showToast('임용일·A구역 가능·소아 가능 저장 경로를 찾지 못했어요'); return null; }
     try {
-      const r = await api.saveMeta(empNo, name, hireDate || '', !!sonaOk);
-      if (r && r.ok) showToast(`${name} · 임용일·소아 자격을 저장했어요` + (r.shared ? ' · memberMeta 공유' : ' (이 기기에만 저장)'));
-      else showToast('임용일·소아 자격을 저장하지 못했어요');
+      const r = await api.saveMeta(empNo, name, hireDate || '', !!sonaOk, aOk === undefined ? undefined : !!aOk);
+      if (r && r.ok) showToast(`${name} · 임용일·A구역 가능·소아 가능을 저장하고 다시 잠갔어요` + (r.shared ? ' · memberMeta 공유' : ' (이 기기에만 저장)'));
+      else showToast('임용일·A구역 가능·소아 가능을 저장하지 못했어요');
       refreshUserListsAfterMemberChange();
-    } catch (e) { showToast('저장 중 오류가 났어요'); }
+      return r;
+    } catch (e) { showToast('저장 중 오류가 났어요'); return null; }
+  }
+
+  /* ============ v1.7.7 — [상세] ☑ A구역 가능 · ☑ 소아 가능 (평소 🔒 잠김 → 🔓 수정하기 → 체크 → 🔒 저장 후 잠그기) ============
+     날짜 자동 판정(경력 1년·2년)을 대신하는 체크값이다. 잠긴 동안은 입력칸 disabled,
+     수정 중에는 userMetaDraft 에만 적고 [🔒 저장 후 잠그기] 때 /roster/memberMeta 로 공유 저장한 뒤 다시 잠근다.
+     [취소] 는 바꾼 값을 버리고 다시 잠근다. 네이티브 confirm/prompt 없음. */
+  const userMetaUnlocked = new Set();
+  const userMetaDraft = new Map();
+  function buildUserMetaEditor(empNo, name, meta) {
+    meta = meta || {};
+    const em = String(empNo || '');
+    const unlocked = userMetaUnlocked.has(em);
+    const draft = unlocked ? (userMetaDraft.get(em) || null) : null;
+    const cur = draft || { hireDate: String(meta.hireDate || ''), aOk: meta.aOk === true, sonaOk: meta.sonaOk === true };
+    const r1 = document.createElement('div');
+    r1.className = 'user-detail-row user-meta-editor' + (unlocked ? ' unlocked' : ' locked');
+    r1.dataset.empNo = em;
+
+    const hireLbl = document.createElement('label');
+    hireLbl.className = 'user-detail-label';
+    hireLbl.appendChild(document.createTextNode('임용일 '));
+    const hireInp = document.createElement('input');
+    hireInp.type = 'date';
+    hireInp.className = 'input user-detail-hire';
+    hireInp.dataset.empNo = em;
+    hireInp.value = cur.hireDate;
+    hireInp.disabled = !unlocked;
+    hireInp.title = '선택 · 최고 선임 표시용';
+    hireInp.addEventListener('change', () => { const d = userMetaDraft.get(em); if (d) d.hireDate = hireInp.value; });
+    hireLbl.appendChild(hireInp);
+    const hireHint = document.createElement('span');
+    hireHint.className = 'user-detail-hint';
+    hireHint.textContent = '선택 · 최고 선임 표시용';
+    hireLbl.appendChild(hireHint);
+
+    const flags = document.createElement('div');
+    flags.className = 'user-meta-flags';
+    const aokLbl = document.createElement('label');
+    aokLbl.className = 'leave-wanted-label';
+    aokLbl.title = '체크하면 자동 편성에서 A구역 배정·타 구역 A구역 지원이 가능해요';
+    const aokChk = document.createElement('input');
+    aokChk.type = 'checkbox';
+    aokChk.className = 'user-detail-aok';
+    aokChk.dataset.empNo = em;
+    aokChk.checked = !!cur.aOk;
+    aokChk.disabled = !unlocked;
+    aokChk.addEventListener('change', () => { const d = userMetaDraft.get(em); if (d) d.aOk = aokChk.checked; });
+    aokLbl.appendChild(aokChk);
+    aokLbl.appendChild(document.createTextNode(' A구역 가능'));
+    const sonaLbl = document.createElement('label');
+    sonaLbl.className = 'leave-wanted-label';
+    sonaLbl.title = '체크하면 자동 편성에서 C구역(소아) 배정·타 구역 C구역 지원이 가능해요';
+    const sonaChk = document.createElement('input');
+    sonaChk.type = 'checkbox';
+    sonaChk.className = 'user-detail-sona';
+    sonaChk.dataset.empNo = em;
+    sonaChk.checked = !!cur.sonaOk;
+    sonaChk.disabled = !unlocked;
+    sonaChk.addEventListener('change', () => { const d = userMetaDraft.get(em); if (d) d.sonaOk = sonaChk.checked; });
+    sonaLbl.appendChild(sonaChk);
+    sonaLbl.appendChild(document.createTextNode(' 소아 가능'));
+    flags.append(aokLbl, sonaLbl);
+
+    const lockBadge = document.createElement('span');
+    lockBadge.className = 'meta-lock-badge' + (unlocked ? ' unlocked' : '');
+    lockBadge.textContent = unlocked ? '🔓 편집 중' : '🔒 잠김';
+    const unlockBtn = document.createElement('button');
+    unlockBtn.type = 'button';
+    unlockBtn.className = 'btn btn-sm user-detail-unlock' + (unlocked ? ' hidden' : '');
+    unlockBtn.dataset.empNo = em;
+    unlockBtn.textContent = '🔓 수정하기';
+    unlockBtn.addEventListener('click', () => { unlockUserMeta(empNo, name, meta); });
+    const saveBtn = document.createElement('button');
+    saveBtn.type = 'button';
+    saveBtn.className = 'btn btn-primary btn-sm user-detail-save' + (unlocked ? '' : ' hidden');
+    saveBtn.dataset.empNo = em;
+    saveBtn.textContent = '🔒 저장 후 잠그기';
+    saveBtn.addEventListener('click', () => { saveUserMetaLocked(empNo, name); });
+    const cancelBtn = document.createElement('button');
+    cancelBtn.type = 'button';
+    cancelBtn.className = 'btn btn-sm user-detail-cancel' + (unlocked ? '' : ' hidden');
+    cancelBtn.dataset.empNo = em;
+    cancelBtn.textContent = '취소';
+    cancelBtn.addEventListener('click', () => { cancelUserMetaEdit(empNo, name); });
+    const bar = document.createElement('div');
+    bar.className = 'user-meta-lockbar';
+    bar.append(lockBadge, unlockBtn, saveBtn, cancelBtn);
+
+    r1.append(hireLbl, flags, bar);
+    return r1;
+  }
+  function unlockUserMeta(empNo, name, meta) {
+    const em = String(empNo || '');
+    meta = meta || {};
+    userMetaUnlocked.add(em);
+    userMetaDraft.set(em, { hireDate: String(meta.hireDate || ''), aOk: meta.aOk === true, sonaOk: meta.sonaOk === true });
+    refreshUserListsAfterMemberChange();
+    showToast(`${name} · 편집 중 — [🔒 저장 후 잠그기]를 누르면 저장하고 다시 잠가요`);
+  }
+  function cancelUserMetaEdit(empNo, name) {
+    const em = String(empNo || '');
+    userMetaUnlocked.delete(em);
+    userMetaDraft.delete(em);
+    refreshUserListsAfterMemberChange();
+    showToast(`${name} · 변경을 저장하지 않고 다시 잠갔어요`);
+  }
+  async function saveUserMetaLocked(empNo, name) {
+    const em = String(empNo || '');
+    const d = userMetaDraft.get(em);
+    if (!d) return;
+    const r = await saveUserMemberMeta(empNo, name, d.hireDate, d.sonaOk, d.aOk);
+    if (r && r.ok) { userMetaUnlocked.delete(em); userMetaDraft.delete(em); }
+    refreshUserListsAfterMemberChange();
+  }
+  /* v1.7.7 — 신규 승인 · 휴직/구역대기에서 처음 등록되는 인원은 A구역 가능·소아 가능 false/false에서 시작 */
+  function resetMemberMetaDefaults(empNo, name) {
+    try {
+      const api = window.__schedStaffApi;
+      if (api && typeof api.resetDefaults === 'function') api.resetDefaults(empNo || '', name || '');
+    } catch (e) {}
   }
 
   async function loadUsersList() {
@@ -7028,33 +7279,7 @@
         det.className = 'user-detail' + (userDetailOpen.has(u.emp_no) ? '' : ' hidden');
         det.dataset.empNo = u.emp_no;
         const meta = memberMetaOfUser(u.emp_no, u.name);
-        const r1 = document.createElement('div');
-        r1.className = 'user-detail-row';
-        const hireLbl = document.createElement('label');
-        hireLbl.className = 'user-detail-label';
-        hireLbl.appendChild(document.createTextNode('임용일 '));
-        const hireInp = document.createElement('input');
-        hireInp.type = 'date';
-        hireInp.className = 'input user-detail-hire';
-        hireInp.dataset.empNo = u.emp_no;
-        hireInp.value = String(meta.hireDate || '');
-        hireLbl.appendChild(hireInp);
-        const sonaLbl = document.createElement('label');
-        sonaLbl.className = 'leave-wanted-label';
-        const sonaChk = document.createElement('input');
-        sonaChk.type = 'checkbox';
-        sonaChk.className = 'user-detail-sona';
-        sonaChk.dataset.empNo = u.emp_no;
-        sonaChk.checked = !!meta.sonaOk;
-        sonaLbl.appendChild(sonaChk);
-        sonaLbl.appendChild(document.createTextNode(' 소아 가능'));
-        const metaSave = document.createElement('button');
-        metaSave.className = 'btn btn-primary btn-sm user-detail-save';
-        metaSave.dataset.empNo = u.emp_no;
-        metaSave.textContent = '저장';
-        metaSave.addEventListener('click', () => { saveUserMemberMeta(u.emp_no, u.name, hireInp.value, sonaChk.checked); });
-        r1.append(hireLbl, sonaLbl, metaSave);
-        det.appendChild(r1);
+        det.appendChild(buildUserMetaEditor(u.emp_no, u.name, meta));   /* v1.7.7 — 임용일 · A구역 가능 · 소아 가능 (🔒 잠금 편집) */
         if (normZoneLabel(zi.zone) === '휴직' && zi.member) {
           const lw = document.createElement('label');
           lw.className = 'leave-wanted-label';
@@ -7565,6 +7790,7 @@
     zoneInfoOfUser: zoneInfoOfUser,
     statusBadgeOf: userStatusBadge,
     memberMetaOf: memberMetaOfUser,
+    buildMetaEditor: buildUserMetaEditor,
     saveMemberMeta: saveUserMemberMeta,
     ensureMemberMeta: function () { const api = window.__schedStaffApi; if (!api || typeof api.ensureMeta !== 'function') return Promise.resolve(false); return Promise.resolve(api.ensureMeta()); },
     assignZoneNow: function (u, zone) { return applyMemberZoneFromMonth(u, zone, monthKey(currentYear, currentMonth)); },
