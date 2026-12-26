@@ -8,6 +8,8 @@
  * · 임시 저장은 기기 localStorage 에만 한다(api/draft 대체 · Firebase 보안규칙 변경 없음).
  * · [v1.7.5] 첫 pull 완료·규칙 창 열 때 shiftTimes 를 서버 roster_v2_rules 기준으로 재동기화하고,
  *           ⚙ 규칙 저장 시 shiftTimes 를 실제로 편집했을 때만 알림·설정 규칙으로 역반영한다(새 기기 기본값 덮어쓰기 방지).
+ * · [v1.7.6] 승인·명단의 구역 '구역대기 · 휴직' 을 단일 기준으로 삼는다 — 직원 명단에 '휴직/제외' 배지로 보이고,
+ *           buildMembers()(편성 대상)에서 자동 제외된다. 구역을 A/B/C·술기·총괄로 바꾸면 바로 다시 포함(임용일·소아 자격은 보존).
  */
 (function () {
   'use strict';
@@ -296,6 +298,8 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
   function normName(s) { return String(s == null ? '' : s).replace(/\s+/g, ''); }
   function normEmp(s) { return String(s == null ? '' : s).replace(/\s+/g, '').toUpperCase(); }
+  /* v1.7.6 — 승인·명단에서 고른 비근무 구역 2종(구역대기·휴직). 이 구역은 편성 대상(buildMembers)에서 자동 제외된다 */
+  function isNonWorkingZone(z) { var v = String(z == null ? '' : z).trim(); return v === '구역대기' || v === '휴직'; }
   function canonCode(x) { return E.internals.canonCode(x); }
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
@@ -420,6 +424,7 @@
     var out = [];
     (SC.members || []).forEach(function (m) {
       var st = staffRecordFor(m, staff) || {};
+      if (isNonWorkingZone(m.zone)) return;   /* v1.7.6 — 승인·명단 구역대기·휴직은 편성 대상에서 자동 제외 */
       if (st.excluded) return;   /* v1.7.1 — 휴직/편성 제외 */
       out.push({
         id: m.id, zone: m.zone, name: m.name, empNo: m.empNo || st.empNo || '', hireDate: st.hireDate || '', rank: st.rank || '',
@@ -1246,27 +1251,29 @@
     ['schedPullBtn', 'schedCopyBtn', 'schedClearDataBtn', 'schedRunDraftBtn', 'schedModeToggleBtn'].forEach(function (id) { var b = $(id); if (b) b.disabled = busy; });
   }
   function renderStaffBox() {
+    /* v1.7.6 — 읽기 전용 요약 테이블. 직원 구역·휴직·복직·임용일·소아 자격·퇴사는 승인·명단 한 곳에서 관리한다 */
     var box = $('schedStaffBox'); if (!box) return;
     var members = SC.members || [];
     var staff = loadStaff();
     var sum = $('schedStaffSummary');
     if (sum) {
-      var exN = members.filter(function (m) { return isStaffExcluded(m, staff); }).length;
+      var exN = members.filter(function (m) { return isStaffExcluded(m, staff) || isNonWorkingZone(m.zone); }).length;
       sum.textContent = members.length ? (members.length + '명 · 편성 ' + (members.length - exN) + '명' + (exN ? ' · 제외 ' + exN + '명' : '')) : '';
     }
-    var addBox = $('schedStaffAddBox'); if (addBox) addBox.classList.toggle('hidden', !staffAddOpen);
     if (!members.length) { box.innerHTML = '<div class="sched-note">웹에서 불러오거나 엑셀로 명단을 먼저 불러와 주세요.</div>'; return; }
     var rows = members.map(function (m) {
       var st = staffRecordFor(m, staff) || {};
+      var zoneEx = isNonWorkingZone(m.zone);
       var excluded = !!st.excluded;
-      var k = staffKeyOf(m);
-      return '<tr class="' + (excluded ? 'sched-staff-off' : '') + '"><td>' + esc(m.zone) + '</td><td>' + esc(m.name) + (excluded ? '<span class="sched-staff-badge">휴직/제외</span>' : '') + '</td><td>' + esc(m.empNo || '') + '</td>' +
-        '<td><input class="input sched-staff-input" type="date" data-emp="' + esc(k) + '" data-name="' + esc(m.name) + '" data-f="hireDate" value="' + esc(st.hireDate || '') + '"></td>' +
-        '<td style="text-align:center"><input type="checkbox" data-emp="' + esc(k) + '" data-name="' + esc(m.name) + '" data-f="sonaOk" ' + (st.sonaOk ? 'checked' : '') + '></td>' +
-        '<td class="sched-staff-ops"><button type="button" class="btn btn-sm" data-staff-act="exclude" data-id="' + esc(m.id) + '">' + (excluded ? '↩ 편성 복귀' : '휴직 제외') + '</button>' +
-        '<button type="button" class="btn btn-danger btn-sm" data-staff-act="delete" data-id="' + esc(m.id) + '">삭제</button></td></tr>';
+      var offUi = excluded || zoneEx;
+      var state = zoneEx ? '<span class="sched-staff-badge" title="승인·명단 구역 ' + esc(m.zone) + ' — 편성 대상에서 자동 제외">휴직/제외 · ' + esc(m.zone) + '</span>'
+        : (excluded ? '<span class="sched-staff-badge">휴직/제외</span>' : '편성');
+      return '<tr class="' + (offUi ? 'sched-staff-off' : '') + '"><td>' + esc(m.zone) + '</td><td>' + esc(m.name) + '</td><td>' + esc(m.empNo || '') + '</td>' +
+        '<td>' + (st.hireDate ? esc(st.hireDate) : '<span style="opacity:0.45">-</span>') + '</td>' +
+        '<td style="text-align:center">' + (st.sonaOk ? '✓' : '<span style="opacity:0.45">-</span>') + '</td>' +
+        '<td>' + state + '</td></tr>';
     }).join('');
-    box.innerHTML = '<table class="sched-table sched-staff-table"><thead><tr><th>구역</th><th>이름</th><th>사번</th><th>임용일</th><th>소아 가능</th><th>편성</th></tr></thead><tbody>' + rows + '</tbody></table>';
+    box.innerHTML = '<table class="sched-table sched-staff-table"><thead><tr><th>구역</th><th>이름</th><th>사번</th><th>임용일</th><th>소아 가능</th><th>편성 상태</th></tr></thead><tbody>' + rows + '</tbody></table>';
   }
 
   /* ---------------- v1.7.1 — ⚙ 규칙 잠금 보호 편집 · 직원 추가/제외/삭제 · 불러온 자료 비우기 ---------------- */
@@ -2056,20 +2063,12 @@
       '    <div class="sched-row"><label class="btn btn-sm" for="schedWantedFile">원티드 엑셀 선택</label><input type="file" id="schedWantedFile" accept=".xlsx,.csv" class="hidden"><span class="sched-note" id="schedWantedFileName">선택 안 함</span></div>',
       '    <div class="sched-row"><label class="btn btn-sm" for="schedRosterFile">전달 근무표 엑셀</label><input type="file" id="schedRosterFile" accept=".xlsx,.csv" class="hidden"><span class="sched-note" id="schedRosterFileName">선택 안 함</span></div>',
       '    <div class="sched-note" id="schedFileInfo"></div></div>',
-      '  <details class="sched-card sched-fold" id="schedStaffFold"><summary>👥 직원 명단 (임용일 · 소아 자격) — A구역 2년 · C구역 1년 판정</summary>',
-      '    <div class="sched-row"><button type="button" class="btn btn-primary btn-sm" id="schedStaffAddBtn">➕ 직원 추가</button><span class="sched-note" id="schedStaffSummary"></span></div>',
+      '  <details class="sched-card sched-fold" id="schedStaffFold"><summary>👥 직원 명단 (읽기 전용 요약 · 임용일 · 소아 자격) — A구역 2년 · C구역 1년 판정</summary>',
+      '    <div class="sched-note" id="schedStaffHubNote" style="font-weight:700">직원 구역·휴직·복직·임용일·소아 자격·퇴사 관리는 <b>[승인·명단]</b> 한 곳에서 해요.</div>',
+      '    <div class="sched-row"><button type="button" class="btn btn-primary btn-sm" id="schedGoMembersBtn">🛡 승인·명단에서 수정하기</button><span class="sched-note" id="schedStaffSummary"></span></div>',
       '    <div class="sched-row"><button type="button" class="btn btn-sm" id="schedStaffExportBtn">⬇ 명단 JSON</button>',
       '      <button type="button" class="btn btn-sm" id="schedStaffImportBtn">📤 명단 JSON 불러오기</button>',
       '      <input type="file" id="schedStaffJsonFile" accept=".json,application/json" class="hidden"></div>',
-      '    <div id="schedStaffAddBox" class="sched-addbox hidden">',
-      '      <div class="sched-row"><input class="input" id="schedAddName" placeholder="이름" style="max-width:110px">',
-      '        <input class="input" id="schedAddEmpNo" placeholder="사번" style="max-width:92px">',
-      '        <select class="input" id="schedAddZone" style="max-width:96px"><option>총괄</option><option selected>A구역</option><option>B구역</option><option>C구역</option><option>술기</option></select>',
-      '        <label class="sched-note" for="schedAddHire">임용일</label><input class="input" type="date" id="schedAddHire" style="max-width:150px">',
-      '        <label class="sched-chk"><input type="checkbox" id="schedAddSona"> 소아 가능</label>',
-      '        <button type="button" class="btn btn-primary btn-sm" id="schedAddSaveBtn">추가</button>',
-      '        <button type="button" class="btn btn-sm" id="schedAddCancelBtn">취소</button></div>',
-      '      <div class="sched-note" id="schedAddNote">휴직 복귀자·신규 입사자 — 이 기기의 편성용 명단에 추가되고, [명단 저장] 시 임용일·소아 자격이 Firebase /roster/memberMeta 에 공유돼요 (근무표는 바뀌지 않아요).</div></div>',
       '    <div id="schedStaffBox" class="sched-scroll"></div><div class="sched-row"><button type="button" class="btn btn-sm" id="schedStaffSaveBtn">명단 저장</button><span class="sched-note" id="schedStaffNote"></span></div></details>',
       '  <details class="sched-card sched-fold" id="schedRulesFold"><summary>⚙ 규칙 (잠금 보호 · 편집 가능)</summary>',
       '    <div class="sched-note" id="schedRulesBox"></div>',
@@ -2162,22 +2161,8 @@
     $('schedRosterFile').addEventListener('change', function (e) { var f = e.target.files && e.target.files[0]; onRosterFile(f); e.target.value = ''; });
     $('schedStaffSaveBtn').addEventListener('click', function () {
       if (!guardAdmin()) return;
-      var staff = {};
-      document.querySelectorAll('#schedStaffBox input[data-f]').forEach(function (inp) {
-        var k = inp.getAttribute('data-emp') || inp.getAttribute('data-name');
-        if (!staff[k]) staff[k] = { empNo: inp.getAttribute('data-emp') || '', name: inp.getAttribute('data-name') || '' };
-        if (inp.getAttribute('data-f') === 'hireDate') staff[k].hireDate = inp.value || '';
-        else staff[k].sonaOk = !!inp.checked;
-      });
-      var old = loadStaff();
-      Object.keys(staff).forEach(function (k) {
-        var o = old[k] || old[staff[k].name] || {};
-        if (o.rank) staff[k].rank = o.rank; if (o.memo) staff[k].memo = o.memo;
-        if (o.custom) { staff[k].custom = true; staff[k].id = o.id; staff[k].zone = o.zone; }
-        if (o.excluded) staff[k].excluded = true;
-      });
-      /* v1.7.1 — 명단에 없는 직접 추가·제외 기록은 보존 */
-      Object.keys(old).forEach(function (k) { if (!staff[k] && old[k] && (old[k].custom || old[k].excluded)) staff[k] = old[k]; });
+      /* v1.7.6 — 직원 명단 표는 읽기 전용. 입력칸을 긁지 않고 지금 저장된 기록(staff)을 그대로 다시 저장·공유한다 */
+      var staff = loadStaff();
       saveStaff(staff);
       var note = $('schedStaffNote'); if (note) note.textContent = '저장됨 · ' + Object.keys(staff).length + '명 (이 기기에만 저장)';
       toast('직원 명단(임용일·소아 자격)을 저장했어요', 2400);
@@ -2261,6 +2246,14 @@
     root.addEventListener('input', function (e) { handleRulesInput(e.target); });
     root.addEventListener('click', function (e) {
       var t = e.target; if (!t || !t.closest) return;
+      if (t.id === 'schedGoMembersBtn') {   /* v1.7.6 — 승인·명단 단일 허브로 이동 */
+        try {
+          if (window.RosterBridge && typeof window.RosterBridge.switchTab === 'function') window.RosterBridge.switchTab('admin');
+          var mb = document.querySelector('#adminSubTabs .subtab-btn[data-subtab="members"]');
+          if (mb) mb.click();
+        } catch (e2) {}
+        return;
+      }
       if (t.id === 'schedClearDataSheet' || t.id === 'schedStaffDelSheet') { t.classList.remove('open'); if (t.id === 'schedStaffDelSheet') staffDelPending = null; return; }
       var hd = t.closest('[data-sched-hol-del]');
       if (hd) {
@@ -2323,6 +2316,42 @@
       else { refreshSchedRulesTimes(); renderAll(); checkCloudDraft(); }
     } catch (e) {}
   };
+  /* v1.7.6 — 승인·명단 [상세] 의 임용일·소아 자격 저장이 자동 편성 직원 명단(memberMeta)과 같은 저장경로를 쓴다 */
+  window.__schedStaffApi = {
+    recordFor: function (empNo, name) {
+      var staff = loadStaff();
+      var k = normEmp(empNo) || normName(name);
+      var st = staff[k] || staff[normName(name || '')];
+      if (st) return st;
+      var em = normEmp(empNo), nm = normName(name || '');
+      var ks = Object.keys(staff);
+      for (var i = 0; i < ks.length; i++) {
+        var s0 = staff[ks[i]] || {};
+        if ((em && normEmp(s0.empNo || '') === em) || (nm && normName(s0.name || '') === nm)) return s0;
+      }
+      return null;
+    },
+    saveMeta: function (empNo, name, hireDate, sonaOk) {
+      if (!isAdmin()) return Promise.resolve({ ok: false, error: 'admin_only' });
+      var staff = loadStaff();
+      var key = normEmp(empNo) || normName(name);
+      if (!key) return Promise.resolve({ ok: false, error: 'no_key' });
+      var cur = staff[key] || staff[normName(name || '')] || {};
+      var next = Object.assign({}, cur, { empNo: String(empNo || cur.empNo || ''), name: String(name || cur.name || ''), hireDate: String(hireDate || ''), sonaOk: !!sonaOk });
+      staff[key] = next;
+      saveStaff(staff);
+      return pushMemberMeta().then(function (ok) { return { ok: true, shared: !!ok }; }, function () { return { ok: true, shared: false }; });
+    },
+    ensureMeta: function () {
+      if (window.__schedMetaLoaded) return Promise.resolve(false);
+      window.__schedMetaLoaded = true;
+      return req('GET', 'roster/memberMeta').then(function (meta) {
+        var n = mergeMemberMeta(meta);
+        return n > 0;
+      }, function () { window.__schedMetaLoaded = false; return false; });
+    }
+  };
+
   window.__schedDebug = function () { return { cloudDraft: SC.cloudDraft ? { target: SC.cloudDraft.target, stage: SC.cloudDraft.stage, saved_at_kst: SC.cloudDraft.saved_at_kst } : null, draftBanner: !!(($('schedDraftBanner') || {}).classList && !$('schedDraftBanner').classList.contains('hidden')), stage: SC.stage, target: SC.target, mode: SC.mode, busy: SC.busy, plan: SC.plan, preview: SC.preview, pulled: SC.pulled, members: SC.members, membersAll: (SC.members || []).length, includedNames: buildMembers().map(function (m) { return m.name; }), wanted: SC.wanted, lastPush: SC.lastPush, rules: SC.rules, rulesEditing: rulesEditing, rulesDraft: rulesDraft, backupKeep: BACKUP_KEEP, holidaysSource: holidaysJson ? 'holidays.json' : 'builtin', holidaysJsonCount: Object.keys(holidaysJson || {}).length, staff: loadStaff() }; };
 
   /* 탭이 열려 있을 때만(관리자) 마운트 */

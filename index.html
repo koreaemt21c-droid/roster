@@ -1006,6 +1006,35 @@
   .subtab-btn.active { background: #1d4ed8; color: #fff !important; border-color: #1d4ed8; }
   .admin-subpanel { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
   .admin-subpanel.hidden { display: none !important; }
+  /* v1.7.6 — 구역대기·휴직 배지 · 승인·명단 구역 드롭다운 · 적용 월 라디오 */
+  .zone-badge { display: inline-block; margin-left: 4px; padding: 1px 6px; border-radius: 999px; font-size: 11px; font-weight: 800; white-space: nowrap; }
+  .zone-badge.off { background: #fef3c7; color: #92400e; }
+  .zone-badge.leave { background: #e0e7ff; color: #3730a3; }
+  .zone-badge.leave-wanted { background: #dcfce7; color: #166534; }
+  .zone-badge.owner { background: #fef3c7; color: #92400e; }
+  .zone-badge.pending { background: #e0e7ff; color: #3730a3; }
+  .zone-badge.admin { background: #dbeafe; color: #1e40af; }
+  .zone-badge.member { background: #dcfce7; color: #166534; }
+  .member-row.user-row { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+  .user-row-main { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
+  .user-row-info { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; font-weight: 700; min-width: 0; }
+  .user-detail { border-top: 1px dashed var(--border); padding-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+  .user-detail.hidden { display: none !important; }
+  .user-detail-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; }
+  .user-detail-label { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; }
+  .user-detail input[type=date] { width: 148px; padding: 4px 6px; font-size: 12px; }
+  .user-zone-select { width: auto; min-width: 92px; padding: 4px 6px; font-size: 12px; }
+  .leave-wanted-label { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+  .leave-wanted-label input { width: 15px; height: 15px; }
+  .leave-start-group { border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; background: var(--surface-alt); }
+  .leave-start-title { font-size: 12.5px; font-weight: 800; margin-bottom: 6px; }
+  .leave-start-opt { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; padding: 3px 0; }
+  .leave-start-opt input { width: 16px; height: 16px; }
+  .leave-start-note { font-size: 11.5px; color: var(--text-muted); line-height: 1.45; margin-top: 4px; }
+  .leave-admin-box { border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; background: var(--surface-alt); }
+  .leave-admin-box.hidden { display: none !important; }
+  .retire-warn-list { margin: 0 0 10px; padding-left: 18px; font-size: 13px; line-height: 1.55; }
+  .retire-console-link { display: inline-block; margin-top: 3px; font-weight: 800; color: var(--accent); word-break: break-all; }
 </style>
 <script src="offline-shim.js"></script>
 <style id="pwa-ios-style">
@@ -1373,7 +1402,7 @@
       <div id="settingsCopyright" class="copyright-notice" role="note">
         <div>© 2026 최명재. All rights reserved.</div>
         <div>본 앱의 화면 구성·계산 규칙·기능의 무단 복제 및 외부 배포를 금합니다. (서울대학교병원 응급의학과 응급구조사 내부 업무용)</div>
-        <div class="app-version-line">앱 버전 <span id="settingsAppVersion" class="app-version-label">v1.7.5</span></div>
+        <div class="app-version-line">앱 버전 <span id="settingsAppVersion" class="app-version-label">v1.7.6</span></div>
       </div>
     </section>
 
@@ -1455,7 +1484,7 @@
           <div class="card-head">
             <div>
               <div class="card-title">👥 회원 가입 승인 · 권한 관리</div>
-              <div class="card-desc">개인번호로 가입 신청한 팀원을 일반 팀원(조회) 또는 지정 관리자(입력·정산)로 승인합니다.</div>
+              <div class="card-desc">승인·구역·휴직·복직·임용일·소아 자격·퇴사를 이 한 곳에서 관리합니다. [상세] 를 누르면 임용일·소아 가능·복직 예정(원티드 허용)과 승인/비번 버튼이 펼쳐집니다.</div>
             </div>
             <button class="btn btn-sm" id="refreshUsersBtn">새로고침</button>
           </div>
@@ -1477,7 +1506,7 @@
           <div class="card-head">
             <div>
               <div class="card-title">👥 구역 및 팀원 관리</div>
-              <div class="card-desc">구역(총괄/A구역/B구역/C구역/술기)과 이름을 수정하거나 추가할 수 있습니다.</div>
+              <div class="card-desc">구역(총괄/A구역/B구역/C구역/술기/구역대기/휴직)과 이름을 수정하거나 추가할 수 있습니다. 구역대기·휴직은 전체 근무표·정산·자동 편성에서 자동 제외됩니다.</div>
             </div>
             <button class="btn btn-primary btn-sm" id="addMemberBtn">+ 팀원 추가</button>
           </div>
@@ -1492,7 +1521,7 @@
     <footer id="mainCopyright" class="copyright-notice" role="note">
       <div>© 2026 최명재. All rights reserved.</div>
       <div>본 앱의 화면 구성·계산 규칙·기능의 무단 복제 및 외부 배포를 금합니다. (서울대학교병원 응급의학과 응급구조사 내부 업무용)</div>
-      <div class="app-version-line">앱 버전 <span id="mainAppVersion" class="app-version-label">v1.7.5</span></div>
+      <div class="app-version-line">앱 버전 <span id="mainAppVersion" class="app-version-label">v1.7.6</span></div>
     </footer>
   </main>
 
@@ -1583,6 +1612,91 @@
 </div>
 
 
+<div class="sheet-backdrop" id="approveZoneSheet">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="approveZoneTitle">
+    <div class="sheet-head">
+      <div class="sheet-title" id="approveZoneTitle">✅ 팀원 승인</div>
+      <button class="btn btn-sm" id="approveZoneX">닫기</button>
+    </div>
+    <p id="approveZoneDesc" style="margin:8px 0 10px;font-size:13.5px;line-height:1.5;color:var(--text-muted);"></p>
+    <label for="approveZoneSelect" style="display:block;font-size:12.5px;font-weight:700;margin-bottom:4px;">배치 구역</label>
+    <select class="input" id="approveZoneSelect" style="width:100%;"></select>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
+      <button class="btn btn-sm" id="approveZoneCancel">취소</button>
+      <button class="btn btn-primary btn-sm" id="approveZoneOk">승인</button>
+    </div>
+  </div>
+</div>
+
+<div class="sheet-backdrop" id="leaveConfirmSheet">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="leaveConfirmTitle">
+    <div class="sheet-head">
+      <div class="sheet-title" id="leaveConfirmTitle">🛌 휴직 전환</div>
+      <button class="btn btn-sm" id="leaveConfirmX">닫기</button>
+    </div>
+    <p id="leaveConfirmDesc" style="margin:8px 0 10px;font-size:13.5px;line-height:1.5;color:var(--text-muted);"></p>
+    <div class="leave-start-group" role="radiogroup" aria-label="적용 시작 월">
+      <div class="leave-start-title">적용 시작 월</div>
+      <label class="leave-start-opt"><input type="radio" name="leaveStartMonth" id="leaveStartCurrent" value="current" checked><span id="leaveStartCurrentLabel">이번 달</span></label>
+      <label class="leave-start-opt"><input type="radio" name="leaveStartMonth" id="leaveStartNext" value="next"><span id="leaveStartNextLabel">다음 달부터</span></label>
+      <div class="leave-start-note">‘다음 달부터’는 이번 달 근무표·정산은 그대로 두고 다음 달 스냅샷부터 휴직으로 반영합니다.</div>
+    </div>
+    <div id="leaveAdminBox" class="leave-admin-box hidden">
+      <label class="leave-wanted-label"><input type="checkbox" id="leaveDemoteAdmin">지정 관리자 권한도 같이 해제</label>
+      <div id="leaveAdminNote" class="leave-start-note"></div>
+    </div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
+      <button class="btn btn-sm" id="leaveConfirmCancel">취소</button>
+      <button class="btn btn-primary btn-sm" id="leaveConfirmOk">휴직으로 전환</button>
+    </div>
+  </div>
+</div>
+
+<div class="sheet-backdrop" id="returnConfirmSheet">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="returnConfirmTitle">
+    <div class="sheet-head">
+      <div class="sheet-title" id="returnConfirmTitle">✅ 복직·배치</div>
+      <button class="btn btn-sm" id="returnConfirmX">닫기</button>
+    </div>
+    <p id="returnConfirmDesc" style="margin:8px 0 10px;font-size:13.5px;line-height:1.5;color:var(--text-muted);"></p>
+    <div class="leave-start-group" role="radiogroup" aria-label="적용 시작 월">
+      <div class="leave-start-title">적용 시작 월</div>
+      <label class="leave-start-opt"><input type="radio" name="returnStartMonth" id="returnStartCurrent" value="current" checked><span id="returnStartCurrentLabel">이번 달</span></label>
+      <label class="leave-start-opt"><input type="radio" name="returnStartMonth" id="returnStartNext" value="next"><span id="returnStartNextLabel">다음 달부터</span></label>
+      <div class="leave-start-note">‘다음 달부터’는 이번 달 근무표·정산은 그대로 두고 다음 달 스냅샷부터 근무에 투입합니다.</div>
+    </div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
+      <button class="btn btn-sm" id="returnConfirmCancel">취소</button>
+      <button class="btn btn-primary btn-sm" id="returnConfirmOk">복직·배치 적용</button>
+    </div>
+  </div>
+</div>
+
+<div class="sheet-backdrop" id="retireConfirmSheet">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="retireConfirmTitle">
+    <div class="sheet-head">
+      <div class="sheet-title" id="retireConfirmTitle">🚪 퇴사·삭제</div>
+      <button class="btn btn-sm" id="retireConfirmX">닫기</button>
+    </div>
+    <p id="retireConfirmDesc" style="margin:8px 0 10px;font-size:13.5px;line-height:1.5;color:var(--text-muted);"></p>
+    <ul class="retire-warn-list">
+      <li>앱 로그인·접근이 즉시 차단되고, <b>현재 달부터</b> 근무 명단에서 제외됩니다. <b>지난달 근무 기록은 보존</b>됩니다.</li>
+      <li>완전한 이메일 로그인 계정 삭제가 필요하면 Firebase 콘솔 → Authentication에서도 1회 삭제해 주세요.
+        <a href="https://console.firebase.google.com/project/snuh-ems-roster/authentication/users" target="_blank" rel="noopener" class="retire-console-link">Firebase 콘솔 Authentication 열기 ↗</a></li>
+    </ul>
+    <div class="leave-start-group" role="radiogroup" aria-label="적용 시작 월">
+      <div class="leave-start-title">적용 시작 월</div>
+      <label class="leave-start-opt"><input type="radio" name="retireStartMonth" id="retireStartCurrent" value="current" checked><span id="retireStartCurrentLabel">이번 달</span></label>
+      <label class="leave-start-opt"><input type="radio" name="retireStartMonth" id="retireStartNext" value="next"><span id="retireStartNextLabel">다음 달부터</span></label>
+      <div class="leave-start-note">‘다음 달부터’는 이번 달 근무표·정산은 그대로 보존하고 다음 달 스냅샷부터 제외합니다.</div>
+    </div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
+      <button class="btn btn-sm" id="retireConfirmCancel">취소</button>
+      <button class="btn btn-danger btn-sm" id="retireConfirmOk">퇴사·삭제 실행</button>
+    </div>
+  </div>
+</div>
+
 <div class="sheet-backdrop" id="helpSheet">
   <div class="sheet help-sheet" role="dialog" aria-modal="true" aria-labelledby="helpSheetTitle">
     <div class="sheet-head">
@@ -1613,6 +1727,14 @@
             <li>처음: [가입 신청(첫방문)] → 개인번호(사번)·이름·비밀번호 → 대표 관리자 승인 후 로그인.</li>
             <li>🛡 관리자 전용 → <b>승인·명단</b>: 대표 관리자가 팀원 승인 · 관리자 승인(지정 관리자) · 비번 초기화 · 팀원 추가/삭제.</li>
             <li>비밀번호 분실: [🔑 비밀번호를 잊으셨나요?] → 사번 → 요청 문구 복사 → 대표 관리자에게 전달 → 초기화 승인 뒤 새 비밀번호로 다시 가입.</li>
+          </ul></div>
+          <div class="help-item" id="helpHrItem"><h4>👥 입사 · 휴직 · 복직 · 퇴사 (승인·명단 한 곳)</h4><ul>
+            <li><b>직원 구역·휴직·복직·임용일·소아 자격·퇴사는 🛡 관리자 전용 → 승인·명단 한 곳에서 관리해요.</b> 행의 <b>[상세]</b> 를 누르면 임용일·소아 가능 저장과 복직 예정(원티드 허용)이 펼쳐지고, 자동 편성의 직원 명단은 읽기 전용 요약이에요.</li>
+            <li><b>입사자·복직자 승인</b>: 🛡 관리자 전용 → <b>승인·명단</b> → <b>팀원 승인</b> → 배치 구역 선택 모달(기본 <b>구역대기</b>) → 승인하면 근무 명단(<code>members</code>)과 이번 달 스냅샷에 자동 편입됩니다(같은 사번이 이미 명단에 있으면 중복 추가 없음). 승인 뒤에는 행의 구역 드롭다운으로 바로 <b>구역대기 ↔ 휴직 ↔ A/B/C구역 · 술기 · 총괄</b> 로 옮길 수 있습니다.</li>
+            <li><b>휴직자</b>: 구역을 <b>휴직</b>으로 바꾸면(적용 시작 월: 이번 달 / 다음 달부터) 승인·명단·팀원 명단에는 <b>🛌 휴직자</b> 배지로 남고, <b>전체 근무표 · 근무시간/정산 · 자동 편성</b>에서는 자동 제외됩니다. <b>구역대기</b>는 <b>⏸ 구역대기</b> 배지로 표시되고 마찬가지로 제외됩니다. 휴직 기간에도 앱 로그인·본인 열람은 그대로입니다.</li>
+            <li><b>다음 달 복직 예정</b>이면 휴직 행의 <b>[복직 예정 · 원티드 허용]</b> 을 체크 → 근무표·정산·자동 편성에서는 빠지지만 원티드 신청 대상에는 <b>🛌 복직예정</b> 배지로 포함됩니다. 지정 관리자를 휴직으로 바꾸면 <b>[지정 관리자 권한도 같이 해제]</b>(기본 켜짐 · 대표 관리자만)를 함께 적용합니다.</li>
+            <li><b>복직·배치</b>: 구역 드롭다운에서 <b>A/B/C구역 · 술기 · 총괄</b> 로 바꾸면 선택한 월(이번 달 / 다음 달부터)부터 근무표·정산·원티드·자동 편성에 투입됩니다. 과거 달 스냅샷과 과거 근무 기록은 바뀌지 않습니다.</li>
+            <li><b>퇴사자</b>: 대표 관리자 전용 <b>[퇴사·삭제]</b> → 확인 모달(적용 월: 이번 달 / 다음 달부터) → 앱 로그인·접근이 즉시 차단되고 선택한 월부터 근무 명단에서 제외되며, <b>지난달 근무 기록은 보존</b>됩니다. 완전한 이메일 로그인 계정 삭제가 필요하면 Firebase 콘솔 → Authentication에서도 1회 삭제해 주세요(모달의 [Firebase 콘솔 Authentication 열기] 링크).</li>
           </ul></div>
           <div class="help-item"><h4>🧭 화면 탭</h4><ul>
             <li><b>개인 달력 · 전체 근무표 · 원티드 신청 · 시간 계산 · 정산 · 알림 · 설정</b> 그리고 관리자에게만 <b>🛡 관리자 전용</b>(원티드 설정 · 승인·명단 · 자동 편성)이 보입니다.</li>
@@ -1655,8 +1777,8 @@
           </ul></div>
           <div class="help-item"><h4>1️⃣ 자료 · 👥 직원 명단 · 📄 엑셀</h4><ul>
             <li>🌐 웹에서 불러오기: 명단·원티드·전달 경계(전달 말일 N·연속)·월 잠금·최근 백업을 함께 읽습니다.</li>
-            <li>👥 직원 명단: 임용일·소아 자격(A구역 2년 · C구역 1년 판정), ➕ 직원 추가(사번 필수 · 같은 사번/이름 중복 차단), 휴직 제외(명단 기록 유지 · 이번 편성에서만 제외), 삭제(확인 시트).</li>
-            <li>[명단 저장] 을 누르면 이 기기에 저장하고 비공개 Firebase <code>/roster/memberMeta</code> 에 임용일·소아 자격을 공유합니다(다른 관리자 기기에서도 불러오면 반영).</li>
+            <li>👥 직원 명단은 <b>읽기 전용 요약</b>(구역 · 이름 · 사번 · 임용일 · 소아 가능 · 편성 상태 / A구역 2년 · C구역 1년 판정)입니다. <b>직원 구역·휴직·복직·임용일·소아 자격·퇴사는 🛡 관리자 전용 → 승인·명단 한 곳에서 관리해요</b> — [승인·명단에서 수정하기] 버튼으로 바로 이동합니다.</li>
+            <li>승인·명단 <b>[상세]</b> 의 [저장] 은 비공개 Firebase <code>/roster/memberMeta</code> 에 임용일·소아 자격을 공유합니다(다른 관리자 기기에서도 불러오면 반영). 자동 편성의 [명단 저장]·[⬇ 명단 JSON]·[📤 명단 JSON 불러오기] 도 그대로 쓸 수 있습니다.</li>
             <li>⬇ 규칙 JSON / 📤 규칙 JSON 불러오기 · ⬇ 명단 JSON / 📤 명단 JSON 불러오기 로 백업·이동할 수 있습니다(형식이 틀리면 오류 안내).</li>
           </ul></div>
           <div class="help-item"><h4>⚙ 규칙 (🔒 잠금 보호 · 편집 가능)</h4><ul>
@@ -1993,6 +2115,29 @@
   function normEmpNo(s) { return String(s == null ? '' : s).replace(/\s+/g, '').toUpperCase(); }
   /* v1.7.2 — 구역명 '슬기' → '술기' 자동 정규화(읽기·렌더 공통 안전망) */
   function normZoneLabel(z) { const s = String(z === undefined || z === null ? '' : z).trim(); return s === '슬기' ? '술기' : s; }
+
+  /* v1.7.6 — 비근무 구역 2종(구역대기·휴직). 승인·명단에는 배지로 보이고, 전체 근무표·정산·자동 편성에서는 빠진다. */
+  const ZONES = ['구역대기', '휴직', 'A구역', 'B구역', 'C구역', '술기', '총괄'];
+  const NON_WORKING_ZONES = ['구역대기', '휴직'];
+  function isNonWorkingZone(zone) { const z = normZoneLabel(zone); return z === '구역대기' || z === '휴직'; }
+  function zoneBadgeText(zone) {
+    const z = normZoneLabel(zone);
+    if (z === '구역대기') return '⏸ 구역대기';
+    if (z === '휴직') return '🛌 휴직자';
+    return '';
+  }
+  /* v1.7.6 — 휴직 + 복직 예정(원티드 허용): 근무표·정산·자동 편성에서는 빠지지만 원티드 신청 대상에는 들어간다 */
+  function isWantedAllowedOnLeave(m) { return !!m && normZoneLabel(m.zone) === '휴직' && m.wantedAllowOnLeave === true; }
+  /* v1.7.6 — 퇴사·삭제된 사번: members 레코드는 과거 달 이름 표시용으로 남기되 retiredFromMonth 이상 달의 명단에는 다시 끼워 넣지 않는다 */
+  function isRetiredFromMonth(m, mk) { return !!(m && m.retiredFromMonth && String(mk) >= String(m.retiredFromMonth)); }
+  function workingMembersOf(list) { return (list || []).filter(m => m && !isNonWorkingZone(m.zone)); }
+  function wantedTargetMembersOf(list) {
+    return (list || []).filter(m => m && (!isNonWorkingZone(m.zone) || isWantedAllowedOnLeave(m)));
+  }
+  function nextMonthKeyOf(mk) {
+    const y = parseInt(String(mk).slice(0, 4), 10), m = parseInt(String(mk).slice(5, 7), 10);
+    return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
+  }
   function getMembers() {
     return loadJson('roster_v2_members', DEFAULT_MEMBERS).map(m => (m && typeof m === 'object' && m.zone !== undefined) ? Object.assign({}, m, { zone: normZoneLabel(m.zone) }) : m);
   }
@@ -2066,6 +2211,79 @@
     else snap.push({ id: memberId, zone });
     layout[key] = snap;
     saveLayoutByMonth(layout);
+  }
+  /* v1.7.6 — 승인된 회원(사번)과 근무표 명단(members) 연결 */
+  function findMemberByEmpNo(empNo) {
+    const em = normalizeEmpNo(empNo);
+    if (!em) return null;
+    const list = getMembers();
+    const hit = list.find(x => normalizeEmpNo(memberEmpNoRaw(x)) === em);
+    return hit || null;
+  }
+  /* 승인된 회원의 배치 구역 — members[].zone 기준. members 에 없으면 member:null */
+  function zoneInfoOfUser(u) {
+    const empNo = String((u && (u.emp_no || u.emp_id || u.empNo)) || '').trim();
+    const member = findMemberByEmpNo(empNo);
+    if (!member) return { member: null, zone: '' };
+    return { member, zone: normZoneLabel(member.zone || '') };
+  }
+  /* v1.7.6 — 적용 시작 월(startMk)부터 구역을 바꾼다.
+     · startMk 이전(과거 달) 스냅샷은 절대 건드리지 않는다.
+     · startMk 스냅샷이 없으면 지금 보이는 명단으로 만든다(members.zone 을 바꾸기 전의 구역 기준).
+     · startMk 이상의 기존 스냅샷에도 같은 구역을 반영한다(없는 사람이면 맨 끝에 추가).
+     · 일반 근무 구역으로 바뀌면 wantedAllowOnLeave(복직 예정·원티드 허용)는 자동 해제. */
+  function applyMemberZoneFromMonth(u, zone, startMk) {
+    const z = normZoneLabel(zone);
+    const empNo = String((u && (u.emp_no || u.emp_id || u.empNo)) || '').trim();
+    const name = String((u && u.name) || '').trim();
+    const before = findMemberByEmpNo(empNo);
+    const layout = getLayoutByMonth();
+    const ensureSnap = (mk) => {
+      if (Array.isArray(layout[mk]) && layout[mk].length) return;
+      const y = parseInt(mk.slice(0, 4), 10), m = parseInt(mk.slice(5, 7), 10);
+      layout[mk] = getMembersForMonth(y, m).map(v => ({ id: v.id, zone: v.zone || '기타' }));
+      saveLayoutByMonth(layout);
+    };
+    const curMk = monthKey(currentYear, currentMonth);
+    if (startMk > curMk) ensureSnap(curMk);   /* 다음 달부터 — 이번 달은 지금 모습 그대로 보존 */
+    ensureSnap(startMk);
+    Object.keys(layout).forEach(k => {
+      if (!/^\d{4}-\d{2}$/.test(k) || k < startMk) return;
+      let arr = layout[k];
+      if (!Array.isArray(arr)) return;
+      const entry = arr.find(e => e && e.id === (before && before.id));
+      if (before && entry) entry.zone = z;
+      else if (before) arr.push({ id: before.id, zone: z });
+      else if (!arr.some(e => e && e.id === '__new__' )) { /* 새 사번은 아래에서 추가 */ }
+    });
+    const all = getMembers();
+    let m;
+    if (!before) {
+      m = { id: 'm' + Date.now(), empNo, name, zone: z };
+      Object.keys(layout).forEach(k => {
+        if (!/^\d{4}-\d{2}$/.test(k) || k < startMk) return;
+        if (!Array.isArray(layout[k])) return;
+        if (!layout[k].some(e => e && e.id === m.id)) layout[k].push({ id: m.id, zone: z });
+      });
+      all.push(m);
+    } else {
+      m = all.find(x => x.id === before.id) || before;
+      m.zone = z;
+    }
+    if (z !== '휴직') delete m.wantedAllowOnLeave;   /* 일반 근무 구역으로 바뀌면 복직 예정(원티드 허용) 자동 해제 */
+    delete m.retiredFromMonth;   /* 퇴사 처리됐던 사번이 다시 배치되면 명단·원티드에 다시 살아난다 */
+    saveMembers(all);
+    saveLayoutByMonth(layout);
+    return m;
+  }
+  function setWantedAllowOnLeave(empNo, on) {
+    const all = getMembers();
+    const hit = findMemberByEmpNo(empNo);
+    if (!hit) return null;
+    const t = all.find(x => x.id === hit.id) || hit;
+    if (on) t.wantedAllowOnLeave = true; else delete t.wantedAllowOnLeave;
+    saveMembers(all);
+    return t;
   }
   function getRules() {
     if (!rulesLocked && rulesDraft) return rulesDraft.map(r => Object.assign({}, r));
@@ -3283,7 +3501,13 @@
     memList.innerHTML = '';
     members.forEach((m, idx) => {
       const row = document.createElement('div'); row.className = 'member-row';
-      const zInp = document.createElement('input'); zInp.className = 'input'; zInp.value = m.zone || ''; zInp.placeholder = '구역';
+      /* v1.7.6 — 구역 드롭다운(구역대기·휴직 포함). 바꾸면 지금 보고 있는 달 스냅샷에만 반영 — 과거 달 구역은 그대로 */
+      const zInp = document.createElement('select'); zInp.className = 'input member-zone-select';
+      const zOpts = ['총괄', 'A구역', 'B구역', 'C구역', '술기', '구역대기', '휴직'];
+      const mz = normZoneLabel(m.zone || '');
+      if (mz && !zOpts.includes(mz)) zOpts.push(mz);
+      zOpts.forEach(z => { const o = document.createElement('option'); o.value = z; o.textContent = z; zInp.appendChild(o); });
+      if (mz) zInp.value = mz;
       zInp.addEventListener('change', async () => {
         const lockMk = monthKey(currentYear, currentMonth);
         if (isMonthLocked(lockMk)) { showToast(monthLockMessage(lockMk)); renderAll(); return; }
@@ -3291,7 +3515,7 @@
         const z = zInp.value.trim();
         const next = getMembers();
         const target = next.find(x => x.id === m.id);
-        if (target) { target.zone = z; saveMembers(next); }
+        if (target) { target.zone = z; if (z !== '휴직') delete target.wantedAllowOnLeave; saveMembers(next); }
         /* 구역 수정은 지금 보고 있는 달 스냅샷에만 반영 — 다른 달 구역은 그대로 */
         updateZoneForMonth(currentYear, currentMonth, m.id, z);
         renderAll();
@@ -3326,7 +3550,15 @@
         saveMembers(getMembers().filter(x => x.id !== m.id)); removeMemberFromLayouts(m.id); renderAll();
         showToast(`${m.name}님을 명단에서 삭제했어요`);
       });
-      row.append(zInp, nInp, delBtn);
+      const zbTxt = zoneBadgeText(m.zone);
+      if (zbTxt) {
+        const zb = document.createElement('span');
+        zb.className = 'zone-badge ' + (normZoneLabel(m.zone) === '휴직' ? 'leave' : 'off');
+        zb.textContent = zbTxt;
+        row.append(zInp, nInp, zb, delBtn);
+      } else {
+        row.append(zInp, nInp, delBtn);
+      }
       memList.appendChild(row);
     });
   }
@@ -3988,7 +4220,7 @@
       const z = normZoneLabel(Object.prototype.hasOwnProperty.call(zones, id) ? zones[id] : (base.zone || ''));   /* v1.7.2 — '슬기' → '술기' */
       out.push(Object.assign({}, base, { zone: z }));
     });
-    all.forEach(m => { if (!used.has(m.id)) out.push(Object.assign({}, m)); });
+    all.forEach(m => { if (!used.has(m.id) && !isRetiredFromMonth(m, mk)) out.push(Object.assign({}, m)); });   /* v1.7.6 — 퇴사·삭제된 사번은 채워 넣지 않는다 */
     return out;
   }
   function getWantedLayoutForEdit(mk) {
@@ -4188,7 +4420,9 @@
     const settings = md.settings;
     const status = getWantedStatus(mk, settings);
     const rules = getRules();
-    const members = getWantedLayoutMembers(mk);
+    const allWantedMembers = getWantedLayoutMembers(mk);
+    /* v1.7.6 — 원티드 신청 대상: 구역대기·휴직은 제외, 단 휴직+복직 예정(원티드 허용)은 포함 */
+    const members = wantedTargetMembersOf(allWantedMembers);
     const entries = md.entries || {};
 
     const titleEl = document.getElementById('wantedMonthTitle');
@@ -4245,7 +4479,7 @@
     if (etcLegend) etcLegend.textContent = '기타 — ' + WANTED_ETC_DESC;
     renderWantedCodeGuide(rules);
 
-    renderWantedAdminPanel(mk, store, md, status, members);
+    renderWantedAdminPanel(mk, store, md, status, allWantedMembers);   /* 구역 설정 패널은 전원(구역대기·휴직도 여기서 되돌린다) */
     renderWantedTable(mk, members, entries, rules, settings, status);
     renderWantedRecords(mk, members, entries, rules);
     updateWantedTabVisibility();
@@ -4285,6 +4519,7 @@
     const memOrder = new Map((members || []).map((m, i) => [m.id, i]));
     const items = [];
     Object.keys(entries || {}).forEach(mid => {
+      if (!byId.has(mid)) return;   /* v1.7.6 — 원티드 대상이 아닌(구역대기·휴직) 사람의 옛 신청은 기록에서 제외 */
       const mem = byId.get(mid) || { name: mid, zone: '' };
       const me = entries[mid] || {};
       Object.keys(me).forEach(dateStr => {
@@ -4398,7 +4633,7 @@
 
     const list = document.getElementById('wantedZoneList');
     if (!list) return;
-    const zoneSet = new Set(['총괄', 'A구역', 'B구역', 'C구역', '술기']);
+    const zoneSet = new Set(['총괄', 'A구역', 'B구역', 'C구역', '술기', '구역대기', '휴직']);   /* v1.7.6 — 구역대기·휴직 포함 */
     getMembers().forEach(x => { if (x.zone) zoneSet.add(x.zone); });
     try {
       const layouts = getLayoutByMonth();   /* APK: roster_v2_layout[YYYY-MM] = [{ id, zone }...] */
@@ -4418,6 +4653,12 @@
       row.dataset.memberId = mem.id;
       const idxEl = document.createElement('span'); idxEl.className = 'wanted-zone-idx'; idxEl.textContent = String(idx + 1);
       const nameEl = document.createElement('span'); nameEl.className = 'wanted-zone-name'; nameEl.textContent = mem.name;
+      const wzBadge = zoneBadgeText(mem.zone);
+      const wzEl = wzBadge ? document.createElement('span') : null;
+      if (wzEl) {
+        wzEl.className = 'zone-badge ' + (normZoneLabel(mem.zone) === '휴직' ? 'leave' : 'off');
+        wzEl.textContent = wzBadge + (isWantedAllowedOnLeave(mem) ? ' · 🛌 복직예정' : '');
+      }
       const sel = document.createElement('select');
       sel.className = 'input wanted-zone-select';
       sel.dataset.memberId = mem.id;
@@ -4455,7 +4696,8 @@
         if (idx === members.length - 1) return;
         mutateWantedLayout(mk, cur => { const i = cur.order.indexOf(mem.id); if (i >= 0 && i < cur.order.length - 1) { const t = cur.order[i + 1]; cur.order[i + 1] = cur.order[i]; cur.order[i] = t; } });
       });
-      row.append(idxEl, nameEl, sel, custom, up, down);
+      if (wzEl) row.append(idxEl, nameEl, wzEl, sel, custom, up, down);
+      else row.append(idxEl, nameEl, sel, custom, up, down);
       list.appendChild(row);
     });
   }
@@ -4525,6 +4767,8 @@
       const nText = document.createElement('span'); nText.className = 'name-text'; nText.textContent = mem.name;
       inner.appendChild(nText);
       if (authMe && authMe.id === mem.id) { const b = document.createElement('span'); b.className = 'me-badge'; b.textContent = '나'; inner.appendChild(b); }
+      /* v1.7.6 — 휴직이지만 복직 예정(원티드 허용)인 팀원 표시 */
+      if (isWantedAllowedOnLeave(mem)) { const lb = document.createElement('span'); lb.className = 'zone-badge leave-wanted'; lb.textContent = '🛌 복직예정'; inner.appendChild(lb); }
       nTd.appendChild(inner);
       const cntSelf = memberWantedCounts(entries, mem.id);
       const sumTd = document.createElement('td'); sumTd.className = 'col-wanted-sum';
@@ -4982,7 +5226,7 @@
 
   function wantedExportMatrix(mk) {
     const y = parseInt(mk.slice(0, 4), 10), m = parseInt(mk.slice(5, 7), 10);
-    const members = getWantedLayoutMembers(mk);
+    const members = wantedTargetMembersOf(getWantedLayoutMembers(mk));   /* v1.7.6 — 구역대기·휴직 제외(휴직+복직예정은 포함) */
     const store = getWantedStore();
     const md = getWantedMonthDataAt(store, mk);
     const entries = md.entries || {};
@@ -5164,7 +5408,8 @@
     /* v1.6.4 — 오늘/내일 보드의 순서·구역은 '조회 중인 달(currentYear/currentMonth)'이 아니라
        오늘/내일이 실제로 속한 달의 스냅샷에서 가져온다.
        (상단 월을 2027-01 로 넘겨 봐도 오늘(12/22) 명단 순서·구역은 2026-12 그대로) */
-    const members = getMembersForMonth(targetDt.getFullYear(), targetDt.getMonth() + 1);
+    /* v1.7.6 — 오늘·내일 명단에서도 구역대기·휴직 제외 */
+    const members = workingMembersOf(getMembersForMonth(targetDt.getFullYear(), targetDt.getMonth() + 1));
     const dateStr = toDateStr(targetDt);
     const dow = WEEKDAYS[targetDt.getDay()];
     const dayLabel = boardOffsetDays === 0 ? '오늘' : '내일';
@@ -5265,7 +5510,9 @@
   function renderAll(rebuildSettings = true) {
     applyAdminVisibility();
     /* 이 달의 구역·행 순서 스냅샷을 입힌 명단 — 구역이 달라져도 계산은 같은 member.id 로 따라간다 */
-    const members = getMembersForMonth(currentYear, currentMonth);
+    const allMembers = getMembersForMonth(currentYear, currentMonth);
+    /* v1.7.6 — 구역대기·휴직은 전체 근무표·정산표·집계에서 자동 제외 (개인 달력 선택·팀원 명단에는 배지로 남는다) */
+    const members = workingMembersOf(allMembers);
     const rules = getRules();
     const prefs = getPrefs();
     const shifts = getDateShifts();
@@ -5282,14 +5529,14 @@
     document.getElementById('subSummary').textContent = stdSubSummaryText;
     document.getElementById('dockStatus').textContent = `${monthKey(currentYear, currentMonth)} · 팀원 ${members.length}명`;
 
-    renderKpis(members, periodDates, shifts, ots, rules, prefs, stdHours);
+    renderKpis(allMembers, periodDates, shifts, ots, rules, prefs, stdHours);
     renderTodayBoard(shifts, ots, rules);
     renderBrushBar(rules);
     renderRosterTable(members, periodDates, shifts, ots, rules, prefs, stdHours);
-    renderPersonalCalendar(members, shifts, ots, rules, prefs);
+    renderPersonalCalendar(allMembers, shifts, ots, rules, prefs);
     renderWantedSection();
     if (isAdmin) renderStatsTable(members, periodDates, shifts, ots, rules, prefs, stdHours);
-    if (rebuildSettings) renderAlertsAndSettings(members, shifts, ots, rules, prefs);
+    if (rebuildSettings) renderAlertsAndSettings(allMembers, shifts, ots, rules, prefs);
     applyTabChrome();
     scheduleWidgetPush();   /* 홈 화면 1칸 위젯에 오늘 근무 반영 */
   }
@@ -5411,7 +5658,7 @@
   }
 
   function exportExcel() {
-    const members = getMembersForMonth(currentYear, currentMonth);
+    const members = workingMembersOf(getMembersForMonth(currentYear, currentMonth));   /* v1.7.6 — 구역대기·휴직 제외 */
     const rules = getRules();
     const prefs = getPrefs();
     const shifts = getDateShifts();
@@ -5476,7 +5723,7 @@
   }
 
   function exportCsv() {
-    const members = getMembersForMonth(currentYear, currentMonth);
+    const members = workingMembersOf(getMembersForMonth(currentYear, currentMonth));   /* v1.7.6 — 구역대기·휴직 제외 */
     const rules = getRules();
     const prefs = getPrefs();
     const shifts = getDateShifts();
@@ -6638,6 +6885,56 @@
     document.getElementById('authGate').classList.remove('hidden');
   });
 
+  /* ============ v1.7.6 — 승인·명단 = 단일 컨트롤 허브 (구역/휴직/복직/임용일/소아 자격/퇴사) ============ */
+  const userDetailOpen = new Set();   /* [상세] 가 펼쳐진 사번 */
+  function userStatusBadge(u, zi) {
+    if (!u) return { text: '', cls: '' };
+    const z = normZoneLabel(zi && zi.zone);
+    if (u.is_owner) return { text: '👑 대표 관리자', cls: 'owner' };
+    if (u.status === 'pending') return { text: '⏳ 승인 대기', cls: 'pending' };
+    if (u.status !== 'approved') return { text: '⛔ 보류', cls: 'off' };
+    if (z === '구역대기') return { text: '⏸ 구역대기', cls: 'off' };
+    if (z === '휴직') return { text: '🛌 휴직자' + (zi.member && zi.member.wantedAllowOnLeave === true ? ' · 🛌 복직예정' : ''), cls: 'leave' };
+    if (u.is_admin) return { text: '👑 지정 관리자', cls: 'admin' };
+    return { text: '✅ 일반 팀원', cls: 'member' };
+  }
+  function toggleUserDetail(empNo) {
+    const em = String(empNo || '');
+    const open = !userDetailOpen.has(em);
+    if (open) userDetailOpen.add(em); else userDetailOpen.delete(em);
+    document.querySelectorAll('#userListBox .user-row').forEach(r => {
+      if (r.dataset.empNo !== em) return;
+      const det = r.querySelector('.user-detail'); if (det) det.classList.toggle('hidden', !open);
+      const b = r.querySelector('.user-detail-btn'); if (b) { b.textContent = open ? '상세 닫기' : '상세'; b.setAttribute('aria-expanded', open ? 'true' : 'false'); }
+    });
+  }
+  /* 임용일·소아 자격 — 자동 편성 직원 명단과 같은 로컬 staff + Firebase /roster/memberMeta 저장경로(scheduler-ui.js)를 그대로 쓴다 */
+  function memberMetaOfUser(empNo, name) {
+    const api = window.__schedStaffApi;
+    if (!api || typeof api.recordFor !== 'function') return {};
+    try { return api.recordFor(empNo, name) || {}; } catch (e) { return {}; }
+  }
+  let memberMetaEnsureStarted = false;
+  function ensureMemberMetaOnce() {
+    if (memberMetaEnsureStarted) return;
+    const api = window.__schedStaffApi;
+    if (!api || typeof api.ensureMeta !== 'function') return;
+    memberMetaEnsureStarted = true;
+    Promise.resolve(api.ensureMeta()).then(changed => {
+      if (changed) refreshUserListsAfterMemberChange();
+    }).catch(() => { memberMetaEnsureStarted = false; });
+  }
+  async function saveUserMemberMeta(empNo, name, hireDate, sonaOk) {
+    const api = window.__schedStaffApi;
+    if (!api || typeof api.saveMeta !== 'function') { showToast('임용일·소아 자격 저장 경로를 찾지 못했어요'); return; }
+    try {
+      const r = await api.saveMeta(empNo, name, hireDate || '', !!sonaOk);
+      if (r && r.ok) showToast(`${name} · 임용일·소아 자격을 저장했어요` + (r.shared ? ' · memberMeta 공유' : ' (이 기기에만 저장)'));
+      else showToast('임용일·소아 자격을 저장하지 못했어요');
+      refreshUserListsAfterMemberChange();
+    } catch (e) { showToast('저장 중 오류가 났어요'); }
+  }
+
   async function loadUsersList() {
     /* 대표 관리자 전용(v1.6.7) — 지정 관리자·일반 팀원에게는 '비번 초기화' 버튼이 보이지 않는다 */
     if (!isOwner) return;
@@ -6656,73 +6953,402 @@
       }
       d.users.forEach(u => {
         const row = document.createElement('div');
-        row.className = 'member-row';
-        row.style.justifyContent = 'space-between';
-        row.style.flexWrap = 'wrap';
-        row.style.gap = '6px';
+        row.className = 'member-row user-row';
+        row.dataset.empNo = u.emp_no;
+        const main = document.createElement('div');
+        main.className = 'user-row-main';
         const info = document.createElement('div');
-        info.style.fontSize = '13px';
-        const stLabel = u.status === 'pending'
-          ? '⏳ 승인 대기'
-          : (u.status === 'approved' ? (u.role === 'admin' ? '👑 지정 관리자' : '✅ 일반 팀원') : '⛔ 보류');
-        info.textContent = `${u.name} (${u.emp_no}) · ${stLabel}`;
+        info.className = 'user-row-info';
+        const nm = document.createElement('span');
+        nm.className = 'user-name';
+        nm.textContent = `${u.name} (${u.emp_no})`;
+        info.appendChild(nm);
+        /* v1.7.6 — 평소 표시: 이름(사번) · 상태 배지 · 구역 드롭다운 · [상세] · [퇴사·삭제](대표 전용) */
+        const zi = u.status === 'approved' ? zoneInfoOfUser(u) : { member: null, zone: '' };
+        const sb = userStatusBadge(u, zi);
+        const sbEl = document.createElement('span');
+        sbEl.className = 'zone-badge ' + sb.cls + ' user-status-badge';
+        sbEl.textContent = sb.text;
+        info.appendChild(sbEl);
+        main.appendChild(info);
 
         const btns = document.createElement('div');
         btns.className = 'btn-row';
+        if (u.status === 'approved') {
+          const sel = document.createElement('select');
+          sel.className = 'input user-zone-select';
+          sel.dataset.empNo = u.emp_no;
+          sel.setAttribute('aria-label', `${u.name} 구역`);
+          if (!zi.zone) { const ph = document.createElement('option'); ph.value = ''; ph.textContent = '구역 선택'; sel.appendChild(ph); }
+          ZONES.forEach(z => { const o = document.createElement('option'); o.value = z; o.textContent = z; sel.appendChild(o); });
+          if (zi.zone && !ZONES.includes(zi.zone)) { const oc = document.createElement('option'); oc.value = zi.zone; oc.textContent = zi.zone; sel.appendChild(oc); }
+          sel.value = zi.zone || '';
+          sel.addEventListener('change', () => {
+            if (!sel.value) return;
+            const prevZone = normZoneLabel(zi.zone);
+            const nextZone = normZoneLabel(sel.value);
+            if (nextZone === '휴직') {           /* 휴직 전환 — 적용 시작 월 · 지정 관리자 해제 확인 모달 */
+              openLeaveConfirm({ emp_no: u.emp_no, name: u.name, is_admin: !!u.is_admin, is_owner: !!u.is_owner });
+              loadUsersList();
+              return;
+            }
+            if (prevZone && isNonWorkingZone(prevZone) && !isNonWorkingZone(nextZone)) {   /* 구역대기·휴직 → 일반 구역 = 복직·배치 */
+              openReturnConfirm({ emp_no: u.emp_no, name: u.name }, nextZone);
+              loadUsersList();
+              return;
+            }
+            applyMemberZoneFromMonth(u, nextZone, monthKey(currentYear, currentMonth));
+            showToast(`${u.name} · ${nextZone}로 배치했어요`);
+            loadUsersList();
+            renderAll();
+          });
+          btns.appendChild(sel);
+        }
+        const dtBtn = document.createElement('button');
+        dtBtn.className = 'btn btn-sm user-detail-btn';
+        dtBtn.dataset.empNo = u.emp_no;
+        dtBtn.textContent = userDetailOpen.has(u.emp_no) ? '상세 닫기' : '상세';
+        dtBtn.setAttribute('aria-expanded', userDetailOpen.has(u.emp_no) ? 'true' : 'false');
+        dtBtn.addEventListener('click', () => { toggleUserDetail(u.emp_no); });
+        btns.appendChild(dtBtn);
+        if (!u.is_owner) {
+          const fdBtn = document.createElement('button');
+          fdBtn.className = 'btn btn-danger btn-sm user-retire-btn';
+          fdBtn.dataset.empNo = u.emp_no;
+          fdBtn.textContent = '퇴사·삭제';
+          fdBtn.title = '앱 로그인·접근을 차단하고 적용 월부터 근무 명단에서 제외합니다 (지난달 근무 기록은 보존)';
+          fdBtn.addEventListener('click', () => { openRetireConfirm(u); });
+          btns.appendChild(fdBtn);
+        }
+        main.appendChild(btns);
+        row.appendChild(main);
+
+        /* [상세] — 임용일·소아 자격 · 복직 예정(원티드 허용, 휴직일 때만) · 기존 승인/비번 액션은 여기서만 보인다 */
+        const det = document.createElement('div');
+        det.className = 'user-detail' + (userDetailOpen.has(u.emp_no) ? '' : ' hidden');
+        det.dataset.empNo = u.emp_no;
+        const meta = memberMetaOfUser(u.emp_no, u.name);
+        const r1 = document.createElement('div');
+        r1.className = 'user-detail-row';
+        const hireLbl = document.createElement('label');
+        hireLbl.className = 'user-detail-label';
+        hireLbl.appendChild(document.createTextNode('임용일 '));
+        const hireInp = document.createElement('input');
+        hireInp.type = 'date';
+        hireInp.className = 'input user-detail-hire';
+        hireInp.dataset.empNo = u.emp_no;
+        hireInp.value = String(meta.hireDate || '');
+        hireLbl.appendChild(hireInp);
+        const sonaLbl = document.createElement('label');
+        sonaLbl.className = 'leave-wanted-label';
+        const sonaChk = document.createElement('input');
+        sonaChk.type = 'checkbox';
+        sonaChk.className = 'user-detail-sona';
+        sonaChk.dataset.empNo = u.emp_no;
+        sonaChk.checked = !!meta.sonaOk;
+        sonaLbl.appendChild(sonaChk);
+        sonaLbl.appendChild(document.createTextNode(' 소아 가능'));
+        const metaSave = document.createElement('button');
+        metaSave.className = 'btn btn-primary btn-sm user-detail-save';
+        metaSave.dataset.empNo = u.emp_no;
+        metaSave.textContent = '저장';
+        metaSave.addEventListener('click', () => { saveUserMemberMeta(u.emp_no, u.name, hireInp.value, sonaChk.checked); });
+        r1.append(hireLbl, sonaLbl, metaSave);
+        det.appendChild(r1);
+        if (normZoneLabel(zi.zone) === '휴직' && zi.member) {
+          const lw = document.createElement('label');
+          lw.className = 'leave-wanted-label';
+          lw.title = '휴직 중이지만 복직 예정이라 원티드 신청은 허용합니다 (근무표·정산·자동 편성에서는 계속 제외)';
+          const chk = document.createElement('input');
+          chk.type = 'checkbox';
+          chk.className = 'user-leave-wanted';
+          chk.dataset.empNo = u.emp_no;
+          chk.checked = zi.member.wantedAllowOnLeave === true;
+          chk.addEventListener('change', () => {
+            setWantedAllowOnLeave(u.emp_no, chk.checked);
+            showToast(`${u.name} · 복직 예정(원티드 허용) ${chk.checked ? '켬' : '끔'}`);
+            loadUsersList();
+            renderAll();
+          });
+          lw.appendChild(chk);
+          lw.appendChild(document.createTextNode(' 복직 예정 · 원티드 허용'));
+          det.appendChild(lw);
+        }
+        const acts = document.createElement('div');
+        acts.className = 'btn-row user-detail-actions';
         if (u.status !== 'approved' || u.role !== 'member') {
           const mBtn = document.createElement('button');
           mBtn.className = 'btn btn-sm';
           mBtn.textContent = '팀원 승인';
-          mBtn.addEventListener('click', async () => {
-            await fetch('api/auth/decide', {
-              method: 'POST', headers: authHeaders({ 'Content-Type': 'application/json' }),
-              body: JSON.stringify({ emp_no: u.emp_no, action: 'approve_member' })
-            });
-            showToast(`${u.name}님을 일반 팀원으로 승인했어요`);
-            loadUsersList();
-          });
-          btns.appendChild(mBtn);
+          mBtn.addEventListener('click', () => { openApproveZoneModal(u, 'approve_member'); });
+          acts.appendChild(mBtn);
         }
         if (u.status !== 'approved' || u.role !== 'admin') {
           const aBtn = document.createElement('button');
           aBtn.className = 'btn btn-primary btn-sm';
           aBtn.textContent = '관리자 승인';
-          aBtn.addEventListener('click', async () => {
-            await fetch('api/auth/decide', {
-              method: 'POST', headers: authHeaders({ 'Content-Type': 'application/json' }),
-              body: JSON.stringify({ emp_no: u.emp_no, action: 'approve_admin' })
-            });
-            showToast(`${u.name}님을 지정 관리자로 승인했어요`);
-            loadUsersList();
-          });
-          btns.appendChild(aBtn);
+          aBtn.addEventListener('click', () => { openApproveZoneModal(u, 'approve_admin'); });
+          acts.appendChild(aBtn);
         }
         if (!u.is_owner) {
-          /* v1.6.7 — 비밀번호 초기화(재가입 허용): 대표 관리자에게만, 대표 관리자 본인 행에는 미노출 */
           const rpBtn = document.createElement('button');
           rpBtn.className = 'btn btn-sm';
           rpBtn.textContent = '비번 초기화';
           rpBtn.title = '근무표 계정 기록을 지우고 Firebase 콘솔의 Authentication 계정 삭제를 안내합니다';
           rpBtn.addEventListener('click', () => { resetUserPassword(u); });
-          btns.appendChild(rpBtn);
+          acts.appendChild(rpBtn);
         }
-        const delBtn = document.createElement('button');
-        delBtn.className = 'btn btn-danger btn-sm';
-        delBtn.textContent = '삭제';
-        delBtn.addEventListener('click', async () => {
-          await fetch('api/auth/decide', {
-            method: 'POST', headers: authHeaders({ 'Content-Type': 'application/json' }),
-            body: JSON.stringify({ emp_no: u.emp_no, action: 'delete' })
-          });
-          showToast('삭제되었습니다');
-          loadUsersList();
-        });
-        btns.appendChild(delBtn);
-        row.append(info, btns);
+        det.appendChild(acts);
+        row.appendChild(det);
         box.appendChild(row);
       });
+      ensureMemberMetaOnce();
     } catch (e) {}
   }
+
+  /* ================= v1.7.6 — 승인(구역 선택) · 휴직 전환(적용 월) · 퇴사·삭제 확인 모달 ================= */
+  let approvePending = null;   /* { user:{emp_no,name}, action:'approve_member'|'approve_admin' } */
+  let leavePending = null;     /* { user:{emp_no,name,is_admin,is_owner} } */
+  let returnPending = null;    /* { user:{emp_no,name}, zone } — 구역대기·휴직 → 일반 근무 구역(복직·배치) */
+  let retirePending = null;    /* { user:{emp_no,name} } */
+
+  function refreshUserListsAfterMemberChange() {
+    try { if (isOwner) loadUsersList(); } catch (e) {}
+    try { if (typeof window.__rosterAdminUsersRefresh === 'function') window.__rosterAdminUsersRefresh(); } catch (e) {}
+    try { renderAll(); } catch (e) {}
+  }
+  function openApproveZoneModal(u, action) {
+    approvePending = { user: { emp_no: String((u && u.emp_no) || ''), name: String((u && u.name) || '') }, action: action };
+    const isAdminApprove = action === 'approve_admin';
+    const title = document.getElementById('approveZoneTitle');
+    if (title) title.textContent = isAdminApprove ? '👑 관리자 승인' : '✅ 팀원 승인';
+    const desc = document.getElementById('approveZoneDesc');
+    if (desc) desc.textContent = `${u.name} (${u.emp_no}) 님을 ${isAdminApprove ? '지정 관리자' : '일반 팀원'}으로 승인합니다. 배치 구역을 골라 주세요. (기본 구역대기 — 근무표·정산·자동 편성에서는 빠지고, 복직·구역 변경 시 바로 투입됩니다)`;
+    const sel = document.getElementById('approveZoneSelect');
+    if (sel) {
+      sel.innerHTML = '';
+      ZONES.forEach(z => { const o = document.createElement('option'); o.value = z; o.textContent = z; sel.appendChild(o); });
+      const zi = zoneInfoOfUser(u);
+      sel.value = (zi.zone && ZONES.includes(zi.zone)) ? zi.zone : '구역대기';
+    }
+    const sheet = document.getElementById('approveZoneSheet');
+    if (sheet) sheet.classList.add('open');
+  }
+  function closeApproveZoneModal() {
+    approvePending = null;
+    const sheet = document.getElementById('approveZoneSheet');
+    if (sheet) sheet.classList.remove('open');
+  }
+  async function confirmApproveZone() {
+    const p = approvePending;
+    const sel = document.getElementById('approveZoneSelect');
+    const zone = normZoneLabel((sel && sel.value) || '구역대기');
+    closeApproveZoneModal();
+    if (!p) return;
+    const u = p.user;
+    try {
+      const res = await fetch('api/auth/decide', {
+        method: 'POST', headers: authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ emp_no: u.emp_no, action: p.action })
+      });
+      let d = {}; try { d = await res.json(); } catch (e) { d = {}; }
+      if (!(res.ok && d && d.ok)) { showToast((d && d.message) || '승인하지 못했어요'); return; }
+      /* v1.7.6 — 같은 사번이 이미 members 에 있으면 중복 추가 0. 새 사번이면 members + 현재 달 layout 에 자동 편입(선택 구역, 기본 구역대기) */
+      const before = zoneInfoOfUser(u);
+      let added = false;
+      if (!before.member) { applyMemberZoneFromMonth(u, zone, monthKey(currentYear, currentMonth)); added = true; }
+      else if (normZoneLabel(before.zone) !== zone) { applyMemberZoneFromMonth(u, zone, monthKey(currentYear, currentMonth)); }
+      showToast(`${u.name}님을 ${p.action === 'approve_admin' ? '지정 관리자' : '일반 팀원'}으로 승인했어요` + (added ? ` · ${zone}로 명단에 편입` : ''));
+      refreshUserListsAfterMemberChange();
+    } catch (e) { showToast('승인 중 오류가 났어요'); }
+  }
+  function leaveStartRadiosHtml() {
+    const curMk = monthKey(currentYear, currentMonth);
+    const nextMk = nextMonthKeyOf(curMk);
+    return { curMk, nextMk };
+  }
+  function openLeaveConfirm(u) {
+    leavePending = { user: { emp_no: String((u && u.emp_no) || ''), name: String((u && u.name) || ''), is_admin: !!(u && u.is_admin), is_owner: !!(u && u.is_owner) } };
+    const title = document.getElementById('leaveConfirmTitle');
+    if (title) title.textContent = '🛌 휴직 전환';
+    const desc = document.getElementById('leaveConfirmDesc');
+    if (desc) desc.textContent = `${u.name} (${u.emp_no}) 님을 휴직으로 바꿉니다. 적용 시작 월을 골라 주세요. (휴직 기간에는 전체 근무표·근무시간/정산·자동 편성에서 자동 제외됩니다)`;
+    const { curMk, nextMk } = leaveStartRadiosHtml();
+    const rCur = document.getElementById('leaveStartCurrent');
+    const rNext = document.getElementById('leaveStartNext');
+    if (rCur) { rCur.value = 'current'; rCur.checked = true; }
+    if (rNext) { rNext.value = 'next'; rNext.checked = false; }
+    const lCur = document.getElementById('leaveStartCurrentLabel');
+    const lNext = document.getElementById('leaveStartNextLabel');
+    if (lCur) lCur.textContent = `이번 달 (${curMk})`;
+    if (lNext) lNext.textContent = `다음 달부터 (${nextMk})`;
+    /* 지정 관리자(대표 제외)를 휴직으로 바꿀 때 — 지정 관리자 권한도 같이 해제(기본 ON, 대표 관리자만 해제 가능) */
+    const adminBox = document.getElementById('leaveAdminBox');
+    const chk = document.getElementById('leaveDemoteAdmin');
+    const note = document.getElementById('leaveAdminNote');
+    const targetIsAdmin = !!(u && u.is_admin && !u.is_owner);
+    if (adminBox) adminBox.classList.toggle('hidden', !targetIsAdmin);
+    if (chk) {
+      chk.checked = targetIsAdmin;
+      chk.disabled = !isOwner;   /* 대표 관리자만 지정 관리자 해제(승인 등급 변경) 가능 */
+    }
+    if (note) note.textContent = isOwner ? '' : '지정 관리자 권한 해제는 대표 관리자만 할 수 있어요 — 구역(휴직)만 바뀝니다.';
+    const sheet = document.getElementById('leaveConfirmSheet');
+    if (sheet) sheet.classList.add('open');
+  }
+  function closeLeaveConfirm() {
+    leavePending = null;
+    const sheet = document.getElementById('leaveConfirmSheet');
+    if (sheet) sheet.classList.remove('open');
+  }
+  async function confirmLeaveTransition() {
+    const p = leavePending;
+    if (!p) return;
+    const curMk = monthKey(currentYear, currentMonth);
+    const rNext = document.getElementById('leaveStartNext');
+    const startMk = (rNext && rNext.checked) ? nextMonthKeyOf(curMk) : curMk;
+    const chk = document.getElementById('leaveDemoteAdmin');
+    const demote = !!(chk && chk.checked && !chk.disabled);
+    closeLeaveConfirm();
+    const u = p.user;
+    try {
+      if (demote) {
+        const res = await fetch('api/auth/decide', {
+          method: 'POST', headers: authHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify({ emp_no: u.emp_no, action: 'approve_member' })
+        });
+        let d = {}; try { d = await res.json(); } catch (e) { d = {}; }
+        if (!(res.ok && d && d.ok)) { showToast((d && d.message) || '지정 관리자 해제에 실패했어요'); refreshUserListsAfterMemberChange(); return; }
+      }
+      const before = zoneInfoOfUser(u);
+      if (!before.member || normZoneLabel(before.zone) !== '휴직') {
+        applyMemberZoneFromMonth(u, '휴직', startMk);
+      }
+      showToast(`${u.name}님을 휴직으로 바꿨어요 · ${startMk}부터 적용` + (demote ? ' · 지정 관리자 해제' : ''));
+      refreshUserListsAfterMemberChange();
+    } catch (e) { showToast('휴직 전환 중 오류가 났어요'); }
+  }
+  function openReturnConfirm(u, zone) {
+    returnPending = { user: { emp_no: String((u && u.emp_no) || ''), name: String((u && u.name) || '') }, zone: normZoneLabel(zone) };
+    const desc = document.getElementById('returnConfirmDesc');
+    if (desc) desc.textContent = `${u.name} (${u.emp_no}) 님을 ${zone}로 복직·배치합니다. 적용 시작 월을 골라 주세요.`;
+    const { curMk, nextMk } = leaveStartRadiosHtml();
+    const rCur = document.getElementById('returnStartCurrent');
+    const rNext = document.getElementById('returnStartNext');
+    if (rCur) { rCur.value = 'current'; rCur.checked = true; }
+    if (rNext) { rNext.value = 'next'; rNext.checked = false; }
+    const lCur = document.getElementById('returnStartCurrentLabel');
+    const lNext = document.getElementById('returnStartNextLabel');
+    if (lCur) lCur.textContent = `이번 달 (${curMk})`;
+    if (lNext) lNext.textContent = `다음 달부터 (${nextMk})`;
+    const sheet = document.getElementById('returnConfirmSheet');
+    if (sheet) sheet.classList.add('open');
+  }
+  function closeReturnConfirm() {
+    returnPending = null;
+    const sheet = document.getElementById('returnConfirmSheet');
+    if (sheet) sheet.classList.remove('open');
+  }
+  function confirmReturnTransition() {
+    const p = returnPending;
+    if (!p) return;
+    const curMk = monthKey(currentYear, currentMonth);
+    const rNext = document.getElementById('returnStartNext');
+    const startMk = (rNext && rNext.checked) ? nextMonthKeyOf(curMk) : curMk;
+    closeReturnConfirm();
+    applyMemberZoneFromMonth(p.user, p.zone, startMk);
+    showToast(`${p.user.name} · ${p.zone}로 복직·배치했어요 · ${startMk}부터 적용`);
+    refreshUserListsAfterMemberChange();
+  }
+  function openRetireConfirm(u) {
+    retirePending = { user: { emp_no: String((u && u.emp_no) || ''), name: String((u && u.name) || '') } };
+    const desc = document.getElementById('retireConfirmDesc');
+    if (desc) desc.textContent = `${u.name} (${u.emp_no}) 님을 퇴사 처리할까요?`;
+    const { curMk, nextMk } = leaveStartRadiosHtml();
+    const rCur = document.getElementById('retireStartCurrent');
+    const rNext = document.getElementById('retireStartNext');
+    if (rCur) { rCur.value = 'current'; rCur.checked = true; }
+    if (rNext) { rNext.value = 'next'; rNext.checked = false; }
+    const lCur = document.getElementById('retireStartCurrentLabel');
+    const lNext = document.getElementById('retireStartNextLabel');
+    if (lCur) lCur.textContent = `이번 달 (${curMk})`;
+    if (lNext) lNext.textContent = `다음 달부터 (${nextMk})`;
+    const sheet = document.getElementById('retireConfirmSheet');
+    if (sheet) sheet.classList.add('open');
+  }
+  function closeRetireConfirm() {
+    retirePending = null;
+    const sheet = document.getElementById('retireConfirmSheet');
+    if (sheet) sheet.classList.remove('open');
+  }
+  /* v1.7.6 — 퇴사자: startMk 이상의 layout 스냅샷에서만 제거. startMk 이전(과거 달) 스냅샷과 members 는 그대로 둔다
+     (members 를 남겨야 과거 달 근무표의 이름·사번·근무 기록이 깨지지 않는다) */
+  function retireMemberFromLayouts(empNo, startMk) {
+    const m = findMemberByEmpNo(empNo);
+    const curMk = monthKey(currentYear, currentMonth);
+    const layout = getLayoutByMonth();
+    const drop = e => !(e && m && e.id === m.id);
+    const ensureSnap = (mk) => {
+      if (Array.isArray(layout[mk]) && layout[mk].length) return;
+      const y = parseInt(mk.slice(0, 4), 10), mo = parseInt(mk.slice(5, 7), 10);
+      layout[mk] = getMembersForMonth(y, mo).filter(v => v && (!m || v.id !== m.id)).map(v => ({ id: v.id, zone: v.zone || '기타' }));
+      saveLayoutByMonth(layout);
+    };
+    if (startMk > curMk) ensureSnap(curMk);   /* 다음 달부터 — 이번 달 근무표·정산은 그대로 보존 */
+    ensureSnap(startMk);
+    Object.keys(layout).forEach(k => {
+      if (!/^\d{4}-\d{2}$/.test(k) || k < startMk) return;   /* 과거 달 스냅샷은 절대 건드리지 않는다 */
+      const arr = layout[k];
+      if (Array.isArray(arr)) layout[k] = arr.filter(drop);
+    });
+    saveLayoutByMonth(layout);
+    /* 퇴사 표시 — 과거 달 이름 표시용으로 members 레코드는 남기되, 원티드 명단의 '빠진 사람 채우기'에서 다시 들어오지 않게 한다 */
+    if (m) {
+      const all = getMembers();
+      const t = all.find(x => x.id === m.id);
+      if (t) { t.retiredFromMonth = startMk; saveMembers(all); }
+    }
+    return m || null;
+  }
+  async function confirmRetireUser() {
+    const p = retirePending;
+    if (!p) return;
+    const curMk = monthKey(currentYear, currentMonth);
+    const rNext = document.getElementById('retireStartNext');
+    const startMk = (rNext && rNext.checked) ? nextMonthKeyOf(curMk) : curMk;
+    closeRetireConfirm();
+    const u = p.user;
+    try {
+      const res = await fetch('api/auth/decide', {
+        method: 'POST', headers: authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ emp_no: u.emp_no, action: 'delete' })
+      });
+      let d = {}; try { d = await res.json(); } catch (e) { d = {}; }
+      if (!(res.ok && d && d.ok)) { showToast((d && d.message) || '퇴사 처리에 실패했어요'); return; }
+      retireMemberFromLayouts(u.emp_no, startMk);
+      showToast(`${u.name}님을 퇴사 처리했어요 — 앱 접근 차단 · ${startMk}부터 명단 제외 · 지난달 기록 보존`);
+      refreshUserListsAfterMemberChange();
+    } catch (e) { showToast('퇴사 처리 중 오류가 났어요'); }
+  }
+  (function bindV176Modals() {
+    const on = (id, ev, fn) => { const el = document.getElementById(id); if (el) el.addEventListener(ev, fn); };
+    on('approveZoneCancel', 'click', closeApproveZoneModal);
+    on('approveZoneX', 'click', closeApproveZoneModal);
+    on('approveZoneOk', 'click', confirmApproveZone);
+    on('approveZoneSheet', 'click', e => { if (e.target && e.target.id === 'approveZoneSheet') closeApproveZoneModal(); });
+    on('leaveConfirmCancel', 'click', () => { closeLeaveConfirm(); refreshUserListsAfterMemberChange(); });
+    on('leaveConfirmX', 'click', () => { closeLeaveConfirm(); refreshUserListsAfterMemberChange(); });
+    on('leaveConfirmOk', 'click', confirmLeaveTransition);
+    on('leaveConfirmSheet', 'click', e => { if (e.target && e.target.id === 'leaveConfirmSheet') { closeLeaveConfirm(); refreshUserListsAfterMemberChange(); } });
+    on('returnConfirmCancel', 'click', () => { closeReturnConfirm(); refreshUserListsAfterMemberChange(); });
+    on('returnConfirmX', 'click', () => { closeReturnConfirm(); refreshUserListsAfterMemberChange(); });
+    on('returnConfirmOk', 'click', confirmReturnTransition);
+    on('returnConfirmSheet', 'click', e => { if (e.target && e.target.id === 'returnConfirmSheet') { closeReturnConfirm(); refreshUserListsAfterMemberChange(); } });
+    on('retireConfirmCancel', 'click', closeRetireConfirm);
+    on('retireConfirmX', 'click', closeRetireConfirm);
+    on('retireConfirmOk', 'click', confirmRetireUser);
+    on('retireConfirmSheet', 'click', e => { if (e.target && e.target.id === 'retireConfirmSheet') closeRetireConfirm(); });
+  })();
 
   document.getElementById('refreshUsersBtn').addEventListener('click', loadUsersList);
 
@@ -6930,6 +7556,24 @@
     role: function () { return { isAdmin: !!isAdmin, isOwner: !!isOwner }; },
     switchTab: function (t) { try { switchTab(t); } catch (e) {} }
   };
+  /* v1.7.6 — offline-shim.js(지정 관리자 승인·명단)도 같은 구역 기준·변경 경로를 쓴다 */
+  window.__rosterZoneUi = {
+    ZONES: ZONES,
+    normZone: normZoneLabel,
+    isNonWorkingZone: isNonWorkingZone,
+    zoneBadgeText: zoneBadgeText,
+    zoneInfoOfUser: zoneInfoOfUser,
+    statusBadgeOf: userStatusBadge,
+    memberMetaOf: memberMetaOfUser,
+    saveMemberMeta: saveUserMemberMeta,
+    ensureMemberMeta: function () { const api = window.__schedStaffApi; if (!api || typeof api.ensureMeta !== 'function') return Promise.resolve(false); return Promise.resolve(api.ensureMeta()); },
+    assignZoneNow: function (u, zone) { return applyMemberZoneFromMonth(u, zone, monthKey(currentYear, currentMonth)); },
+    openLeaveConfirm: function (u) { openLeaveConfirm(u); },
+    openReturnConfirm: function (u, zone) { openReturnConfirm(u, zone); },
+    openApproveModal: function (u, action) { openApproveZoneModal(u, action); },
+    setWantedAllowOnLeave: function (empNo, on) { return setWantedAllowOnLeave(empNo, on); }
+  };
+  window.__rosterMembersChanged = function () { refreshUserListsAfterMemberChange(); };
 
   /* 화면 크기가 바뀌면(태블릿 가로↔세로) 한 화면 맞춤을 다시 계산한다 */
   let fitResizeTimer = null;

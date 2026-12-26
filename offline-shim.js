@@ -2,6 +2,11 @@
  * 서울대학교병원 응급구조사 근무표 — 안드로이드 클라우드 동기화 어댑터 (offline-shim.js) v1.7.0
  * ---------------------------------------------------------------------------
  * [v1.7.0] 🛡 관리자 전용 탭(v1.7.0) — 원티드 설정·승인/명단·🤖 근무표 자동 편성 탭이 Firebase Auth 세션으로 RTDB 직결하도록 window.__rosterCloud 브리지 추가
+ * [v1.7.6] 🛌 구역대기·휴직 비근무 구역 2종 · 승인 시 구역대기 자동 편입 · 퇴사·삭제 · 복직 예정(원티드 허용)
+ *   · 승인·명단: 승인된 회원 행에 구역 드롭다운(구역대기·휴직·A/B/C·술기·총괄)과 ⏸ 구역대기 / 🛌 휴직자 배지. original 명단(members) + 지금 달 layout 스냅샷에만 반영(과거 달 불변).
+ *   · 팀원 승인(지정 관리자 화면 포함)은 window.__rosterZoneUi.openApproveModal 로 구역 선택 모달을 거쳐 승인한다(기본 구역대기).
+ *   · 휴직 행에는 [복직 예정(원티드 허용)] 체크 → members.wantedAllowOnLeave 로 저장(모든 기기 동기화).
+ *   · 퇴사·삭제는 대표 관리자 전용(index.html loadUsersList) — 지정 관리자 화면에는 노출하지 않는다.
  * [v1.7.5] 🔧 새 기기 규칙 덮어쓰기 방지 · 잠금 캐시 자동 PUT 제거 · 원티드 안내 문구
  *   · pullAll 첫 pull 완료(또는 rules 가 바뀐 pull) 때 window.__schedSyncRulesFromPull() 로 자동 편성 ⚙ 규칙 shiftTimes 를 서버 roster_v2_rules 기준으로 재동기화.
  *   · window.__rosterCloud.cacheSet(key, value) 추가 — 로컬 캐시만 조용히 갱신(저장 훅을 건너뛴다). fetchFreshMonthLock 의 잠금 캐시 갱신이 PUT roster_locks 를 자동으로 보내지 않게.
@@ -139,7 +144,7 @@
 (function () {
   'use strict';
 
-  var APP_VERSION = '1.7.5-pwa-1';
+  var APP_VERSION = '1.7.6-pwa-1';
   var registerInFlight = {};   /* 가입 요청이 진행 중인 uid — 중복 클릭으로 두 번째 요청이 끼어들지 못하게 막는다(v1.6.6) */
   var CLOUD_BASE = 'https://snuh-ems-roster-default-rtdb.asia-southeast1.firebasedatabase.app';
   var PROJECT_ID = 'snuh-ems-roster';
@@ -2890,7 +2895,19 @@
     }, 400);
   }
 
-  /* 지정 관리자용 회원 목록(승인·거절만) — 대표 관리자는 원래 화면 목록을 그대로 쓴다 */
+  /* 지정 관리자용 회원 목록 — v1.7.6 승인·명단 단일 허브(구역 드롭다운 · [상세] 인라인 편집 · 승인/거절).
+     퇴사·삭제는 대표 관리자 전용(index.html loadUsersList)이라 여기에는 없다. */
+  var adminDetailOpen = {};
+  function toggleAdminUserDetail(empId) {
+    if (adminDetailOpen[empId]) delete adminDetailOpen[empId]; else adminDetailOpen[empId] = true;
+    var open = !!adminDetailOpen[empId];
+    var rows = document.querySelectorAll('#userListBox .user-row');
+    for (var i = 0; i < rows.length; i++) {
+      if (rows[i].dataset.empNo !== empId) continue;
+      var det = rows[i].querySelector('.user-detail'); if (det) det.classList.toggle('hidden', !open);
+      var b = rows[i].querySelector('.user-detail-btn'); if (b) { b.textContent = open ? '상세 닫기' : '상세'; b.setAttribute('aria-expanded', open ? 'true' : 'false'); }
+    }
+  }
   function renderUsersForAdmin() {
     if (!hasWriteRight() || isOwnerNow()) return;
     var box = document.getElementById('userListBox');
@@ -2906,44 +2923,159 @@
         box.appendChild(empty);
         return;
       }
+      var zu = window.__rosterZoneUi || null;   /* v1.7.6 — index.html 이 여는 구역 기준·변경 경로 */
       list.forEach(function (u) {
         var row = document.createElement('div');
-        row.className = 'member-row';
-        row.style.justifyContent = 'space-between';
-        row.style.flexWrap = 'wrap';
-        row.style.gap = '6px';
+        row.className = 'member-row user-row';
+        row.dataset.empNo = u.emp_id;
+        var main = document.createElement('div');
+        main.className = 'user-row-main';
         var info = document.createElement('div');
-        info.style.fontSize = '13px';
-        var label = u.is_owner ? '👑 대표 관리자'
-          : (u.status === 'pending' ? '⏳ 승인 대기'
-            : (u.status === 'approved' ? (u.is_admin ? '👑 지정 관리자' : '✅ 일반 팀원') : '⛔ 보류'));
-        info.textContent = u.name + ' (' + u.emp_id + ') · ' + label;
-        row.appendChild(info);
+        info.className = 'user-row-info';
+        var nm = document.createElement('span');
+        nm.className = 'user-name';
+        nm.textContent = u.name + ' (' + u.emp_id + ')';
+        info.appendChild(nm);
+        var zi = (zu && u.status === 'approved') ? zu.zoneInfoOfUser(u) : { member: null, zone: '' };
+        var sb = zu ? zu.statusBadgeOf(u, zi) : { text: '', cls: '' };
+        var sbEl = document.createElement('span');
+        sbEl.className = 'zone-badge ' + sb.cls + ' user-status-badge';
+        sbEl.textContent = sb.text;
+        info.appendChild(sbEl);
+        main.appendChild(info);
+
         var btns = document.createElement('div');
         btns.className = 'btn-row';
+        /* v1.7.6 — 승인된 회원은 이 자리에서 구역(구역대기·휴직·A/B/C·술기·총괄)을 바로 바꾼다 */
+        if (zu && u.status === 'approved') {
+          var sel = document.createElement('select');
+          sel.className = 'input user-zone-select';
+          sel.dataset.empNo = u.emp_id;
+          sel.setAttribute('aria-label', u.name + ' 구역');
+          if (!zi.zone) { var ph = document.createElement('option'); ph.value = ''; ph.textContent = '구역 선택'; sel.appendChild(ph); }
+          zu.ZONES.forEach(function (z) { var o = document.createElement('option'); o.value = z; o.textContent = z; sel.appendChild(o); });
+          if (zi.zone && zu.ZONES.indexOf(zi.zone) < 0) { var oc = document.createElement('option'); oc.value = zi.zone; oc.textContent = zi.zone; sel.appendChild(oc); }
+          sel.value = zi.zone || '';
+          sel.addEventListener('change', function () {
+            if (!sel.value) return;
+            var prevZone = zu.normZone(zi.zone);
+            var nextZone = zu.normZone(sel.value);
+            if (nextZone === '휴직') {
+              zu.openLeaveConfirm({ emp_no: u.emp_id, name: u.name, is_admin: !!u.is_admin, is_owner: !!u.is_owner });
+              renderUsersForAdmin();
+              return;
+            }
+            if (prevZone && zu.isNonWorkingZone(prevZone) && !zu.isNonWorkingZone(nextZone)) {
+              zu.openReturnConfirm({ emp_no: u.emp_id, name: u.name }, nextZone);
+              renderUsersForAdmin();
+              return;
+            }
+            zu.assignZoneNow({ emp_no: u.emp_id, name: u.name }, nextZone);
+            toast(u.name + ' · ' + nextZone + '로 배치했어요');
+            renderUsersForAdmin();
+            if (typeof window.__rosterMembersChanged === 'function') window.__rosterMembersChanged();
+          });
+          btns.appendChild(sel);
+        }
+        var dtBtn = document.createElement('button');
+        dtBtn.className = 'btn btn-sm user-detail-btn';
+        dtBtn.dataset.empNo = u.emp_id;
+        var isOpen = !!adminDetailOpen[u.emp_id];
+        dtBtn.textContent = isOpen ? '상세 닫기' : '상세';
+        dtBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+        dtBtn.addEventListener('click', function () { toggleAdminUserDetail(u.emp_id); });
+        btns.appendChild(dtBtn);
+        main.appendChild(btns);
+        row.appendChild(main);
+
+        /* [상세] — 임용일·소아 자격 · 복직 예정(원티드 허용, 휴직일 때만) · 승인/거절 액션 */
+        var det = document.createElement('div');
+        det.className = 'user-detail' + (isOpen ? '' : ' hidden');
+        det.dataset.empNo = u.emp_id;
+        var meta = (zu && typeof zu.memberMetaOf === 'function') ? (zu.memberMetaOf(u.emp_id, u.name) || {}) : {};
+        var r1 = document.createElement('div');
+        r1.className = 'user-detail-row';
+        var hireLbl = document.createElement('label');
+        hireLbl.className = 'user-detail-label';
+        hireLbl.appendChild(document.createTextNode('임용일 '));
+        var hireInp = document.createElement('input');
+        hireInp.type = 'date';
+        hireInp.className = 'input user-detail-hire';
+        hireInp.dataset.empNo = u.emp_id;
+        hireInp.value = String(meta.hireDate || '');
+        hireLbl.appendChild(hireInp);
+        var sonaLbl = document.createElement('label');
+        sonaLbl.className = 'leave-wanted-label';
+        var sonaChk = document.createElement('input');
+        sonaChk.type = 'checkbox';
+        sonaChk.className = 'user-detail-sona';
+        sonaChk.dataset.empNo = u.emp_id;
+        sonaChk.checked = !!meta.sonaOk;
+        sonaLbl.appendChild(sonaChk);
+        sonaLbl.appendChild(document.createTextNode(' 소아 가능'));
+        var metaSave = document.createElement('button');
+        metaSave.className = 'btn btn-primary btn-sm user-detail-save';
+        metaSave.dataset.empNo = u.emp_id;
+        metaSave.textContent = '저장';
+        metaSave.addEventListener('click', function () {
+          if (!zu || typeof zu.saveMemberMeta !== 'function') { toast('임용일·소아 자격 저장 경로를 찾지 못했어요'); return; }
+          Promise.resolve(zu.saveMemberMeta(u.emp_id, u.name, hireInp.value, sonaChk.checked)).then(function () { renderUsersForAdmin(); });
+        });
+        r1.append(hireLbl, sonaLbl, metaSave);
+        det.appendChild(r1);
+        if (zu && zu.normZone(zi.zone) === '휴직' && zi.member) {
+          var lw = document.createElement('label');
+          lw.className = 'leave-wanted-label';
+          lw.title = '휴직 중이지만 복직 예정이라 원티드 신청은 허용합니다 (근무표·정산·자동 편성에서는 계속 제외)';
+          var chk = document.createElement('input');
+          chk.type = 'checkbox';
+          chk.className = 'user-leave-wanted';
+          chk.dataset.empNo = u.emp_id;
+          chk.checked = zi.member.wantedAllowOnLeave === true;
+          chk.addEventListener('change', function () {
+            zu.setWantedAllowOnLeave(u.emp_id, chk.checked);
+            toast(u.name + ' · 복직 예정(원티드 허용) ' + (chk.checked ? '켬' : '끔'));
+            renderUsersForAdmin();
+            if (typeof window.__rosterMembersChanged === 'function') window.__rosterMembersChanged();
+          });
+          lw.appendChild(chk);
+          lw.appendChild(document.createTextNode(' 복직 예정 · 원티드 허용'));
+          det.appendChild(lw);
+        }
+        var acts = document.createElement('div');
+        acts.className = 'btn-row user-detail-actions';
         if (!u.is_owner && u.status !== 'approved') {
           var ok = document.createElement('button');
           ok.className = 'btn btn-primary btn-sm';
           ok.textContent = '팀원 승인';
-          ok.addEventListener('click', function () { decideUser(u.emp_id, 'approve_member'); });
-          btns.appendChild(ok);
+          ok.addEventListener('click', function () { decideUser(u.emp_id, 'approve_member', u.name); });
+          acts.appendChild(ok);
         }
         if (!u.is_owner) {
           var no = document.createElement('button');
           no.className = 'btn btn-danger btn-sm';
           no.textContent = '거절';
           no.addEventListener('click', function () { decideUser(u.emp_id, 'reject'); });
-          btns.appendChild(no);
+          acts.appendChild(no);
         }
-        row.appendChild(btns);
+        det.appendChild(acts);
+        row.appendChild(det);
         box.appendChild(row);
       });
+      if (window.__rosterZoneUi && typeof window.__rosterZoneUi.ensureMemberMeta === 'function') {
+        Promise.resolve(window.__rosterZoneUi.ensureMemberMeta()).then(function (changed) { if (changed) renderUsersForAdmin(); }).catch(function () {});
+      }
     }).catch(function () {
       box.innerHTML = '<div class="card-desc">회원 목록을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.</div>';
     });
   }
 
-  function decideUser(empNo, action) {
+  function decideUser(empNo, action, name) {
+    /* v1.7.6 — 승인은 구역 선택 모달(기본 구역대기 · 승인 후 명단 자동 편입)을 거친다 */
+    if ((action === 'approve_member' || action === 'approve_admin') && typeof window.__rosterZoneUi === 'object' && window.__rosterZoneUi && typeof window.__rosterZoneUi.openApproveModal === 'function') {
+      window.__rosterZoneUi.openApproveModal({ emp_no: empNo, name: name || '' }, action);
+      return;
+    }
     fetch('api/auth/decide', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -3642,5 +3774,7 @@
       },
       isAdmin: hasWriteRight
     };
+    /* v1.7.6 — index.html 의 승인·휴직·복직·퇴사 처리 뒤 지정 관리자 화면 회원 목록을 다시 그린다 */
+    window.__rosterAdminUsersRefresh = function () { try { if (!isOwnerNow()) renderUsersForAdmin(); } catch (e) {} };
   } catch (e) {}
 })();
