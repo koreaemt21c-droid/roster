@@ -144,7 +144,7 @@
 (function () {
   'use strict';
 
-  var APP_VERSION = '1.7.12-pwa-1';
+  var APP_VERSION = '1.7.13-pwa-1';
   var registerInFlight = {};   /* 가입 요청이 진행 중인 uid — 중복 클릭으로 두 번째 요청이 끼어들지 못하게 막는다(v1.6.6) */
   var CLOUD_BASE = 'https://snuh-ems-roster-default-rtdb.asia-southeast1.firebasedatabase.app';
   var PROJECT_ID = 'snuh-ems-roster';
@@ -2757,7 +2757,7 @@
         var title = um.querySelector('.card-title');
         if (title) title.textContent = '👥 승인·명단';
         var desc = um.querySelector('.card-desc');
-        if (desc) desc.textContent = '가입 신청한 팀원을 승인하거나 거절하고 구역·팀원 명단을 관리합니다. 지정 관리자 승격·해제와 회원 삭제는 대표 관리자만 할 수 있습니다. [상세] 안에서 임용일·A구역 가능·소아 가능(🔒 잠금)을 저장할 수 있습니다.';
+        if (desc) desc.textContent = '가입 신청한 팀원을 승인하거나 거절하고 구역·팀원 명단을 관리합니다. 지정 관리자 승격·해제와 회원 삭제는 대표 관리자만 할 수 있습니다. [상세] 안에서 임용일·A구역 가능·소아 가능·N 가능(🔒 잠금)을 저장할 수 있습니다.';
       }
       /* 근무표 주기(전월 26일~) 전환은 팀 전체에 영향을 주므로 관리자만 */
       var tc = document.getElementById('toggleCycleBtn');
@@ -2967,6 +2967,11 @@
         sbEl.className = 'zone-badge ' + sb.cls + ' user-status-badge';
         sbEl.textContent = sb.text;
         info.appendChild(sbEl);
+        /* v1.7.13 — ☑ N 가능 해제된 팀원은 상태 배지 옆에 'N 제외' 칩 (index.html 과 같은 규칙) */
+        if (zu && u.status === 'approved' && zi && zi.zone && typeof zu.nExcludedChipFor === 'function') {
+          var nxEl = zu.nExcludedChipFor(u.emp_id, u.name, zi.zone);
+          if (nxEl) info.appendChild(nxEl);
+        }
         main.appendChild(info);
 
         var btns = document.createElement('div');

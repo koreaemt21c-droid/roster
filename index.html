@@ -1197,6 +1197,11 @@
   .zone-badge.member { background: #dcfce7; color: #166534; }
   /* v1.7.12 — 1️⃣ 승인·명단: 다음 달부터 예약된 구역 변경 표시 (→ 2027-01 휴직 예정) */
   .user-pending-zone { display: inline-block; margin-left: 4px; padding: 1px 6px; border-radius: 999px; font-size: 10.5px; font-weight: 700; background: var(--surface); border: 1px dashed var(--border-strong); color: var(--text-muted); white-space: nowrap; flex-shrink: 0; }
+  /* v1.7.13 — ☑ N 가능 해제 팀원 배지 옆 작은 'N 제외' 칩 (체크박스 라벨은 긍정형 'N 가능' 그대로) */
+  .n-excluded-chip { display: inline-block; margin-left: 2px; padding: 1px 5px; border-radius: 999px; font-size: 10px; font-weight: 800; background: #e0e7ff; color: #3730a3; border: 1px solid #c7d2fe; white-space: nowrap; flex: 0 0 auto; line-height: 1.35; }
+  #memberList .member-row > .n-excluded-chip { margin-left: 0; }
+  .user-meta-flags .user-n-label { color: #3730a3; }
+  @media (max-width: 430px) { #memberList .member-row > .n-excluded-chip { font-size: 9.5px; padding: 1px 4px; } }
   .member-row.user-row { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
   .user-row-main { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
   .user-row-info { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; font-weight: 700; min-width: 0; }
@@ -1742,7 +1747,7 @@
       <div id="settingsCopyright" class="copyright-notice" role="note">
         <div>© 2026 최명재. All rights reserved.</div>
         <div>본 앱의 화면 구성·계산 규칙·기능의 무단 복제 및 외부 배포를 금합니다. (서울대학교병원 응급의학과 응급구조사 내부 업무용)</div>
-        <div class="app-version-line">앱 버전 <span id="settingsAppVersion" class="app-version-label">v1.7.12</span></div>
+        <div class="app-version-line">앱 버전 <span id="settingsAppVersion" class="app-version-label">v1.7.13</span></div>
       </div>
     </section>
 
@@ -1830,7 +1835,7 @@
           <div class="card-head">
             <div>
               <div class="card-title">👥 승인·명단</div>
-              <div class="card-desc">회원 가입 승인·구역·휴직·복직·임용일·A구역 가능·소아 가능·퇴사와 구역·팀원 명단, 지정 관리자를 이 한 곳에서 관리합니다. [상세] 를 누르면 임용일·A구역 가능·소아 가능(🔒 잠금)과 승인/비번 버튼이 펼쳐집니다.</div>
+              <div class="card-desc">회원 가입 승인·구역·휴직·복직·임용일·A구역 가능·소아 가능·N 가능·퇴사와 구역·팀원 명단, 지정 관리자를 이 한 곳에서 관리합니다. [상세] 를 누르면 임용일·A구역 가능·소아 가능·N 가능(🔒 잠금)과 승인/비번 버튼이 펼쳐집니다.</div>
             </div>
             <button class="btn btn-sm" id="refreshUsersBtn">새로고침</button>
           </div>
@@ -1906,7 +1911,7 @@
     <footer id="mainCopyright" class="copyright-notice" role="note">
       <div>© 2026 최명재. All rights reserved.</div>
       <div>본 앱의 화면 구성·계산 규칙·기능의 무단 복제 및 외부 배포를 금합니다. (서울대학교병원 응급의학과 응급구조사 내부 업무용)</div>
-      <div class="app-version-line">앱 버전 <span id="mainAppVersion" class="app-version-label">v1.7.12</span></div>
+      <div class="app-version-line">앱 버전 <span id="mainAppVersion" class="app-version-label">v1.7.13</span></div>
     </footer>
   </main>
 
@@ -2195,7 +2200,7 @@
             <li><b>승인·명단 5종</b> → 승인·명단 → 구역 드롭다운 [구역대기 · 휴직 · 3교대 · 술기 · 총괄] → 3교대 = A/B/C구역 묶음 표시</li>
             <li><b>3교대 선택</b> → 이미 A/B/C구역이면 그 구역 그대로 보존 · 휴직/구역대기/술기/총괄에서 3교대 = 기본 A구역 → 원티드 설정에서 재배치</li>
             <li><b>복직자 승인</b> → 승인·명단 → 구역 드롭다운 [3교대 · 술기 · 총괄] → 적용 시작 월 → [복직·배치 적용] → 선택한 월부터 투입</li>
-            <li><b>복직 자격</b> → 복직·배치한 사람은 A구역 가능 · 소아 가능 꺼짐(false/false)에서 시작 → [상세]에서 직접 켜기</li>
+            <li><b>복직 자격</b> → 복직·배치한 사람은 A구역 가능 · 소아 가능 꺼짐(false/false)에서 시작 → [상세]에서 직접 켜기 (☑ N 가능은 구역 기본값 — 3교대 체크 · 총괄·술기 해제)</li>
             <li><b>지정 관리자</b> → [상세] → [관리자 승인] → 배치 구역 → [승인]</li>
             <li><b>비번 초기화</b> → [상세] → [비번 초기화] → Firebase 콘솔 안내 시트</li>
             <li><b>팀원 추가</b> → 승인·명단 → 구역 · 팀원 명단 → [+ 팀원 추가] → 구역 · 이름 수정</li>
@@ -2211,14 +2216,16 @@
             <li><b>퇴사·삭제</b> → 대표 관리자 전용 [퇴사·삭제] → 적용 시작 월 → [퇴사·삭제 실행] → 앱 접근 즉시 차단 · 지난달 근무 기록은 보존</li>
             <li><b>계정 완전 삭제</b> → 퇴사 모달 [Firebase 콘솔 Authentication 열기 ↗] → Users 에서 계정 1회 삭제</li>
           </ul></div>
-          <div class="help-item"><h4>☑️ A구역 가능 · 소아 가능 (🔒 잠금)</h4><ul class="help-routes">
-            <li><b>보기</b> → 승인·명단 → 회원 행 [상세] → 임용일 · ☑ A구역 가능 · ☑ 소아 가능 (평소 🔒 잠김)</li>
+          <div class="help-item"><h4>☑️ A구역 가능 · 소아 가능 · N 가능 (🔒 잠금)</h4><ul class="help-routes">
+            <li><b>보기</b> → 승인·명단 → 회원 행 [상세] → 임용일 · ☑ A구역 가능 · ☑ 소아 가능 · ☑ N 가능 (평소 🔒 잠김)</li>
             <li><b>수정</b> → [🔓 수정하기] → 체크/해제 → [🔒 저장 후 잠그기] → /roster/memberMeta 공유 저장 → 다시 잠김</li>
             <li><b>취소</b> → [취소] → 바꾼 값 버리기 · 다시 잠김</li>
             <li><b>임용일</b> → 선택 입력 · 최고 선임 표시용</li>
             <li><b>자동 편성 판정</b> → A구역 = ☑ A구역 가능만 · C구역(소아) = ☑ 소아 가능만 → 체크 안 된 사람은 배정·타 구역 지원 제외</li>
-            <li><b>하위 호환</b> → v1.7.7 이전 명단은 첫 실행 때 기존 기준(경력 2년 / 1년 + 소아 가능 예외)으로 초기값</li>
-            <li><b>신규·복직자</b> → 기본 false / false → 적응 후 직접 켜기</li>
+            <li><b>☑ N 가능</b> → 긍정형 · 3교대 기본 체크(true) · 해제하면 자동 편성에서 N 배정 0건(D·E·11 중심) · 해제된 사람은 배지 옆에 <b>N 제외</b> 칩 · 편성 전 요약에 "N 제외 N명 (이름…)"</li>
+            <li><b>총괄·술기</b> → 평소 N=0(☑ N 가능 기본 해제) · 관리자가 체크하면 그 사람만 N 배정 대상에 들어감(인력 부족 시 N 지원 · C구역(소아) 제외 유지)</li>
+            <li><b>하위 호환</b> → v1.7.7 이전 명단은 첫 실행 때 기존 기준(경력 2년 / 1년 + 소아 가능 예외)으로 초기값 · N 가능은 값이 없으면 3교대 true / 총괄·술기 false</li>
+            <li><b>신규·복직자</b> → A구역·소아 가능은 기본 false / false → 적응 후 직접 켜기</li>
           </ul></div>
           <div class="help-item"><h4>⏱️ 시간 계산 규칙 (🛡 관리자 전용 → 시간 규칙)</h4><ul class="help-routes">
             <li><b>위치</b> → 🛡 관리자 전용 → [시간 규칙] 탭 (알림 · 설정에서 이동)</li>
@@ -2247,7 +2254,7 @@
           </ul></div>
           <div class="help-item"><h4>1️⃣ 자료 · 👥 직원 명단 · 📄 엑셀</h4><ul class="help-routes">
             <li><b>웹에서 불러오기</b> → [🌐 웹에서 불러오기] → 명단 · 원티드 · 전달 경계 · 월 잠금 · 최근 백업 함께 읽기</li>
-            <li><b>직원 명단</b> → 👥 직원 명단 펼침 → 구역 · 이름 · 사번 · 임용일 · A구역 가능 · 소아 가능 · 편성 상태 (읽기 전용)</li>
+            <li><b>직원 명단</b> → 👥 직원 명단 펼침 → 구역 · 이름 · 사번 · 임용일 · A구역 가능 · 소아 가능 · N 가능 · 편성 상태 (읽기 전용)</li>
             <li><b>명단 수정</b> → [🛡 승인·명단에서 수정하기] → 승인·명단 → [상세]</li>
             <li><b>엑셀</b> → [원티드 엑셀 선택] · [전달 근무표 엑셀] → 파일 선택</li>
             <li><b>백업</b> → [⬇ 명단 JSON] / [📤 명단 JSON 불러오기] · [⬇ 규칙 JSON] / [📤 규칙 JSON 불러오기]</li>
@@ -2264,8 +2271,8 @@
             <li><b>전환 금지</b> → 11 → D 금지 · E → 11 금지 · E → D 금지</li>
             <li><b>N 규칙</b> → N 다음 날 OFF/리오 · N 블록 뒤 2일 휴식 · N 4연속 금지 · 월 N 8개 초과 금지</li>
             <li><b>연속·주간</b> → 연속 근무 5일 초과 금지 · 주 52h 초과 금지</li>
-            <li><b>고정</b> → 토·일·공휴일 OFF 고정 · 총괄 N=0 · 총괄 평일 9 고정(기타 원티드 예외)</li>
-            <li><b>구역 자격</b> → ☑ A구역 가능 미체크 → A구역 배정 금지 · ☑ 소아 가능 미체크 → C구역(소아) 배정 금지</li>
+            <li><b>고정</b> → 토·일·공휴일 OFF 고정 · 총괄 N=0(☑ N 가능 체크 시 해제) · 총괄 D·E·11 위주 · 평일 9 고정(기타 원티드 예외)</li>
+            <li><b>구역 자격</b> → ☑ A구역 가능 미체크 → A구역 배정 금지 · ☑ 소아 가능 미체크 → C구역(소아) 배정 금지 · ☑ N 가능 해제 → N 배정 금지(N 제외)</li>
           </ul></div>
           <div class="help-item"><h4>🪜 편성 순서 · 원티드 충돌 1~3순위</h4><ul class="help-routes">
             <li><b>순서</b> → 구역 기본 배치 → 타 구역 11 지원 → 결원 D/E/N 지원 → 총괄 E 대타 후보 → E 공석 분할(+4h) → 원티드 우선순위 강제 미반영</li>
@@ -2329,7 +2336,7 @@
           <div class="help-item"><h4>✅ 편성 전</h4><ul class="help-routes">
             <li>대상 월 · 기준 시간 · 공휴일 확인 → [🌐 웹에서 불러오기]</li>
             <li>모드 배너 🧪 테스트 서버 확인 → 규칙 🔒 잠김 확인</li>
-            <li>승인·명단 [상세] → ☑ A구역 가능 · ☑ 소아 가능 확인</li>
+            <li>승인·명단 [상세] → ☑ A구역 가능 · ☑ 소아 가능 · ☑ N 가능 확인</li>
           </ul></div>
           <div class="help-item"><h4>✅ 편성</h4><ul class="help-routes">
             <li>[🤖 1단계: 초안 편성] → ☑ 총괄 투입 체크 → [2단계: 재편성] → [최종 확정] → 하드 위반 0건</li>
@@ -2351,8 +2358,9 @@
           <div class="help-item"><h4>미매칭 인원이 1명 있어 전송이 막혀요</h4><p>승인·명단에서 이름 띄어쓰기·사번 확인 → [🌐 웹에서 불러오기] → 다시 미리보기.</p></div>
           <div class="help-item"><h4>빨간 412 충돌 배너가 떠요</h4><p>다른 기기에서 먼저 저장됨 → [🔄 새로고침] → 최신 값 확인 → 다시 수정.</p></div>
           <div class="help-item"><h4>A구역·소아 가능이 체크돼 있지 않아 자동 편성에서 빠져요</h4><p>승인·명단 → [상세] → [🔓 수정하기] → ☑ A구역 가능 / ☑ 소아 가능 → [🔒 저장 후 잠그기].</p></div>
+          <div class="help-item"><h4>N 가능을 해제했어요 / N 제외 표시는 무엇인가요?</h4><p>[상세] → ☑ N 가능 해제 → 그 사람은 자동 편성에서 N 배정 0건(D·E·11 중심) · 배지 옆 <b>N 제외</b> 칩 · 1·2단계 요약에 "N 제외 N명 (이름…)". 다시 체크하면 원래대로.</p></div>
           <div class="help-item"><h4>총괄 평일 기타 원티드가 왜 반영되나요?</h4><p>총괄 평일 9 고정은 시간 지정 기타 원티드도 예외 → 그 날 9 대신 기타 표시.</p></div>
-          <div class="help-item"><h4>임용일·A구역 가능·소아 가능은 어디에 저장되나요?</h4><p>[🔒 저장 후 잠그기] → 이 기기 + 비공개 Firebase <code>/roster/memberMeta</code> 공유 (🧪 테스트 서버에선 <code>/roster_staging/memberMeta</code>).</p></div>
+          <div class="help-item"><h4>임용일·A구역 가능·소아 가능·N 가능은 어디에 저장되나요?</h4><p>[🔒 저장 후 잠그기] → 이 기기 + 비공개 Firebase <code>/roster/memberMeta</code> 공유 (🧪 테스트 서버에선 <code>/roster_staging/memberMeta</code>).</p></div>
           <div class="help-item"><h4>엑셀에는 7.25 인데 화면은 7시간 15분이에요</h4><p>화면은 시간/분 표시 · 저장값·엑셀 <code>시간외(h)</code> 는 숫자 (0.25h = 15분).</p></div>
           <div class="help-item"><h4>원티드 신청 기간은 어떤 시각 기준인가요?</h4><p>Firebase 응답 <code>Date</code> 헤더(서버 시각)를 KST 로 변환 → 헤더가 없으면 기기 시각.</p></div>
         </section>
@@ -4180,11 +4188,14 @@
         showToast(`${m.name}님을 명단에서 삭제했어요`);
       });
       const zbTxt = zoneBadgeText(m.zone);
+      const nxChip2 = nExcludedChipFor(memberEmpNoRaw(m), m.name, m.zone);   /* v1.7.13 — N 제외 칩 */
       if (zbTxt) {
         const zb = document.createElement('span');
         zb.className = 'zone-badge ' + (normZoneLabel(m.zone) === '휴직' ? 'leave' : 'off');
         zb.textContent = zbTxt;
         row.append(zInp, nInp, zb, delBtn);
+      } else if (nxChip2) {
+        row.append(zInp, nInp, nxChip2, delBtn);
       } else {
         row.append(zInp, nInp, delBtn);
       }
@@ -6281,13 +6292,15 @@
     }
     if (layer.children.length) { layer.dataset.count = String(layer.children.length); return true; }
     const glyphs = ['❄', '❅', '❆', '·', '•', '❄', '❅'];
-    const flakes = 14;
+    /* v1.7.13 — 사용자 요청 "눈도 조금 더 내리게 해줘" → 눈송이 14 → 21개(1.5배).
+       은은한 톤 유지: 크기는 5~8px 로 한 단계 다운, 투명도·낙하 시간(9~17s)은 기존 그대로 */
+    const flakes = 21;
     for (let i = 0; i < flakes; i++) {
       const s = document.createElement('span');
       s.className = 'winter-snow';
       s.textContent = glyphs[i % glyphs.length];
       s.style.left = (((i * 37) % 94) + 2) + '%';
-      s.style.fontSize = (5 + ((i * 3) % 5)) + 'px';   /* v1.7.8 피드백 — 5~9px 작고 옅게 */
+      s.style.fontSize = (5 + ((i * 3) % 4)) + 'px';   /* v1.7.13 — 5~8px (21개로 늘어난 만큼 옅게) */
       s.style.animationDuration = (9 + ((i * 7) % 9)) + 's';
       s.style.animationDelay = '-' + ((i * 11) % 14) + 's';
       s.style.setProperty('--snow-drift', ((i % 2 ? 1 : -1) * (4 + (i * 3) % 12)) + 'px');
@@ -6606,6 +6619,7 @@
         if (el) el.classList.toggle('hidden', k !== key);
       });
       if (key === 'wanted') { try { renderWantedSection(); } catch (e) {} }
+      if (key === 'members') { try { refreshZoneUserLists(); } catch (e) {} }   /* v1.7.13 — 승인·명단 열 때 최신 staff(memberMeta · ☑ N 가능) 로 다시 그린다 */
       if (key === 'sched' && window.__schedTabShown) { try { window.__schedTabShown(); } catch (e) {} }
       if (key === 'rules') { try { renderRulesGrid(getRules()); applyRulesLockUi(); } catch (e) {} }
     }));
@@ -7730,6 +7744,36 @@
       const b = r.querySelector('.user-detail-btn'); if (b) { b.textContent = open ? '상세 닫기' : '상세'; b.setAttribute('aria-expanded', open ? 'true' : 'false'); }
     });
   }
+  /* v1.7.13 — ☑ N 가능(canNight): 명시값(true/false) 최우선, 없으면 구역 기본값(3교대 true · 총괄·술기 false) */
+  function canNightDefaultForZone(zone) { const z = normZoneLabel(zone || ''); return !(z === '총괄' || z === '술기'); }
+  function effectiveCanNightForZone(meta, zone) {
+    if (meta && meta.canNight === true) return true;
+    if (meta && meta.canNight === false) return false;
+    return canNightDefaultForZone(zone);
+  }
+  function canNightZoneOfEmp(empNo, name) {
+    try {
+      const member = findMemberByEmpNo(empNo);
+      if (member) return memberZoneInView(member);
+      const em = normalizeEmpNo(empNo), nm = String(name || '').replace(/\s+/g, '');
+      const list = getMembersForMonth(currentYear, currentMonth) || [];
+      const hit = list.find(x => x && ((em && normalizeEmpNo(memberEmpNoRaw(x)) === em) || (nm && String(x.name || '').replace(/\s+/g, '') === nm)));
+      return hit ? normZoneLabel(hit.zone || '') : '';
+    } catch (e) { return ''; }
+  }
+  function nExcludedChipFor(empNo, name, zone) {
+    try {
+      const z = normZoneLabel((zone === undefined || zone === null) ? canNightZoneOfEmp(empNo, name) : zone);
+      if (!z || isNonWorkingZone(z)) return null;   /* 구역대기·휴직은 N 제외 칩 없음 */
+      const meta = memberMetaOfUser(empNo, name);
+      if (effectiveCanNightForZone(meta, z)) return null;
+      const el = document.createElement('span');
+      el.className = 'n-excluded-chip user-n-excluded';
+      el.textContent = 'N 제외';
+      el.title = '☑ N 가능 해제됨 — 자동 편성에서 N 배정 0건 (승인·명단 [상세]에서 변경)';
+      return el;
+    } catch (e) { return null; }
+  }
   /* 임용일·소아 자격 — 자동 편성 직원 명단과 같은 로컬 staff + Firebase /roster/memberMeta 저장경로(scheduler-ui.js)를 그대로 쓴다 */
   function memberMetaOfUser(empNo, name) {
     const api = window.__schedStaffApi;
@@ -7746,13 +7790,13 @@
       if (changed) refreshUserListsAfterMemberChange();
     }).catch(() => { memberMetaEnsureStarted = false; });
   }
-  async function saveUserMemberMeta(empNo, name, hireDate, sonaOk, aOk) {
+  async function saveUserMemberMeta(empNo, name, hireDate, sonaOk, aOk, canNight) {
     const api = window.__schedStaffApi;
-    if (!api || typeof api.saveMeta !== 'function') { showToast('임용일·A구역 가능·소아 가능 저장 경로를 찾지 못했어요'); return null; }
+    if (!api || typeof api.saveMeta !== 'function') { showToast('임용일·A구역 가능·소아 가능·N 가능 저장 경로를 찾지 못했어요'); return null; }
     try {
-      const r = await api.saveMeta(empNo, name, hireDate || '', !!sonaOk, aOk === undefined ? undefined : !!aOk);
-      if (r && r.ok) showToast(`${name} · 임용일·A구역 가능·소아 가능을 저장하고 다시 잠갔어요` + (r.shared ? ' · memberMeta 공유' : (r.conflict ? ' · 다른 기기에서 먼저 수정됨 — 새로고침 후 다시 저장해 주세요' : ' (이 기기에만 저장)')));
-      else showToast('임용일·A구역 가능·소아 가능을 저장하지 못했어요');
+      const r = await api.saveMeta(empNo, name, hireDate || '', !!sonaOk, aOk === undefined ? undefined : !!aOk, canNight);
+      if (r && r.ok) showToast(`${name} · 임용일·A구역 가능·소아 가능·N 가능을 저장하고 다시 잠갔어요` + (r.shared ? ' · memberMeta 공유' : (r.conflict ? ' · 다른 기기에서 먼저 수정됨 — 새로고침 후 다시 저장해 주세요' : ' (이 기기에만 저장)')));
+      else showToast('임용일·A구역 가능·소아 가능·N 가능을 저장하지 못했어요');
       refreshUserListsAfterMemberChange();
       return r;
     } catch (e) { showToast('저장 중 오류가 났어요'); return null; }
@@ -7769,7 +7813,8 @@
     const em = String(empNo || '');
     const unlocked = userMetaUnlocked.has(em);
     const draft = unlocked ? (userMetaDraft.get(em) || null) : null;
-    const cur = draft || { hireDate: String(meta.hireDate || ''), aOk: meta.aOk === true, sonaOk: meta.sonaOk === true };
+    /* v1.7.13 — ☑ N 가능: 명시값 최우선, 없으면 구역 기본값(3교대 true · 총괄·술기 false) */
+    const cur = draft || { hireDate: String(meta.hireDate || ''), aOk: meta.aOk === true, sonaOk: meta.sonaOk === true, canNight: effectiveCanNightForZone(meta, canNightZoneOfEmp(empNo, name)) };
     const r1 = document.createElement('div');
     r1.className = 'user-detail-row user-meta-editor' + (unlocked ? ' unlocked' : ' locked');
     r1.dataset.empNo = em;
@@ -7817,7 +7862,20 @@
     sonaChk.addEventListener('change', () => { const d = userMetaDraft.get(em); if (d) d.sonaOk = sonaChk.checked; });
     sonaLbl.appendChild(sonaChk);
     sonaLbl.appendChild(document.createTextNode(' 소아 가능'));
-    flags.append(aokLbl, sonaLbl);
+    /* v1.7.13 — 긍정형 ☑ N 가능 (기본 체크 · 해제 시 자동 편성 N 배정 0건) */
+    const nightLbl = document.createElement('label');
+    nightLbl.className = 'leave-wanted-label user-n-label';
+    nightLbl.title = '체크하면 자동 편성에서 N(나이트) 배정 대상에 들어가요 · 해제하면 N 배정 0건 (D·E·11 중심)';
+    const nightChk = document.createElement('input');
+    nightChk.type = 'checkbox';
+    nightChk.className = 'user-detail-nnight';
+    nightChk.dataset.empNo = em;
+    nightChk.checked = cur.canNight !== false;
+    nightChk.disabled = !unlocked;
+    nightChk.addEventListener('change', () => { const d = userMetaDraft.get(em); if (d) d.canNight = nightChk.checked; });
+    nightLbl.appendChild(nightChk);
+    nightLbl.appendChild(document.createTextNode(' N 가능'));
+    flags.append(aokLbl, sonaLbl, nightLbl);
 
     const lockBadge = document.createElement('span');
     lockBadge.className = 'meta-lock-badge' + (unlocked ? ' unlocked' : '');
@@ -7851,7 +7909,9 @@
     const em = String(empNo || '');
     meta = meta || {};
     userMetaUnlocked.add(em);
-    userMetaDraft.set(em, { hireDate: String(meta.hireDate || ''), aOk: meta.aOk === true, sonaOk: meta.sonaOk === true });
+    /* v1.7.13 — canNight 은 명시값이 없으면 구역 기본값을 보여주되, 기본값 그대로 저장하면 필드를 새로 만들지 않는다(tri-state 보존) */
+    const cnEff0 = effectiveCanNightForZone(meta, canNightZoneOfEmp(empNo, name));
+    userMetaDraft.set(em, { hireDate: String(meta.hireDate || ''), aOk: meta.aOk === true, sonaOk: meta.sonaOk === true, canNight: cnEff0, canNightOrig: cnEff0, canNightExplicit: (meta.canNight === true || meta.canNight === false) });
     refreshUserListsAfterMemberChange();
     showToast(`${name} · 편집 중 — [🔒 저장 후 잠그기]를 누르면 저장하고 다시 잠가요`);
   }
@@ -7866,7 +7926,9 @@
     const em = String(empNo || '');
     const d = userMetaDraft.get(em);
     if (!d) return;
-    const r = await saveUserMemberMeta(empNo, name, d.hireDate, d.sonaOk, d.aOk);
+    /* v1.7.13 — ☑ N 가능: 바꿨거나 이미 명시값이 있으면 그대로 저장, 기본값 그대로면 undefined(기존 필드 유지) */
+    const cnArg = (d.canNightExplicit || d.canNight !== d.canNightOrig) ? d.canNight : undefined;
+    const r = await saveUserMemberMeta(empNo, name, d.hireDate, d.sonaOk, d.aOk, cnArg);
     if (r && r.ok) { userMetaUnlocked.delete(em); userMetaDraft.delete(em); }
     refreshUserListsAfterMemberChange();
   }
@@ -7920,6 +7982,11 @@
           pdEl.textContent = `→ ${zi.pending.fromMonth} ${zi.pending.zone} 예정`;
           pdEl.title = `${zi.pending.fromMonth}부터 ${zi.pending.zone}(으)로 바뀌는 예약이 있어요 — 지금 보고 있는 달은 ${zi.zone} 그대로입니다`;
           info.appendChild(pdEl);
+        }
+        /* v1.7.13 — ☑ N 가능 해제된 팀원은 상태 배지 옆에 작은 'N 제외' 칩 (구역대기·휴직·승인 대기는 표시하지 않음) */
+        if (zi.zone && !isNonWorkingZone(zi.zone)) {
+          const nxChip = nExcludedChipFor(u.emp_no, u.name, zi.zone);
+          if (nxChip) info.appendChild(nxChip);
         }
         main.appendChild(info);
 
@@ -8507,6 +8574,9 @@
     statusBadgeOf: userStatusBadge,
     memberMetaOf: memberMetaOfUser,
     buildMetaEditor: buildUserMetaEditor,
+    nExcludedChipFor: nExcludedChipFor,
+    effectiveCanNightForZone: effectiveCanNightForZone,
+    canNightDefaultForZone: canNightDefaultForZone,
     saveMemberMeta: saveUserMemberMeta,
     ensureMemberMeta: function () { const api = window.__schedStaffApi; if (!api || typeof api.ensureMeta !== 'function') return Promise.resolve(false); return Promise.resolve(api.ensureMeta()); },
     assignZoneNow: function (u, zone, uiChoice) { return applyMemberZoneFromMonth(u, zone, monthKey(currentYear, currentMonth), uiChoice || toUiZone(zone)); },

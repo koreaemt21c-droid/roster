@@ -90,7 +90,7 @@
   var HOLIDAYS_FILE = 'holidays.json';
   var holidaysJson = null;       /* holidays.json 에서 읽은 { 'YYYY-MM-DD': '이름' } · 실패하면 null(엔진 내장 공휴일로 폴백) */
   var holidaysLoadStarted = false;
-  var STAFF_ADD_NOTE = '휴직 복귀자·신규 입사자 — 이 기기의 편성용 명단에 추가되고, [명단 저장] 시 임용일·소아 자격이 Firebase /roster/memberMeta 에 공유돼요 (근무표는 바뀌지 않아요).';
+  var STAFF_ADD_NOTE = '휴직 복귀자·신규 입사자 — 이 기기의 편성용 명단에 추가되고, [명단 저장] 시 임용일·소아 자격·N 가능이 Firebase /roster/memberMeta 에 공유돼요 (근무표는 바뀌지 않아요).';
 
   function parseHolidaysJson(j) {
     var out = {};
@@ -164,6 +164,7 @@
       ['name', 'empNo', 'hireDate', 'rank', 'memo'].forEach(function (f) { if (r[f] !== undefined) next[f] = r[f]; });
       if (r.sonaOk !== undefined) next.sonaOk = !!r.sonaOk;
       if (r.aOk !== undefined) next.aOk = !!r.aOk;   /* v1.7.7 — A구역 가능 체크 공유 */
+      if (r.canNight === true || r.canNight === false) next.canNight = r.canNight;   /* v1.7.13 — ☑ N 가능 체크 공유 (없으면 역할 기본값) */
       ['attendanceCount', 'swapReqCount'].forEach(function (f) { if (r[f] !== undefined) next[f] = parseInt(r[f] || 0, 10) || 0; });
       if (r.aOk === undefined) { next.aOk = undefined; next = migrateStaffRecord(next, ymdKstNow()); }   /* v1.7.7 이전 서버 기록은 기존 기준으로 초기값 재계산 */
       staff[k] = next; used++;
@@ -189,6 +190,7 @@
       var key = normEmp(st.empNo || '') || normName(st.name || k) || k;
       if (!key) return;
       var rec = { name: st.name || '', empNo: st.empNo || '', hireDate: st.hireDate || '', aOk: !!st.aOk, sonaOk: !!st.sonaOk };
+      if (st.canNight === true || st.canNight === false) rec.canNight = st.canNight;   /* v1.7.13 — ☑ N 가능 체크 공유 */
       if (st.rank) rec.rank = st.rank;
       if (st.memo) rec.memo = st.memo;
       if (st.attendanceCount) rec.attendanceCount = parseInt(st.attendanceCount, 10) || 0;
@@ -296,6 +298,7 @@
       if (r.hireDate !== undefined && r.hireDate !== null && r.hireDate !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(String(r.hireDate))) return { error: (name || k) + ' 의 임용일 형식이 올라요 (YYYY-MM-DD)' };
       var key = normEmp(empNo) || normName(name) || normName(k);
       var rec = Object.assign({}, r); rec.name = name; rec.empNo = empNo; rec.sonaOk = !!r.sonaOk;
+      if (r.canNight === true || r.canNight === false) rec.canNight = r.canNight; else delete rec.canNight;   /* v1.7.13 — ☑ N 가능 왕복 보존 */
       out[key] = rec;
     }
     return { staff: out };
@@ -326,6 +329,10 @@
   function normEmp(s) { return String(s == null ? '' : s).replace(/\s+/g, '').toUpperCase(); }
   /* v1.7.6 — 승인·명단에서 고른 비근무 구역 2종(구역대기·휴직). 이 구역은 편성 대상(buildMembers)에서 자동 제외된다 */
   function isNonWorkingZone(z) { var v = String(z == null ? '' : z).trim(); return v === '구역대기' || v === '휴직'; }
+  /* v1.7.13 — ☑ N 가능(canNight). 명시값(true/false)이 최우선, 값이 없으면 역할 기본값:
+     3교대(A/B/C구역 등 zone) true · 총괄·술기 false (기존 N=0 규칙 유지) */
+  function canNightDefaultForZone(zone) { var z = String(zone == null ? '' : zone).trim(); return !(z === '총괄' || z === '술기'); }
+  function effectiveCanNight(cn, zone) { return (cn === true) ? true : (cn === false ? false : canNightDefaultForZone(zone)); }
   function canonCode(x) { return E.internals.canonCode(x); }
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
@@ -489,7 +496,7 @@
       if (st.excluded) return;   /* v1.7.1 — 휴직/편성 제외 */
       out.push({
         id: m.id, zone: m.zone, name: m.name, empNo: m.empNo || st.empNo || '', hireDate: st.hireDate || '', rank: st.rank || '',
-        aOk: st.aOk === true, sonaOk: st.sonaOk === true, memo: st.memo || '', attendanceCount: parseInt(st.attendanceCount || 0, 10) || 0, swapReqCount: parseInt(st.swapReqCount || 0, 10) || 0
+        aOk: st.aOk === true, sonaOk: st.sonaOk === true, canNight: effectiveCanNight(st.canNight, m.zone), memo: st.memo || '', attendanceCount: parseInt(st.attendanceCount || 0, 10) || 0, swapReqCount: parseInt(st.swapReqCount || 0, 10) || 0
       });
     });
     return out;
@@ -1308,6 +1315,8 @@
     }
     renderStaffBox();
     renderRulesEditor(false);
+    var nex = $('schedNExcludedNote');
+    if (nex) { var ntxt = nExcludedText(); nex.textContent = ntxt ? ('☑ N 가능 해제 — ' + ntxt) : ''; nex.classList.toggle('hidden', !ntxt); }
     var busy = SC.busy;
     ['schedPullBtn', 'schedCopyBtn', 'schedClearDataBtn', 'schedRunDraftBtn'].forEach(function (id) { var b = $(id); if (b) b.disabled = busy; });
   }
@@ -1329,13 +1338,32 @@
       var offUi = excluded || zoneEx;
       var state = zoneEx ? '<span class="sched-staff-badge" title="승인·명단 구역 ' + esc(m.zone) + ' — 편성 대상에서 자동 제외">휴직/제외 · ' + esc(m.zone) + '</span>'
         : (excluded ? '<span class="sched-staff-badge">휴직/제외</span>' : '편성');
+      var nOk = effectiveCanNight(st.canNight, m.zone);   /* v1.7.13 — ☑ N 가능 */
       return '<tr class="' + (offUi ? 'sched-staff-off' : '') + '"><td>' + esc(m.zone) + '</td><td>' + esc(m.name) + '</td><td>' + esc(m.empNo || '') + '</td>' +
         '<td>' + (st.hireDate ? esc(st.hireDate) : '<span style="opacity:0.45">-</span>') + '</td>' +
         '<td style="text-align:center">' + (st.aOk === true ? '✓' : '<span style="opacity:0.45">-</span>') + '</td>' +
         '<td style="text-align:center">' + (st.sonaOk === true ? '✓' : '<span style="opacity:0.45">-</span>') + '</td>' +
+        '<td style="text-align:center">' + (nOk ? '✓' : '<span style="opacity:0.45">-</span>') + '</td>' +
         '<td>' + state + '</td></tr>';
     }).join('');
-    box.innerHTML = '<table class="sched-table sched-staff-table"><thead><tr><th>구역</th><th>이름</th><th>사번</th><th>임용일</th><th>A구역 가능</th><th>소아 가능</th><th>편성 상태</th></tr></thead><tbody>' + rows + '</tbody></table>';
+    box.innerHTML = '<table class="sched-table sched-staff-table"><thead><tr><th>구역</th><th>이름</th><th>사번</th><th>임용일</th><th>A구역 가능</th><th>소아 가능</th><th>N 가능</th><th>편성 상태</th></tr></thead><tbody>' + rows + '</tbody></table>';
+  }
+
+  /* v1.7.13 — ☑ N 가능 해제된 3교대(zone) 인원 요약 ("N 제외 N명 (이름…)") — 0명이면 빈 문자열 (표시 안 함) */
+  function nExcludedMembers() {
+    var staff = loadStaff();
+    return (SC.members || []).filter(function (m) {
+      if (isNonWorkingZone(m.zone)) return false;
+      if (String(m.zone || '').trim() === '총괄' || String(m.zone || '').trim() === '술기') return false;   /* 역할 기본 N=0 — N 제외 요약 대상 아님 */
+      var st = staffRecordFor(m, staff) || {};
+      if (st.excluded) return false;
+      return effectiveCanNight(st.canNight, m.zone) === false;
+    }).map(function (m) { return m.name; });
+  }
+  function nExcludedText() {
+    var names = nExcludedMembers();
+    if (!names.length) return '';
+    return 'N 제외 ' + names.length + '명 (' + names.join(', ') + ')';
   }
 
   /* ---------------- v1.7.1 — ⚙ 규칙 잠금 보호 편집 · 직원 추가/제외/삭제 · 불러온 자료 비우기 ---------------- */
@@ -1609,6 +1637,8 @@
       chip('기본 OFF', (s.targetOff != null ? s.targetOff + '일' : '-'), '') +
       '</div>';
     if (plan.candidateInfo) html += '<div class="sched-note">후보 ' + plan.candidateInfo.count + '안 중 최고안 채택 (# ' + plan.candidateInfo.adoptedSeed + ') · 시드 ' + plan.seed + '</div>';
+    var ntxt2 = nExcludedText();   /* v1.7.13 — N 가능 해제 인원이 1명 이상일 때만 "N 제외 N명 (이름…)" */
+    if (ntxt2) html += '<div class="sched-note" id="schedNExcludedNote2" style="font-weight:700">☑ N 가능 해제 — ' + esc(ntxt2) + '</div>';
     html += '<div class="sched-sub">🙋 총괄 대타 체크 — 빈칸 중 투입할 날을 고르면 2단계 재편성에서 반영돼요.</div>';
     var blanks = v.blanks || [];
     if (!blanks.length) html += '<div class="sched-note">빈칸이 없어요 — 그대로 바로 확정할 수 있어요.</div>';
@@ -2001,7 +2031,9 @@
     if (SC.busy || !canFastConfirm()) return;
     if (!guardAdmin()) return;
     SC.stage = 'final';
-    wcall('validate', { payload: Object.assign(basePayload(), { grid: SC.plan.grid, overrides: {}, priorDropped: SC.plan.autoDropped || [], support: {}, phase: 'final', allowDrop: true, choiCommitDates: [] }) }).then(function (res) {
+    var supMap = {};   /* v1.7.13 — 편성 검증의 support(지원 · N 지원)를 그대로 넘겨 빠른 확정에서도 결원 커버가 유지되게 */
+    ((SC.plan.validation && SC.plan.validation.support) || []).forEach(function (sp) { if (sp && sp.key) supMap[sp.key] = sp; });
+    wcall('validate', { payload: Object.assign(basePayload(), { grid: SC.plan.grid, overrides: {}, priorDropped: SC.plan.autoDropped || [], support: supMap, phase: 'final', allowDrop: true, choiCommitDates: [] }) }).then(function (res) {
       var v = res.validation || {};
       if ((v.blanks || []).length || (v.hard || []).length || (v.dropped || []).length) {
         SC.stage = 'draft'; toast('추가로 확인할 항목이 있어 2단계 재편성을 진행해 주세요', 3200); renderAll(); return;
@@ -2125,8 +2157,8 @@
       '    <div class="sched-row"><label class="btn btn-sm" for="schedWantedFile">원티드 엑셀 선택</label><input type="file" id="schedWantedFile" accept=".xlsx,.csv" class="hidden"><span class="sched-note" id="schedWantedFileName">선택 안 함</span></div>',
       '    <div class="sched-row"><label class="btn btn-sm" for="schedRosterFile">전달 근무표 엑셀</label><input type="file" id="schedRosterFile" accept=".xlsx,.csv" class="hidden"><span class="sched-note" id="schedRosterFileName">선택 안 함</span></div>',
       '    <div class="sched-note" id="schedFileInfo"></div></div>',
-      '  <details class="sched-card sched-fold" id="schedStaffFold"><summary>👥 직원 명단 (읽기 전용 요약 · 임용일 · A구역 가능 · 소아 가능) — 체크값 기준</summary>',
-      '    <div class="sched-note" id="schedStaffHubNote" style="font-weight:700">직원 구역·휴직·복직·임용일·A구역 가능·소아 가능·퇴사 관리는 <b>[승인·명단]</b> 한 곳에서 해요.</div>',
+      '  <details class="sched-card sched-fold" id="schedStaffFold"><summary>👥 직원 명단 (읽기 전용 요약 · 임용일 · A구역 가능 · 소아 가능 · N 가능) — 체크값 기준</summary>',
+      '    <div class="sched-note" id="schedStaffHubNote" style="font-weight:700">직원 구역·휴직·복직·임용일·A구역 가능·소아 가능·N 가능·퇴사 관리는 <b>[승인·명단]</b> 한 곳에서 해요.</div>',
       '    <div class="sched-row"><button type="button" class="btn btn-primary btn-sm" id="schedGoMembersBtn">🛡 승인·명단에서 수정하기</button><span class="sched-note" id="schedStaffSummary"></span></div>',
       '    <div class="sched-row"><button type="button" class="btn btn-sm" id="schedStaffExportBtn">⬇ 명단 JSON</button>',
       '      <button type="button" class="btn btn-sm" id="schedStaffImportBtn">📤 명단 JSON 불러오기</button>',
@@ -2148,6 +2180,7 @@
       '    <div id="schedRulesEdit" class="hidden"></div>',
       '  </details>',
       '  <div class="sched-run-row"><button type="button" class="btn btn-primary" id="schedRunDraftBtn">🤖 1단계: 초안 편성</button><span class="sched-note" id="schedProgress" role="status"></span></div>',
+      '  <div class="sched-note hidden" id="schedNExcludedNote" style="font-weight:700"></div>',
       '  <div class="notice-box hidden" id="schedErr1" role="alert"></div></div>',
 
       '<div class="sched-panel hidden" id="schedStep2">',
@@ -2392,24 +2425,30 @@
       }
       return null;
     },
-    saveMeta: function (empNo, name, hireDate, sonaOk, aOk) {
+    saveMeta: function (empNo, name, hireDate, sonaOk, aOk, canNight) {
       if (!isAdmin()) return Promise.resolve({ ok: false, error: 'admin_only' });
       var staff = loadStaff();
       var key = normEmp(empNo) || normName(name);
       if (!key) return Promise.resolve({ ok: false, error: 'no_key' });
       var cur = staff[key] || staff[normName(name || '')] || {};
       var next = Object.assign({}, cur, { empNo: String(empNo || cur.empNo || ''), name: String(name || cur.name || ''), hireDate: String(hireDate || ''), aOk: (aOk === undefined ? (cur.aOk === true) : !!aOk), sonaOk: !!sonaOk });
+      /* v1.7.13 — ☑ N 가능(세 번째 인자): 명시 true/false 를 저장, 인자 없으면 기존값 유지 */
+      var cn = (canNight === undefined || canNight === null) ? cur.canNight : !!canNight;
+      if (cn === true || cn === false) next.canNight = cn; else delete next.canNight;
       staff[key] = next;
       saveStaff(staff);
       return pushMemberMeta().then(function (ok) { return { ok: true, shared: !!ok, conflict: !!memberMetaLastConflict }; }, function () { return { ok: true, shared: false, conflict: !!memberMetaLastConflict }; });
     },
     resetDefaults: function (empNo, name) {
-      /* v1.7.7 — 신규 승인 · 휴직/구역대기에서 처음 등록되는 인원은 A구역 가능·소아 가능 둘 다 꺼짐(false/false)에서 시작 */
+      /* v1.7.7 — 신규 승인 · 휴직/구역대기에서 처음 등록되는 인원은 A구역 가능·소아 가능 둘 다 꺼짐(false/false)에서 시작
+         v1.7.13 — ☑ N 가능은 비운다(역할 기본값: 3교대 true · 총괄·술기 false) */
       var key = normEmp(empNo) || normName(name);
       if (!key) return false;
       var staff = loadStaff();
       var cur = staff[key] || staff[normName(name || '')] || {};
-      staff[key] = Object.assign({}, cur, { empNo: String(empNo || cur.empNo || ''), name: String(name || cur.name || ''), aOk: false, sonaOk: false });
+      var next = Object.assign({}, cur, { empNo: String(empNo || cur.empNo || ''), name: String(name || cur.name || ''), aOk: false, sonaOk: false });
+      delete next.canNight;
+      staff[key] = next;
       saveStaff(staff);
       if (isAdmin()) { try { pushMemberMeta(); } catch (e) {} }
       return true;
