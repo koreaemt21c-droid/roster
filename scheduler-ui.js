@@ -164,7 +164,8 @@
       ['name', 'empNo', 'hireDate', 'rank', 'memo'].forEach(function (f) { if (r[f] !== undefined) next[f] = r[f]; });
       if (r.sonaOk !== undefined) next.sonaOk = !!r.sonaOk;
       if (r.aOk !== undefined) next.aOk = !!r.aOk;   /* v1.7.7 — A구역 가능 체크 공유 */
-      if (r.canNight === true || r.canNight === false) next.canNight = r.canNight;   /* v1.7.13 — ☑ N 가능 체크 공유 (없으면 역할 기본값) */
+      if (r.canNight === true || r.canNight === false) next.canNight = r.canNight;   /* v1.7.13 — ☑ N 가능 체크 공유 */
+      else delete next.canNight;   /* v1.7.14 — 서버 레코드에 canNight 필드가 없으면(다른 기기에서 삭제·기본값 복귀) 로컬 stale 값도 지워 역할 기본값과 완전히 일치(M3) */
       ['attendanceCount', 'swapReqCount'].forEach(function (f) { if (r[f] !== undefined) next[f] = parseInt(r[f] || 0, 10) || 0; });
       if (r.aOk === undefined) { next.aOk = undefined; next = migrateStaffRecord(next, ymdKstNow()); }   /* v1.7.7 이전 서버 기록은 기존 기준으로 초기값 재계산 */
       staff[k] = next; used++;
@@ -317,7 +318,7 @@
       var n = Object.keys(v.staff).length;
       pushMemberMeta();
       renderAll();
-      toast('직원 명단 JSON을 불러왔어요 · ' + n + '명 반영 (임용일·소아 자격)', 3200);
+      toast('직원 명단 JSON을 불러왔어요 · ' + n + '명 반영 (임용일·소아 자격·N 가능)', 3200);
     };
     fr.onerror = function () { toast('JSON 파일을 읽지 못했어요', 2800); };
     fr.readAsText(file, 'utf-8');
@@ -361,6 +362,44 @@
   function isAdmin() { try { return !!(window.RosterBridge && window.RosterBridge.isAdmin && window.RosterBridge.isAdmin()); } catch (e) { return false; } }
   function cloud() { return window.__rosterCloud || null; }
   function cloudSession() { try { return cloud() ? cloud().session() : null; } catch (e) { return null; } }
+  /* v1.7.14 — 대표 관리자(owner) 사번 메타. 엔진 roleOf 는 이름 대신 '총괄 + owner' 로 최명재(chief)를 판정한다(M5).
+     · 로그인 세션이 대표 관리자면 그 사번(cloudSession().is_owner/emp_no)을 바로 안다.
+     · 지정 관리자 기기처럼 모를 때는 /users(is_owner) 를 한 번 읽어 찾아 localStorage 에 기억한다. */
+  function setOwnerEmp(emp) {
+    emp = normEmp(emp || ''); if (!emp) return;
+    try { localStorage.setItem('roster_owner_emp_v1', emp); } catch (e) {}
+    try { window.__rosterOwnerEmpNo = emp; } catch (e) {}
+  }
+  function ownerEmpNo() {
+    var cs = cloudSession();
+    if (cs && cs.is_owner && cs.emp_no) { setOwnerEmp(cs.emp_no); return normEmp(cs.emp_no); }
+    var cur = '';
+    try { cur = normEmp(window.__rosterOwnerEmpNo || localStorage.getItem('roster_owner_emp_v1') || ''); } catch (e) { cur = ''; }
+    return cur;
+  }
+  var ownerLookupPromise = null;
+  function ensureOwnerEmp() {
+    if (ownerEmpNo()) return Promise.resolve(ownerEmpNo());
+    if (ownerLookupPromise) return ownerLookupPromise;
+    ownerLookupPromise = req('GET', 'users').then(function (users) {
+      var list = fbList(users);
+      for (var i = 0; i < list.length; i++) {
+        var u = list[i];
+        if (u && u.is_owner === true) { setOwnerEmp(u.emp_id || u.empNo || u.uid || ''); break; }
+      }
+      ownerLookupPromise = null;
+      return ownerEmpNo();
+    }, function () { ownerLookupPromise = null; return ''; });
+    return ownerLookupPromise;
+  }
+  function withOwnerReady(ms) {
+    return new Promise(function (resolve) {
+      var done = false;
+      function fin() { if (done) return; done = true; resolve(); }
+      var t = setTimeout(fin, ms || 1200);
+      ensureOwnerEmp().then(function () { clearTimeout(t); fin(); }, function () { clearTimeout(t); fin(); });
+    });
+  }
 
   /* ---------------- 상태 저장/복원 ---------------- */
   function newState() {
@@ -496,7 +535,7 @@
       if (st.excluded) return;   /* v1.7.1 — 휴직/편성 제외 */
       out.push({
         id: m.id, zone: m.zone, name: m.name, empNo: m.empNo || st.empNo || '', hireDate: st.hireDate || '', rank: st.rank || '',
-        aOk: st.aOk === true, sonaOk: st.sonaOk === true, canNight: effectiveCanNight(st.canNight, m.zone), memo: st.memo || '', attendanceCount: parseInt(st.attendanceCount || 0, 10) || 0, swapReqCount: parseInt(st.swapReqCount || 0, 10) || 0
+        aOk: st.aOk === true, sonaOk: st.sonaOk === true, canNight: effectiveCanNight(st.canNight, m.zone), owner: (!!normEmp(m.empNo || '') && normEmp(m.empNo || '') === ownerEmpNo()), memo: st.memo || '', attendanceCount: parseInt(st.attendanceCount || 0, 10) || 0, swapReqCount: parseInt(st.swapReqCount || 0, 10) || 0
       });
     });
     return out;
@@ -1231,6 +1270,14 @@
   }
   function randomSeed() { return Math.floor(Math.random() * 900000) + 1000; }
   function errText(e) { return (e && e.message) ? e.message : String(e); }
+  /* v1.7.14 — 최상위 오류 안내를 이해 가능한 한국어로 래핑 (영문 JS 런타임 원문을 그대로 노출하지 않는다 · H2) */
+  function schedErr(e) {
+    var m = errText(e);
+    if (/Cannot read propert|is not a function|is not defined|undefined is not an object|null is not an object|Invalid regular expression|Assignment to constant/i.test(m)) {
+      return '자동 편성 중 예상치 못한 오류가 발생했어요 — 구역 인원·규칙 설정을 확인한 뒤 다시 시도해 주세요. (' + m + ')';
+    }
+    return m;
+  }
 
   /* ---------------- 위저드 단계 ---------------- */
   function goStep(n) {
@@ -1937,7 +1984,9 @@
     var seeds = [];
     while (seeds.length < 3) { var sd = randomSeed(); if (seeds.indexOf(sd) < 0) seeds.push(sd); }
     SC.busy = true; setErr1(''); setProgress('초안 편성 준비 중…'); renderStep1(); renderStep4();
-    wcall('runDraft', { payload: basePayload(), seeds: seeds }, function (t) { setProgress(t); }).then(function (out) {
+    withOwnerReady(1200).then(function () {
+      return wcall('runDraft', { payload: basePayload(), seeds: seeds }, function (t) { setProgress(t); });
+    }).then(function (out) {
       /* hard 위반이 남은 최고안이면 시드 3개를 한 번 더 돌려 더 나은 안으로 교체 */
       if ((out.res.validation.hard || []).length > 0) return (function () {
         var s2 = [];
@@ -1958,11 +2007,12 @@
       saveDraftToCloud();
       var blanks = (res.validation.blanks || []);
       toast('1단계 초안 편성 완료 · 빈칸 ' + blanks.length + '개 (총괄 투입 가능 ' + blanks.filter(function (b) { return b.chiefEligible; }).length + '곳)', 3200);
-    }).catch(function (e) { SC.busy = false; setProgress(''); setErr1(errText(e)); renderStep1(); });
+    }).catch(function (e) { SC.busy = false; setProgress(''); setErr1(schedErr(e)); renderStep1(); });
   }
   function doToggleChiefCheck(date, zone, code, on) {
     if (!SC.plan || SC.busy) return;
     if (!guardAdmin()) return;
+    if (!ownerEmpNo()) { ensureOwnerEmp().then(function () { doToggleChiefCheck(date, zone, code, on); }); return; }
     var checks = (SC.plan.checks || []).slice();
     function same(c) { return c.date === date && c.zone === zone && c.code === code; }
     if (on) {
@@ -1984,11 +2034,12 @@
     if (!SC.plan || SC.stage !== 'draft') { toast('먼저 1단계 초안 편성을 실행해 주세요'); return; }
     var checks = (SC.plan.checks || []).map(function (c) { return { date: c.date, zone: c.zone, code: c.code }; });
     var prevPlan = clone(SC.plan);
-    var payload = Object.assign(basePayload(), { anchorGrid: prevPlan.grid || {} });
     SC.busy = true; setErr2(''); setProgress2('2단계 재편성 중…'); renderStep1(); renderStep2();
     /* hard 가 남으면 다른 시드로 자동 재시도(최대 3회) — 가장 깨끗한 결과를 채택 */
-    var attemptSeeds = [prevPlan.seed];
-    (function () {
+    withOwnerReady(1200).then(function () {
+      var payload = Object.assign(basePayload(), { anchorGrid: prevPlan.grid || {} });
+      var attemptSeeds = [prevPlan.seed];
+      return (function () {
       var tries = 3;
       return wcall('runStage2', { payload: payload, checks: checks, seed: attemptSeeds[0] }, function (t) { setProgress2(t); }).then(function first(out) {
         function betterThan(res, best) {
@@ -2009,7 +2060,8 @@
         return next(tries).then(function (bo) { bo.adoptedSeed = used; bo._orig = bo; return bo; });
       }).then(function (out) {
       var res = out.res;
-      var chief = (SC.members || []).filter(function (m) { return normName(m.name) === '최명재'; })[0];
+      /* v1.7.14 — 대표 관리자(owner) 메타 + 총괄 = chief (이름 하드코딩 제거 · M5) */
+      var chief = (buildMembers() || []).filter(function (mb) { return mb.owner === true && String(mb.zone || '').trim() === '총괄'; })[0];
       var cmid = chief ? chief.id : null;
       var changed = 0;
       Object.keys(res.grid || {}).forEach(function (mid) {
@@ -2025,7 +2077,8 @@
       saveDraftToCloud();
       toast('2단계 재편성 완료 · 1단계 대비 다른 직원 변경 ' + changed + '칸 · 원티드 배제 ' + ((res.validation.dropped || []).length) + '건 — 확인 후 확정해 주세요', 3800);
       });
-    })().catch(function (e) { SC.busy = false; setProgress2(''); setErr2(errText(e)); renderStep2(); });
+      })();
+    }).catch(function (e) { SC.busy = false; setProgress2(''); setErr2(schedErr(e)); renderStep2(); });
   }
   function doFastConfirm() {
     if (SC.busy || !canFastConfirm()) return;
@@ -2033,7 +2086,9 @@
     SC.stage = 'final';
     var supMap = {};   /* v1.7.13 — 편성 검증의 support(지원 · N 지원)를 그대로 넘겨 빠른 확정에서도 결원 커버가 유지되게 */
     ((SC.plan.validation && SC.plan.validation.support) || []).forEach(function (sp) { if (sp && sp.key) supMap[sp.key] = sp; });
-    wcall('validate', { payload: Object.assign(basePayload(), { grid: SC.plan.grid, overrides: {}, priorDropped: SC.plan.autoDropped || [], support: supMap, phase: 'final', allowDrop: true, choiCommitDates: [] }) }).then(function (res) {
+    withOwnerReady(1200).then(function () {
+      return wcall('validate', { payload: Object.assign(basePayload(), { grid: SC.plan.grid, overrides: {}, priorDropped: SC.plan.autoDropped || [], support: supMap, phase: 'final', allowDrop: true, choiCommitDates: [] }) });
+    }).then(function (res) {
       var v = res.validation || {};
       if ((v.blanks || []).length || (v.hard || []).length || (v.dropped || []).length) {
         SC.stage = 'draft'; toast('추가로 확인할 항목이 있어 2단계 재편성을 진행해 주세요', 3200); renderAll(); return;
@@ -2044,7 +2099,7 @@
       saveState(); goStep(4);
       saveDraftToCloud();
       toast('추가 수정 없이 바로 확정 완료 — 4단계 [전송]에서 [전송 전 비교 (미리보기)]를 할 수 있어요', 3400);
-    }).catch(function (e) { SC.stage = 'draft'; toast('바로 확정에 실패했어요: ' + errText(e), 3200); renderAll(); });
+    }).catch(function (e) { SC.stage = 'draft'; toast('바로 확정에 실패했어요: ' + schedErr(e), 3200); renderAll(); });
   }
   function doConfirm() {
     if (SC.busy || !SC.plan || SC.stage !== 'final') return;
@@ -2231,6 +2286,7 @@
     SC = loadState();
     if (SC.stage === 'none' && SC.plan && SC.plan.validation) { SC.stage = SC.plan.stage || 'draft'; if (SC.plan.confirmed) SC.stage = 'confirmed'; }
     goStep(isAdmin() ? activeStepFromState() : 1);
+    try { ensureOwnerEmp(); } catch (e) {}
     setTimeout(function () { try { checkCloudDraft(); } catch (e) {} }, 0);
   }
 
@@ -2259,7 +2315,7 @@
       var staff = loadStaff();
       saveStaff(staff);
       var note = $('schedStaffNote'); if (note) note.textContent = '저장됨 · ' + Object.keys(staff).length + '명 (이 기기에만 저장)';
-      toast('직원 명단(임용일·소아 자격)을 저장했어요', 2400);
+      toast('직원 명단(임용일·소아 자격·N 가능)을 저장했어요', 2400);
       /* v1.7.2 — 관리자 저장 시 비공개 Firebase /roster/memberMeta 에도 공유 */
       pushMemberMeta().then(function (ok) {
         if (note) note.textContent = ok ? ('저장됨 · ' + Object.keys(staff).length + '명 · Firebase /roster/memberMeta 공유') : ('저장됨 · ' + Object.keys(staff).length + '명 (이 기기에만 저장 — ' + (memberMetaLastConflict ? '다른 기기에서 먼저 수정됨 · 새로고침 후 다시 저장' : '공유 실패') + ')');
@@ -2406,6 +2462,7 @@
     try {
       if (!isAdmin()) return;
       lastRoleKey = 'A';
+      try { ensureOwnerEmp(); } catch (e) {}
       if (!mounted) { SC = loadState(); mount(); refreshSchedRulesTimes(); }
       else { refreshSchedRulesTimes(); renderAll(); checkCloudDraft(); }
     } catch (e) {}
@@ -2463,7 +2520,7 @@
     }
   };
 
-  window.__schedDebug = function () { return { cloudDraft: SC.cloudDraft ? { target: SC.cloudDraft.target, stage: SC.cloudDraft.stage, saved_at_kst: SC.cloudDraft.saved_at_kst } : null, draftBanner: !!(($('schedDraftBanner') || {}).classList && !$('schedDraftBanner').classList.contains('hidden')), stage: SC.stage, target: SC.target, mode: SC.mode, busy: SC.busy, plan: SC.plan, preview: SC.preview, pulled: SC.pulled, members: SC.members, membersAll: (SC.members || []).length, includedNames: buildMembers().map(function (m) { return m.name; }), builtMembers: buildMembers(), wanted: SC.wanted, lastPush: SC.lastPush, rules: SC.rules, rulesEditing: rulesEditing, rulesDraft: rulesDraft, backupKeep: BACKUP_KEEP, holidaysSource: holidaysJson ? 'holidays.json' : 'builtin', holidaysJsonCount: Object.keys(holidaysJson || {}).length, staff: loadStaff() }; };
+  window.__schedDebug = function () { return { cloudDraft: SC.cloudDraft ? { target: SC.cloudDraft.target, stage: SC.cloudDraft.stage, saved_at_kst: SC.cloudDraft.saved_at_kst } : null, draftBanner: !!(($('schedDraftBanner') || {}).classList && !$('schedDraftBanner').classList.contains('hidden')), stage: SC.stage, target: SC.target, mode: SC.mode, busy: SC.busy, plan: SC.plan, preview: SC.preview, pulled: SC.pulled, members: SC.members, membersAll: (SC.members || []).length, includedNames: buildMembers().map(function (m) { return m.name; }), builtMembers: buildMembers(), wanted: SC.wanted, lastPush: SC.lastPush, rules: SC.rules, rulesEditing: rulesEditing, rulesDraft: rulesDraft, backupKeep: BACKUP_KEEP, holidaysSource: holidaysJson ? 'holidays.json' : 'builtin', holidaysJsonCount: Object.keys(holidaysJson || {}).length, staff: loadStaff(), ownerEmp: ownerEmpNo(), friendlyErr: function (e) { return schedErr(e); } }; };
 
   /* 탭이 열려 있을 때만(관리자) 마운트 */
   function boot() {

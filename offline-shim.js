@@ -127,7 +127,7 @@
  *   · 정산표의 사원번호는 /users 의 이름↔사번 표를 window.rosterEmpDirectory 로 내려 준다.
  *
  *   1) 계정·권한을 Firebase `/users` 에 둔다. 가입(개인번호·이름·비밀번호) → 승인 → 로그인.
- *      · 최초 가입자(또는 이름이 최명재 인 첫 계정)가 대표 관리자(owner)가 된다.
+ *      · 최초 가입자(첫 계정)가 대표 관리자(owner)가 된다.
  *      · 지정 관리자는 대표 관리자가 승격하며, 관리자만 근무표를 고칠 수 있다.
  *      · 로그인 세션은 localStorage 에 남겨 앱을 껐다 켜도 유지된다.
  *   2) 근무표 공유 데이터(members·shifts·rules·ots·sharedPrefs)는 Firebase `/roster` 로 오간다.
@@ -144,7 +144,7 @@
 (function () {
   'use strict';
 
-  var APP_VERSION = '1.7.13-pwa-1';
+  var APP_VERSION = '1.7.14-pwa-1';
   var registerInFlight = {};   /* 가입 요청이 진행 중인 uid — 중복 클릭으로 두 번째 요청이 끼어들지 못하게 막는다(v1.6.6) */
   var CLOUD_BASE = 'https://snuh-ems-roster-default-rtdb.asia-southeast1.firebasedatabase.app';
   var PROJECT_ID = 'snuh-ems-roster';
@@ -1976,8 +1976,7 @@
         }
         return cloudRequest('GET', 'users').then(function (users) {
           var list = usersToArray(users);
-          var hasOwner = list.some(function (u) { return u.is_owner; });
-          var becomesOwner = list.length === 0 || (!hasOwner && normName(name) === '최명재');
+          var becomesOwner = list.length === 0;   /* v1.7.14 — 첫 계정(가입자 0명)만 대표 관리자 (이름 판정 제거 · L1) */
           var salt = randomHex(16);
           return hashPassword(pw, salt).then(function (hashed) {
             var rec = {
@@ -2723,8 +2722,8 @@
     box.style.marginBottom = '12px';
     box.innerHTML =
       '<div style="font-size:13px;font-weight:800;margin-bottom:4px;">👑 처음 설정 — 대표 관리자 계정</div>' +
-      '<div style="font-size:12px;color:var(--text-muted);line-height:1.5;margin-bottom:8px;">아직 등록된 계정이 없습니다. 대표 관리자(최명재) 계정을 먼저 만들면 팀원 승인과 근무표 수정 권한을 갖습니다.</div>' +
-      '<button class="btn btn-primary" id="rosterSetupBtn" style="width:100%;padding:10px;">👑 대표 관리자(최명재)로 첫 설정</button>';
+      '<div style="font-size:12px;color:var(--text-muted);line-height:1.5;margin-bottom:8px;">아직 등록된 계정이 없습니다. 대표 관리자 계정을 먼저 만들면 팀원 승인과 근무표 수정 권한을 갖습니다.</div>' +
+      '<button class="btn btn-primary" id="rosterSetupBtn" style="width:100%;padding:10px;">👑 대표 관리자로 첫 설정</button>';
     tabs.parentNode.insertBefore(box, tabs);
     var btn = document.getElementById('rosterSetupBtn');
     if (btn) {
@@ -2733,7 +2732,7 @@
           var regTab = document.getElementById('authTabReg');
           if (regTab) regTab.click();
           var nameInput = document.getElementById('regName');
-          if (nameInput) nameInput.value = '최명재';
+          if (nameInput) nameInput.value = '';
           var empInput = document.getElementById('regEmpNo');
           if (empInput && empInput.focus) empInput.focus();
           if (typeof window.showAuthMsg === 'function') {

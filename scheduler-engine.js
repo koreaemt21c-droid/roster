@@ -846,11 +846,13 @@
     return { tag: tag, allowDrop: allowDrop, isDraft: isDraft, isFinal: isFinal };
   }
   function roleOf(m) {
-    var nm = normName(m.name);
+    /* v1.7.14 — 이름 하드코딩 제거: 구역(총괄) + 대표 관리자(owner) 메타 기준.
+       · 총괄 + 대표 관리자(owner) → chief (평일 9 · 주말/공휴일 OFF 기본 · 대타 D/E · ☑ N 가능 시 N 지원만 예외)
+       · 총괄(대표 아님) → dayevening (D·E·11) · 술기 → fixed9 · 그 외(3교대 등) → zone
+       (대표 관리자가 3교대로 옮겨지면 zone 규칙을 그대로 따른다) */
     var z = m.zone;
-    if (nm === '최명재') return 'chief';
     if (z === '술기') return 'fixed9';
-    if (z === '총괄') return 'dayevening';
+    if (z === '총괄') return (m.owner === true || m.isOwner === true) ? 'chief' : 'dayevening';
     return 'zone';
   }
   function seniorKey(m) {
@@ -1058,6 +1060,125 @@
       }
     }
     return out;
+  }
+  /* v1.7.14 — N 먼저 배정(나이트는 무조건 배정): helper N 사전 배정 계획을 buildCtx 에서 만든다 */
+  function buildHelperNightPlan(c) {
+    var zoneDays = {};   /* z -> { di: helperId } */
+    var byHelper = {};   /* helperId -> { di: zone } */
+    var list = [];       /* { helperId, di, zone, fromCode } */
+    ZONES_MAIN.forEach(function (z) { zoneDays[z] = {}; });
+    var empty = { zoneDays: zoneDays, byHelper: byHelper, list: list };
+    if (!c.n_helpers || !c.n_helpers.length) return empty;
+    var nMaxRun = (c.rules && c.rules.nMax) ? (parseInt(c.rules.nMax, 10) || 3) : 3;
+    var capN = (c.rules && c.rules.nMaxMonth !== undefined) ? parseInt(c.rules.nMaxMonth, 10) : 8;
+    if (!(capN > 0)) return empty;
+    var targets = {}, needTotal = 0;
+    ['A구역', 'B구역'].forEach(function (z) {
+      var mems = c.zones[z] || [];
+      if (!mems.length) return;
+      var elig = 0;
+      for (var i = 0; i < mems.length; i++) if (mems[i].canNight !== false) elig++;
+      var need = Math.max(0, c.N - elig * capN);
+      if (need > 0) { targets[z] = need; needTotal += need; }
+    });
+    if (!needTotal) return empty;
+    var hgrid = {}, hCount = {}, hBase = {};
+    c.n_helpers.forEach(function (h) {
+      var fixed = memberFixed(c, h);
+      hBase[h.id] = fixed.slice();
+      hgrid[h.id] = fixed.slice();
+      hCount[h.id] = 0;
+      byHelper[h.id] = {};
+    });
+    var filled = {};
+    Object.keys(targets).forEach(function (z) { filled[z] = 0; });
+    function blockOk(h, st, len, z) {
+      if (hCount[h.id] + len > capN) return false;
+      for (var k = st; k < st + len; k++) {
+        var ds = c.dates[k].date;
+        if (c.leave[h.id][k]) return false;
+        if (hgrid[h.id][k] === 'N') return false;
+        if (c.etc[h.id][k] && (c.blocked[h.id][k] & 4)) return false;
+        /* M4 — 대표 대타(choiCommitDates) 지정일·연계일은 절대 덮어쓰지 않는다 */
+        if (c.choi_ov && c.choi_ov[h.id + '|' + ds] !== undefined) return false;
+        if (zoneDays[z][k] !== undefined) return false;
+      }
+      var trial = hgrid[h.id].slice();
+      for (var k2 = st; k2 < st + len; k2++) trial[k2] = 'N';
+      if (quickMemberHard(c, h, trial).length) return false;
+      var prevC = st === 0 ? c.boundary[h.id].lastCode : hgrid[h.id][st - 1];
+      if (prevC && isWork(prevC) && prevC !== 'N') { var rm = restMinutes(c, prevC, 'N'); if (rm !== null && rm < 660) return false; }
+      var nextC = st + len < c.N ? hgrid[h.id][st + len] : null;
+      if (nextC && nextC !== 'N' && isWork(nextC)) { var rm2 = restMinutes(c, 'N', nextC); if (rm2 !== null && rm2 < 660) return false; }
+      return true;
+    }
+    function addBlock(h, st, len, z) {
+      for (var k = st; k < st + len; k++) {
+        list.push({ helperId: h.id, di: k, zone: z, fromCode: hBase[h.id][k] });
+        hgrid[h.id][k] = 'N';
+        zoneDays[z][k] = h.id;
+        byHelper[h.id][k] = z;
+      }
+      hCount[h.id] += len; filled[z] += len;
+    }
+    function tryAddOne(z) {
+      if (filled[z] >= targets[z]) return false;
+      for (var hi = 0; hi < c.n_helpers.length; hi++) {
+        var h = c.n_helpers[hi];
+        if (hCount[h.id] >= capN) continue;
+        var maxLen = Math.min(nMaxRun, capN - hCount[h.id], targets[z] - filled[z]);
+        for (var len = maxLen; len >= 1; len--) {
+          for (var st = 0; st + len <= c.N; st++) {
+            if (!blockOk(h, st, len, z)) continue;
+            addBlock(h, st, len, z);
+            return true;
+          }
+        }
+      }
+      return false;
+    }
+    var guard = 0;
+    while (guard < 64) {
+      guard++;
+      var added = false;
+      for (var zi = 0; zi < ZONES_MAIN.length; zi++) {
+        var z = ZONES_MAIN[zi];
+        if (targets[z] === undefined || filled[z] >= targets[z]) continue;
+        if (tryAddOne(z)) added = true;
+      }
+      if (!added) break;
+    }
+    return { zoneDays: zoneDays, byHelper: byHelper, list: list };
+  }
+  /* v1.7.14 — helper N 사전 계획을 고정 행(비구역) 격자에 반영 · support 항목 생성 */
+  function applyHelperPlanToGrid(c, grid) {
+    var hp = c.helper_plan;
+    if (!hp || !hp.list || !hp.list.length) return;
+    for (var i = 0; i < hp.list.length; i++) {
+      var it = hp.list[i];
+      if (grid[it.helperId] && !c.leave[it.helperId][it.di]) grid[it.helperId][it.di] = 'N';
+    }
+  }
+  function helperPlanSupport(c, grid, support) {
+    var hp = c.helper_plan;
+    if (!hp || !hp.list || !hp.list.length) return support;
+    if (!support || typeof support !== 'object') support = {};
+    var mmap = {};
+    c.members.forEach(function (m) { mmap[m.id] = m; });
+    for (var i = 0; i < hp.list.length; i++) {
+      var it = hp.list[i];
+      var h = mmap[it.helperId];
+      if (!h) continue;
+      var ddate = c.dates[it.di].date, key = h.id + '|' + ddate;
+      if (support[key]) continue;
+      if (!grid[h.id] || grid[h.id][it.di] !== 'N') continue;
+      var basis = '☑ N 가능 체크(' + h.zone + ')';
+      support[key] = { key: key, memberId: h.id, name: h.name, fromZone: h.zone, fromCode: it.fromCode || '', toZone: it.zone, toShift: 'N',
+        zone: it.zone, date: ddate, wd: c.dates[it.di].wd, hireDate: h.hireDate || '', basis: basis, source: 'nightsupport',
+        message: 'N 지원: ' + h.zone + (it.fromCode ? ' ' + it.fromCode : '') + ' → ' + it.zone + ' N 결원 커버 · ' + h.name + ' (' + basis + ')',
+        tip: 'N 지원: ' + h.zone + (it.fromCode ? ' ' + it.fromCode : '') + ' → ' + it.zone + ' ' + c.dates[it.di].wd + ' N 결원 커버 · ' + h.name + ' (' + basis + ')' };
+    }
+    return support;
   }
   function choiStreakViolation(c, chief, commits, extra) {
     var mid = chief.id;
@@ -1434,6 +1555,7 @@
         empNo: String(mm.empNo || '').trim(),
         hireDate: String(mm.hireDate || '').trim(),
         rank: String(mm.rank || '').trim(),
+        owner: (mm.owner === true || mm.isOwner === true),   /* v1.7.14 — 대표 관리자(owner) 메타 (이름 대신 roleOf 판정) */
         sonaOk: !!mm.sonaOk,
         aOk: !!mm.aOk,   /* v1.7.7 — A구역 가능 체크값 */
         memo: String(mm.memo || '').trim(),
@@ -1554,6 +1676,10 @@
     c.choi_commit_by_di = {};
     c.choi_commits.forEach(function (x) { c.choi_commit_by_di[x.di] = x; });
     c.choi_ov = choiOverrideMap(c, c.choi_commits);
+    /* v1.7.14 — 나이트는 무조건 배정(N 먼저): 정규 N 가능 인원이 월 상한 안에서 못 채우는 구역(A·B만)의 부족분을
+       체크된 helper(총괄·술기·chief ☑ N 가능)가 미리 N 블록으로 가져가는 계획 (C구역 소아 절대 제외) */
+    c.helper_plan = buildHelperNightPlan(c);
+    c.helper_zone_days = c.helper_plan.zoneDays;
     return c;
   }
 
@@ -1564,6 +1690,9 @@
   var W_N_SOLO = 2500.0;
   var W_N_SOLO_END = 0.0;
   var W_N_DEV = 500.0;
+  var W_N_FORCED_DEV = 4000.0;   /* v1.7.14 — 강제 초과 구역: 초과 N 균등 분산 벌점 */
+  var W_N_MANDATORY = 12.0 * H;  /* v1.7.14 — 나이트는 무조건 배정: 빈 N 하루 벌점 강화(6H→12H) */
+  var W_RULE = 8.0 * H;         /* v1.7.14 — N 연속·최대연속·N다음날·N뒤휴식 규칙 위반 벌점 — N 채우려고 규칙을 깨지 않게 */
   var W_DEN_BAL = 60.0;
   var W_DE_DEV = 6.0;
   var W_X_DEV = 8.0;
@@ -1629,7 +1758,12 @@
       }
     }
     self.T = self.targets.reduce(function (a, b2) { return a + b2; }, 0);
-    self.demand = 3 * self.D;
+    /* v1.7.14 — N 먼저 배정: helper 사전 계획이 N 을 가져간 날 */
+    self.helper_days = {};
+    self.helperCount = 0;
+    var hzd = (c.helper_plan && c.helper_plan.zoneDays && c.helper_plan.zoneDays[zone]) || {};
+    for (var hd = 0; hd < self.D; hd++) if (hzd[hd] !== undefined) { self.helper_days[hd] = 1; self.helperCount++; }
+    self.demand = 3 * self.D - self.helperCount;
     self.shortage = Math.max(0, self.demand - self.T);
     self.k11 = Math.max(0, self.T - self.demand);
     var pri = (c.rules.dayPriority && c.rules.dayPriority.length) ? c.rules.dayPriority.slice() : ['월', '화', '수', '목', '금'];
@@ -1660,21 +1794,28 @@
     self.chief_covers = {};
     var ccs = c.choi_commits || [];
     for (var ci = 0; ci < ccs.length; ci++) if (ccs[ci].zone === zone) self.chief_covers[ccs[ci].di + '|' + ccs[ci].code] = 1;
-    var needDay = 3, dayOk = true;
+    var dayOk = true;
     for (var d5 = 0; d5 < self.D; d5++) {
+      var needDay = self.helper_days[d5] ? 2 : 3;
       var needD = needDay - (self.chief_covers[d5 + '|D'] ? 1 : 0) - (self.chief_covers[d5 + '|E'] ? 1 : 0);
       var avail = 0;
       for (var mj = 0; mj < self.n; mj++) if (!self.locked[mj][d5]) avail++;
-      if (avail < needD) { dayOk = false; break; }
+      /* v1.7.14 — 하루에 2명만 가용해도 D·N 배정 + E 공석 분할 커버가 가능하므로 그 경우는 feasible 로 본다 (경계 N·휴가 겹침으로 3/1 등에서 약검색에 갇히지 않게) */
+      if (avail < needD && !(avail >= 2 && avail >= needD - 1)) { dayOk = false; break; }
     }
     self.feasible_guess = (self.T >= self.demand) && dayOk;
-    /* v1.7.13 — N 가능 해제(canNight === false) 팀원은 N 목표 0 · N 하한 0 — 남은 N 가능 인원이 D 를 나눠 가진다 */
-    self.nOff = mems.map(function (m0) { return m0.canNight === false; });
+    /* v1.7.13 — N 가능 해제(canNight === false) 팀원은 N 목표 0 · N 하한 0 — 남은 N 가능 인원이 D 를 나눠 가진다
+       v1.7.14 — 나이트는 무조건 배정(N 먼저): 정규 N 가능 인원이 월 상한(nMaxMonth) 안에서 한 달 N 일수를 다 못 채우면
+         (nElig × nMaxMonth < 필요 일수) nForced — 월 상한을 넘겨서라도 매일 N 을 채우고 '가장 균등하게' 분산한다(hard = 균등 이탈만). */
+    self.nOff = mems.map(function (m0, i0) { return m0.canNight === false || inelFlags[i0] === true; });
     var nElig = self.nOff.filter(function (x) { return !x; }).length;
-    self.meanN = nElig ? self.D / nElig : 0;
+    var reqN = Math.max(0, self.D - self.helperCount);
+    var capN = parseFloat(c.rules.nMaxMonth !== undefined ? c.rules.nMaxMonth : 8);
+    self.nForced = nElig > 0 && (nElig * capN < reqN);
+    self.meanN = nElig ? reqN / nElig : 0;
     self.n_targets = mems.map(function (m0, i0) { return self.nOff[i0] ? 0 : self.meanN; });
     var pv = mems.map(function (m2) { return (c.prevN && c.prevN[m2.id] !== undefined) ? c.prevN[m2.id] : null; });
-    if (pv.some(function (v) { return v !== null; })) {
+    if (pv.some(function (v) { return v !== null; }) && nElig > 0) {
       var eligPv = [];
       for (var pi0 = 0; pi0 < pv.length; pi0++) if (!self.nOff[pi0] && pv[pi0] !== null) eligPv.push(pv[pi0]);
       var zmean = eligPv.length ? eligPv.reduce(function (a, b3) { return a + b3; }, 0) / eligPv.length : 0.0;
@@ -1682,14 +1823,15 @@
       var rsum = 0, rcnt = 0;
       for (var ri0 = 0; ri0 < raw.length; ri0++) if (!self.nOff[ri0]) { rsum += raw[ri0]; rcnt++; }
       var shift = self.meanN - (rcnt ? rsum / rcnt : 0.0);
-      var cap = parseFloat(c.rules.nMaxMonth !== undefined ? c.rules.nMaxMonth : 8);
-      self.n_targets = raw.map(function (x, i2) { if (self.nOff[i2]) return 0; return Math.max(1.0, Math.min(cap, x + shift)); });
+      var capHiN = self.nForced ? (self.meanN + 0.75) : capN;
+      var loN = self.nForced ? Math.max(0, Math.floor(self.meanN) - 0.5) : 1.0;
+      self.n_targets = raw.map(function (x, i2) { if (self.nOff[i2]) return 0; return Math.max(loN, Math.min(capHiN, x + shift)); });
     }
     self.meanDE = self.meanN;
-    var nFloorBase = self.meanN >= 1 ? Math.max(0, Math.round(self.meanN) - 1) : 0;
+    var nFloorBase = self.nForced ? Math.floor(self.meanN) : (self.meanN >= 1 ? Math.max(0, Math.round(self.meanN) - 1) : 0);
     self.n_floor = nFloorBase;
     self.n_floors = self.nOff.map(function (off) { return off ? 0 : nFloorBase; });
-    self.n_ceil = Math.max(1, Math.round(self.meanN) + 1);
+    self.n_ceil = self.nForced ? Math.ceil(self.meanN) : Math.max(1, Math.round(self.meanN) + 1);
     self.chief_ok_days = {};
     if ((zone === 'A구역' || zone === 'B구역') && c.chief) {
       for (var d6 = 0; d6 < self.D; d6++) {
@@ -1741,21 +1883,21 @@
       var ch = g[d];
       if (ch === 'N') {
         run++;
-        if (d === 0 && prev === 'N') cost += H;
+        if (d === 0 && prev === 'N') cost += W_RULE;
         post_n = 2;
         cntN++; workcnt++; streak++;
-        if (streak > maxStreak) cost += H;
+        if (streak > maxStreak) cost += W_RULE;
         if (is_hol[d]) holwork++;
         wk[week_of[d]]++;
-        if (blocked[d] & 4) cost += H;
+        if (blocked[d] & 4) cost += W_RULE;
       } else if (ch === 'D' || ch === 'E' || ch === 'X') {
         if (run) {
-          if (run > nMax) cost += H * (run - nMax);
+          if (run > nMax) cost += W_RULE * (run - nMax);
           else if (run < nMin && !carry_run) singleN++;
           run = 0; carry_run = false;
         }
-        if (prev === 'N') cost += H;
-        if (post_n > 0) { cost += H; post_n = 0; }
+        if (prev === 'N') cost += W_RULE;
+        if (post_n > 0) { cost += W_RULE; post_n = 0; }
         if (ch === 'D') {
           cntD++;
           if (prev === 'E' || prev === 'X') cost += H;
@@ -1769,29 +1911,32 @@
           if (blocked[d] & 8) cost += H;
         }
         workcnt++; streak++;
-        if (streak > maxStreak) cost += H;
+        if (streak > maxStreak) cost += W_RULE;
         if (is_hol[d]) holwork++;
         wk[week_of[d]]++;
       } else {
         if (run) {
-          if (run > nMax) cost += H * (run - nMax);
+          if (run > nMax) cost += W_RULE * (run - nMax);
           else if (run < nMin && !carry_run) singleN++;
           run = 0; carry_run = false;
         }
-        if (streakCounts(ch)) { streak++; if (streak > maxStreak) cost += H; }
+        if (streakCounts(ch)) { streak++; if (streak > maxStreak) cost += W_RULE; }
         else streak = 0;
         if (post_n > 0) post_n--;
       }
       prev = ch;
     }
     if (run) {
-      if (run > nMax) cost += H * (run - nMax);
+      if (run > nMax) cost += W_RULE * (run - nMax);
       else if (run < nMin && !carry_run) cost += W_N_SOLO_END;
     }
     cost += W_N_SOLO * singleN;
     cost += wt * Math.abs(workcnt - tgt);
     var maxN = this.rules.nMaxMonth !== undefined ? this.rules.nMaxMonth : 8;
-    if (cntN > maxN) cost += H * (cntN - maxN);
+    if (this.nForced) {
+      /* v1.7.14 — 강제 초과 구역: 월 상한 대신 '가장 균등한 분산'(meanN 목표 이탈)에 큰 벌점 */
+      cost += W_N_FORCED_DEV * Math.abs(cntN - this.n_targets[mi]);
+    } else if (cntN > maxN) cost += H * (cntN - maxN);
     var mde = (this.nOff && this.nOff[mi]) ? (tgt / 2) : this.meanDE;
     cost += W_N_DEV * Math.abs(cntN - this.n_targets[mi]) + W_DE_DEV * (Math.abs(cntD - mde) + Math.abs(cntE - mde));
     var nfl = this.n_floors ? this.n_floors[mi] : this.n_floor;
@@ -1840,7 +1985,9 @@
         else cost += H_E_MISSING;
       } else cost += H * (ce - 1);
     }
-    if (cn !== 1) cost += (cn < 1 ? W_DN_MISSING : H) * Math.abs(cn - 1);
+    if (this.helper_days && this.helper_days[d]) {   /* v1.7.14 — helper 가 N 을 가져간 날: 구역원 N 은 중복 금지 */
+      if (cn > 0) cost += W_N_MANDATORY * cn;
+    } else if (cn !== 1) cost += W_N_MANDATORY * Math.abs(cn - 1);
     if (cx > 1) cost += W_X_DUP * (cx - 1);
     if (cx) cost += this.x_rank_cost[d] * cx;
     return cost;
@@ -1885,6 +2032,7 @@
           if (ch === 'D' && (bm[d2] & 1)) grid[mi2][d2] = 'O';
           else if (ch === 'E' && (bm[d2] & 2)) grid[mi2][d2] = 'O';
           else if (ch === 'N' && (bm[d2] & 4)) grid[mi2][d2] = 'O';
+          else if (ch === 'N' && self.helper_days && self.helper_days[d2]) grid[mi2][d2] = 'O';   /* v1.7.14 — helper N 날은 구역원 N 금지 */
         }
       }
       var pc = this.prev_code[mi2];
@@ -1944,6 +2092,7 @@
         for (var ni = 0; ni < needs.length; ni++) {
           var need = needs[ni][0], bbit = needs[ni][1];
           if (this.chief_covers[d6 + '|' + need]) continue;
+          if (need === 'N' && this.helper_days && this.helper_days[d6]) continue;   /* v1.7.14 — helper 가 N 커버 */
           var have = 0;
           for (var mj2 = 0; mj2 < n; mj2++) if (grid[mj2][d6] === need) have++;
           if (have >= 1) continue;
@@ -2026,9 +2175,10 @@
           if (!relaxed && total < best_total) { best_total = total; best_grid = grid.map(function (r2) { return r2.slice(); }); }
         } else grid[mi2][d2] = old;
       } else if (r < 0.85) {
+        if (n < 2) continue;   /* v1.7.14 — 구역 인원 0~1명이면 다른 행과의 스왑 비활성(undefined 참조 TypeError 방지 · H2) */
         var d3 = rnd.randrange(D);
         var m1i = rnd.randrange(n);
-        var m2i = n > 1 ? rnd.randrange(n - 1) : 0;
+        var m2i = rnd.randrange(n - 1);
         if (m2i >= m1i) m2i++;
         if (m1i === m2i || locked[m1i][d3] || locked[m2i][d3]) continue;
         var c1 = grid[m1i][d3], c2 = grid[m2i][d3];
@@ -2081,17 +2231,17 @@
         var ch = seq[d];
         if (ch === 'N') {
           run++;
-          if (prev === 'N' && d === 0) cnt++;
+          if (prev === 'N' && d === 0) cnt += 12;
           post_n = 2;
           streak++;
-          if (streak > this.maxStreak) cnt++;
+          if (streak > this.maxStreak) cnt += 12;
           work++;
-          if (this.blocked_m[mi][d] & 4) cnt++;
+          if (this.blocked_m[mi][d] & 4) cnt += 12;
         } else if (ch === 'D' || ch === 'E' || ch === 'X') {
-          if (run > this.nMax) cnt += run - this.nMax;
+          if (run > this.nMax) cnt += (run - this.nMax) * 12;
           run = 0;
-          if (prev === 'N') cnt++;
-          else if (post_n > 0) cnt++;
+          if (prev === 'N') cnt += 12;
+          else if (post_n > 0) cnt += 12;
           post_n = 0;
           if (ch === 'D' && (prev === 'E' || prev === 'X')) cnt++;
           if (ch === 'X' && prev === 'E') cnt++;
@@ -2099,23 +2249,28 @@
           if (ch === 'E' && (this.blocked_m[mi][d] & 2)) cnt++;
           if (ch === 'X' && (this.blocked_m[mi][d] & 8)) cnt++;
           streak++;
-          if (streak > this.maxStreak) cnt++;
+          if (streak > this.maxStreak) cnt += 12;
           work++;
         } else {
-          if (run > this.nMax) cnt += run - this.nMax;
+          if (run > this.nMax) cnt += (run - this.nMax) * 12;
           run = 0;
-          if (streakCounts(ch)) { streak++; if (streak > this.maxStreak) cnt++; }
+          if (streakCounts(ch)) { streak++; if (streak > this.maxStreak) cnt += 12; }
           else streak = 0;
           if (post_n > 0) post_n--;
         }
         prev = ch;
       }
-      if (run > this.nMax) cnt += run - this.nMax;
+      if (run > this.nMax) cnt += (run - this.nMax) * 12;
       cnt += Math.abs(work - this.targets[mi]);
       var ncnt = 0;
       for (var q = 0; q < seq.length; q++) if (seq[q] === 'N') ncnt++;
       var maxN = this.rules.nMaxMonth !== undefined ? this.rules.nMaxMonth : 8;
-      if (ncnt > maxN) cnt += ncnt - maxN;
+      if (this.nForced && !this.nOff[mi]) {
+        /* v1.7.14 — 강제 초과 구역: floor(meanN)~ceil(meanN) 밖으로 벗어난 만큼 위반(초과 N 균등 분산 강제) */
+        var loN = Math.floor(this.meanN), hiN = Math.ceil(this.meanN);
+        if (ncnt > hiN) cnt += ncnt - hiN;
+        if (ncnt < loN) cnt += loN - ncnt;
+      } else if (ncnt > maxN) cnt += ncnt - maxN;
     }
     for (var d2 = 0; d2 < this.D; d2++) {
       var cd = 0, ce = 0, cn = 0;
@@ -2124,7 +2279,8 @@
         if (ch2 === 'D') cd++; else if (ch2 === 'E') ce++; else if (ch2 === 'N') cn++;
       }
       if (cd < 1 && !this.chief_covers[d2 + '|D']) cnt++;
-      if (cn < 1) cnt++;
+      if (this.helper_days && this.helper_days[d2]) { if (cn > 0) cnt += cn; }
+      else if (cn < 1) cnt++;
     }
     return cnt;
   };
@@ -2189,6 +2345,7 @@
       for (var ki = 0; ki < kinds.length; ki++) {
         var k = kinds[ki];
         if (this.chief_covers[d1 + '|' + k]) continue;
+        if (k === 'N' && this.helper_days && this.helper_days[d1]) continue;   /* v1.7.14 — helper N 커버 */
         var cnt = 0;
         for (var mi2 = 0; mi2 < n; mi2++) if (grid[mi2][d1] === k) cnt++;
         if (cnt >= 1) continue;
@@ -2396,6 +2553,7 @@
     var idx = ZONES_MAIN.indexOf(zone);
     var full = {};
     c.members.forEach(function (m) { if (m.role !== 'zone') full[m.id] = memberFixed(c, m); });
+    applyHelperPlanToGrid(c, full);   /* v1.7.14 — helper N 사전 계획 */
     var pg = (prevGrid && typeof prevGrid === 'object') ? prevGrid : {};
     for (var zi = 0; zi < ZONES_MAIN.length; zi++) {
       var z = ZONES_MAIN[zi];
@@ -2433,7 +2591,8 @@
     var zv = zoneView(c, zone, gridPart, prevGrid);
     var v = zv.v, full = zv.full;
     var sup = applyZone11Support(c, full, zone);
-    applyNightSupport(v, full, sup);   /* v1.7.13 — 구역 N 이 빈 날, ☑ N 가능 체크된 총괄·술기·chief 를 N 지원 후보로 */
+    helperPlanSupport(c, full, sup);   /* v1.7.14 — helper 사전 계획 support 기록 */
+    applyNightSupport(v, full, sup);   /* v1.7.14 — 남은 빈 N 날만 helper 블록(중복 금지 · 모든 날 기록) */
     var res = validateGrid(v, full, overrides, (sup && Object.keys(sup).length) ? sup : null);
     (c.zones[zone] || []).forEach(function (m) {
       if (full[m.id] && Array.isArray(gridPart[m.id])) gridPart[m.id] = full[m.id].slice();
@@ -2455,6 +2614,7 @@
     var mems = c.zones[zone];
     var grid = {};
     c.members.forEach(function (m) { if (m.role !== 'zone') grid[m.id] = memberFixed(c, m); });
+    applyHelperPlanToGrid(c, grid);   /* v1.7.14 — helper N 사전 계획 */
     var need = 3 * c.N;
     if (!mems || !mems.length) return { grid: grid, info: null };
     var zs = new ZoneSolver(c, zone, mems);
@@ -2490,6 +2650,7 @@
   function solveAll(c, seed, iters, deadline) {
     var grid = {}, solverInfo = {};
     c.members.forEach(function (m) { if (m.role !== 'zone') grid[m.id] = memberFixed(c, m); });
+    applyHelperPlanToGrid(c, grid);   /* v1.7.14 — helper N 사전 계획 */
     for (var zi = 0; zi < ZONES_MAIN.length; zi++) {
       var z = ZONES_MAIN[zi];
       var mems = c.zones[z] || [];
@@ -2578,7 +2739,8 @@
       var sa = solveAll(c, seed, iters, deadline);
       grid = sa.grid; solverInfo = sa.solverInfo;
       var support = applyCross11Support(c, grid);
-      applyNightSupport(c, grid, support);   /* v1.7.13 — ☑ N 가능 체크된 총괄·술기·chief 의 N 지원 */
+      helperPlanSupport(c, grid, support);   /* v1.7.14 — helper 사전 계획 support 기록 */
+      applyNightSupport(c, grid, support);   /* v1.7.14 — 남은 빈 N 날만 helper 블록(중복 금지 · 모든 날 기록) */
       res = validateGrid(c, grid, c.choi_ov || null, support);
       var unres = unresolvedShortages(res.validation);
       if (!unres.length) break;
@@ -2623,6 +2785,7 @@
       var rows0 = mems.map(function () { return new Array(c.N).fill('O'); });
       var grid0 = {};
       c.members.forEach(function (m) { if (m.role !== 'zone') grid0[m.id] = memberFixed(c, m); });
+      applyHelperPlanToGrid(c, grid0);   /* v1.7.14 — helper N 사전 계획 */
       mems.forEach(function (m) { grid0[m.id] = new Array(c.N).fill('OFF'); });
       var info0 = { k11: 0, slots11: [], shortage: 3 * c.N, targets: zs.targets, notes: zs.notes };
       return { resolved: true, grid: grid0, info: info0, attempts_done: 3, last_rows: rows0, cut: false };
@@ -2649,6 +2812,7 @@
     zs.grid = lastRows;
     var grid = {};
     c.members.forEach(function (m) { if (m.role !== 'zone') grid[m.id] = memberFixed(c, m); });
+    applyHelperPlanToGrid(c, grid);   /* v1.7.14 — helper N 사전 계획 */
     mems.forEach(function (m, mi) { grid[m.id] = lastRows[mi].map(outCode); });
     var info = { k11: zs.k11, shortage: zs.shortage, targets: zs.targets,
       slots11: c.dates.filter(function (dt, d) { return lastRows.some(function (row) { return row[d] === 'X'; }); }).map(function (dt) { return dt.date; }),
@@ -2659,6 +2823,7 @@
     var mems = c.zones[zone];
     var grid = {};
     c.members.forEach(function (m) { if (m.role !== 'zone') grid[m.id] = memberFixed(c, m); });
+    applyHelperPlanToGrid(c, grid);   /* v1.7.14 — helper N 사전 계획 */
     mems.forEach(function (m, mi) { grid[m.id] = rows[mi].map(outCode); });
     return grid;
   }
@@ -2929,8 +3094,10 @@
       });
     }
     if (c.choi_commits.length && c.chief) grid[c.chief.id] = chiefSchedule(c, c.chief);
+    applyHelperPlanToGrid(c, grid);   /* v1.7.14 — helper N 사전 계획(대타 지정일 제외) */
     var support = applyCross11Support(c, grid);
-    applyNightSupport(c, grid, support);   /* v1.7.13 — ☑ N 가능 체크된 총괄·술기·chief 의 N 지원 */
+    helperPlanSupport(c, grid, support);   /* v1.7.14 — helper 사전 계획 support 기록 */
+    applyNightSupport(c, grid, support);   /* v1.7.14 — 남은 빈 N 날만 helper 블록(중복 금지 · 모든 날 기록) */
     var ovMerged = {};
     Object.keys(c.choi_ov || {}).forEach(function (k) { ovMerged[k] = c.choi_ov[k]; });
     if (payload.overrides && typeof payload.overrides === 'object') Object.keys(payload.overrides).forEach(function (k) { ovMerged[k] = payload.overrides[k]; });
@@ -2956,44 +3123,54 @@
   function applyNightSupport(c, grid, support) {
     if (!support || typeof support !== 'object') support = {};
     if (!c.n_helpers || !c.n_helpers.length) return support;
-    function zoneHasN(z, d, date) {
+    function helperCoversZone(hid, di, z) {
+      var date = c.dates[di].date, key = hid + '|' + date;
+      var sp = support[key];
+      return !!(sp && sp.source === 'nightsupport' && sp.toShift === 'N' && sp.toZone === z && grid[hid] && grid[hid][di] === 'N');
+    }
+    function zoneHasN(z, di) {
+      /* v1.7.14 — 구역 자체 N + 구역원 support + '어느 helper 가 이 구역 N 으로 지원한 날' 까지 모두 '이미 채워짐' 으로 본다 */
+      var date = c.dates[di].date;
       var zm = c.zones[z] || [];
       for (var i = 0; i < zm.length; i++) {
         var zmid = zm[i].id;
-        if (grid[zmid][d] === 'N') return true;
+        if (grid[zmid] && grid[zmid][di] === 'N' && !c.leave[zmid][di]) return true;
         var zsp = support[zmid + '|' + date];
-        if (zsp && zsp.toShift === 'N') return true;
+        if (zsp && zsp.toShift === 'N' && grid[zmid] && grid[zmid][di] === 'N') return true;
       }
+      for (var hi = 0; hi < c.n_helpers.length; hi++) if (helperCoversZone(c.n_helpers[hi].id, di, z)) return true;
       return false;
     }
-    function addSup(h, z, d, oldCode) {
-      var ddate = c.dates[d].date, key = h.id + '|' + ddate;
+    function addSup(h, z, di, oldCode) {
+      var ddate = c.dates[di].date, key = h.id + '|' + ddate;
       if (support[key]) return;
       var basis = '☑ N 가능 체크(' + h.zone + ')';
       support[key] = { key: key, memberId: h.id, name: h.name, fromZone: h.zone, fromCode: oldCode || '', toZone: z, toShift: 'N',
-        zone: z, date: ddate, wd: c.dates[d].wd, hireDate: h.hireDate || '', basis: basis, source: 'nightsupport',
+        zone: z, date: ddate, wd: c.dates[di].wd, hireDate: h.hireDate || '', basis: basis, source: 'nightsupport',
         message: 'N 지원: ' + h.zone + (oldCode ? ' ' + oldCode : '') + ' → ' + z + ' N 결원 커버 · ' + h.name + ' (' + basis + ')',
-        tip: 'N 지원: ' + h.zone + (oldCode ? ' ' + oldCode : '') + ' → ' + z + ' ' + c.dates[d].wd + ' N 결원 커버 · ' + h.name + ' (' + basis + ')' };
+        tip: 'N 지원: ' + h.zone + (oldCode ? ' ' + oldCode : '') + ' → ' + z + ' ' + c.dates[di].wd + ' N 결원 커버 · ' + h.name + ' (' + basis + ')' };
     }
     var nMaxRun = (c.rules && c.rules.nMax) ? (parseInt(c.rules.nMax, 10) || 3) : 3;
     for (var d = 0; d < c.N; d++) {
-      var date = c.dates[d].date;
       for (var zi = 0; zi < ZONES_MAIN.length; zi++) {
         var z = ZONES_MAIN[zi];
         if (z === 'C구역') continue;   /* 총괄·술기·chief 는 C구역(소아) 절대 제외 */
         if (!(c.zones[z] || []).length) continue;
-        if (zoneHasN(z, d, date)) continue;
-        /* 1) 앞선 연속 N 지원으로 이미 N 이 된 helper 칸이 있으면 그 칸으로 이 구역 N 을 메운다 */
+        if (zoneHasN(z, d)) continue;
         var done = false;
+        /* 1) 이미 N 이 된 helper 칸(다른 구역 지원 없는 칸)이 있으면 그 칸을 이 구역 N 으로 기록 */
         for (var h0 = 0; h0 < c.n_helpers.length; h0++) {
           var hh = c.n_helpers[h0];
-          if (grid[hh.id][d] !== 'N') continue;
-          if (support[hh.id + '|' + date]) continue;   /* 다른 구역 지원에 이미 쓰인 칸 */
+          if (!grid[hh.id] || grid[hh.id][d] !== 'N') continue;
+          if (support[hh.id + '|' + c.dates[d].date]) continue;
+          if (c.leave[hh.id][d]) continue;
           addSup(hh, z, d, '');
           done = true; break;
         }
         if (done) continue;
-        /* 2) 새로 helper 한 명의 N 블록(1~nMax 연속 · d 를 포함)으로 메운다 */
+        /* 2) 새 helper N 블록(1~nMax 연속 · d 포함) — M1: 블록의 '모든 날 k' 에서 이 구역 N(다른 helper 포함) 여부를 검사해
+              이미 N 인 날이 하나라도 있으면 블록 기각 · 배정한 모든 날에 support 기록(구역 N 중복 0 · 기록 누락 0).
+              M4: 대표 대타(choiCommitDates) 지정일·연계일(choi_ov)은 절대 덮어쓰지 않는다. */
         for (var hi = 0; hi < c.n_helpers.length && !done; hi++) {
           var h = c.n_helpers[hi];
           for (var len = nMaxRun; len >= 1 && !done; len--) {
@@ -3001,10 +3178,13 @@
               if (st < 0 || st + len > c.N) continue;
               var okAll = true;
               for (var k = st; k < st + len; k++) {
+                var ds = c.dates[k].date;
+                if (zoneHasN(z, k)) { okAll = false; break; }
                 var ck = grid[h.id][k];
-                if (ck === 'N' || c.leave[h.id][k] || support[h.id + '|' + c.dates[k].date]) { okAll = false; break; }
+                if (ck === 'N' || c.leave[h.id][k] || support[h.id + '|' + ds]) { okAll = false; break; }
                 if (ck !== 'OFF' && !isWork(ck)) { okAll = false; break; }
                 if (c.etc[h.id][k] && (c.blocked[h.id][k] & 4)) { okAll = false; break; }
+                if (c.choi_ov && c.choi_ov[h.id + '|' + ds] !== undefined) { okAll = false; break; }
               }
               if (!okAll) continue;
               var trial = grid[h.id].slice();
@@ -3013,10 +3193,12 @@
               var prevC = st === 0 ? c.boundary[h.id].lastCode : grid[h.id][st - 1];
               if (prevC && isWork(prevC) && prevC !== 'N') { var rm = restMinutes(c, prevC, 'N'); if (rm !== null && rm < 660) continue; }
               var nextC = st + len < c.N ? grid[h.id][st + len] : null;
-              if (nextC && isWork(nextC) && nextC !== 'N') { var rm2 = restMinutes(c, 'N', nextC); if (rm2 !== null && rm2 < 660) continue; }
-              var oldAtD = grid[h.id][d];
-              for (var k3 = st; k3 < st + len; k3++) grid[h.id][k3] = 'N';
-              addSup(h, z, d, oldAtD);
+              if (nextC && nextC !== 'N' && isWork(nextC)) { var rm2 = restMinutes(c, 'N', nextC); if (rm2 !== null && rm2 < 660) continue; }
+              for (var k3 = st; k3 < st + len; k3++) {
+                var oldCode = grid[h.id][k3];
+                grid[h.id][k3] = 'N';
+                addSup(h, z, k3, oldCode);
+              }
               done = true;
             }
           }
@@ -3051,6 +3233,13 @@
       if (lv && ch !== lv) issues.push(['원티드미반영', d]);
       var e = c.etc[mid][d];
       if (e && isWork(ch) && (c.conflict(ch, e) || (c.blocked[mid][d] & (c.bit[ch] || 0)))) issues.push(['기타충돌', d]);
+    }
+    /* v1.7.14 — 대표 대타(choiCommitDates) 지정일·연계일과 격자가 다르면 하드 (M4 — N 지원 등이 대타를 덮어쓸 수 없게) */
+    if (c.choi_ov) {
+      for (var dCo = 0; dCo < N; dCo++) {
+        var coQ = c.choi_ov[mid + '|' + c.dates[dCo].date];
+        if (coQ !== undefined && canonCode(seq[dCo]) !== canonCode(coQ)) { issues.push(['대타불일치', dCo]); break; }
+      }
     }
     var prev = b.lastCode;
     var postN = prev === 'N' ? 2 : ((b.restAfterN || 0) > 0 ? Math.max(0, 2 - (b.restAfterN || 0)) : 0);
@@ -3242,6 +3431,21 @@
         }
       }
     })();
+    /* v1.7.14 — 나이트는 무조건 배정: 구역별 N 수용력(정규 N 가능 × nMaxMonth + helper 지원 N)이 한 달 N 일수보다
+       작으면 '강제 초과 구역' — 월 상한 초과는 경고로 표시하고(숨기지 않음), 정규 인원 초과분이 균등한도(ceil)를 넘는 편중만 하드로 본다. */
+    var maxNMonthAll = rules.nMaxMonth !== undefined ? rules.nMaxMonth : 8;
+    var nForcedZone = {}, nEligByZone = {}, nHelperByZone = {};
+    ZONES_MAIN.forEach(function (zf) {
+      var zmf = (c.zones[zf] || []).filter(function (m0z) { return m0z.role === 'zone' && m0z.canNight !== false && !(zf === 'C구역' && c.c_ok(m0z) === false); });
+      nEligByZone[zf] = zmf.length;
+      var hn = 0;
+      Object.keys(supportEff).forEach(function (kf) {
+        var spf = supportEff[kf];
+        if (spf && spf.source === 'nightsupport' && spf.toShift === 'N' && spf.toZone === zf) hn++;
+      });
+      nHelperByZone[zf] = hn;
+      nForcedZone[zf] = (zmf.length > 0) && (zmf.length * maxNMonthAll + hn < N);
+    });
     function dstr(i) { return dates[i].date; }
     function ws(i) { return md(dates[i].date) + ' ' + dates[i].wd; }
 
@@ -3314,7 +3518,23 @@
       }
       var ncnt = 0; for (var q = 0; q < N; q++) if (seq[q] === 'N') ncnt++;
       var maxNMonth = rules.nMaxMonth !== undefined ? rules.nMaxMonth : 8;
-      if (ncnt > maxNMonth) hard.push({ type: 'N월상한초과', memberId: mid, name: name, message: name + ' · 이번 달 N ' + ncnt + '개 (월 최대 ' + maxNMonth + '개 초과)' });
+      if (ncnt > maxNMonth) {
+        var zfM = (m.role === 'zone') ? m.zone : null;
+        var forcedM = !!(zfM && nForcedZone[zfM]);
+        if (forcedM) {
+          /* 월 상한 초과가 불가피(나이트 무조건 배정) — 경고로 숨기지 않고 표시. 초과 분산이 균등 한도(ceil)를 넘으면 하드 */
+          var eligM = nEligByZone[zfM] || 0, helpM = nHelperByZone[zfM] || 0;
+          var shareHi = eligM > 0 ? Math.ceil((N - helpM) / eligM) : maxNMonth;
+          if (ncnt > shareHi) {
+            hard.push({ type: 'N월상한초과', memberId: mid, name: name, message: name + ' · 이번 달 N ' + ncnt + '개 (월 최대 ' + maxNMonth + '개 초과 · 균등 상한 ' + shareHi + '개 초과)' });
+          } else {
+            warnings.push({ type: 'N월상한초과', memberId: mid, name: name, date: dstr(0),
+              message: name + ' · 이번 달 N ' + ncnt + '개 (월 최대 ' + maxNMonth + '개 초과) — 나이트 필수 배정으로 월 상한(' + maxNMonth + '개) 초과 발생 — 추가 N 가능/지원 체크 권장' });
+          }
+        } else {
+          hard.push({ type: 'N월상한초과', memberId: mid, name: name, message: name + ' · 이번 달 N ' + ncnt + '개 (월 최대 ' + maxNMonth + '개 초과)' });
+        }
+      }
       for (var d4 = 0; d4 < N; d4++) {
         var lv = c.leave[mid][d4];
         if (lv && seq[d4] !== lv) {
@@ -3329,6 +3549,14 @@
         if (e && isWork(seq[d4]) && c.conflict(seq[d4], e)) {
           var tinfo = e.timeText ? (' (' + e.timeText + ')') : ' (시간 미기재·종일 제외)';
           hard.push({ type: '기타충돌', memberId: mid, name: name, date: dstr(d4), message: name + ' · ' + ws(d4) + ' 기타' + tinfo + '와 ' + seq[d4] + ' 근무 시간 충돌' });
+        }
+        /* v1.7.14 — 대표 대타(choiCommitDates) 지정일·연계일과 격자 불일치 → 하드 (M4) */
+        if (c.choi_ov && c.choi_ov[mid + '|' + dstr(d4)] !== undefined) {
+          var choiExp = canonCode(c.choi_ov[mid + '|' + dstr(d4)]);
+          if (seq[d4] !== choiExp) {
+            hard.push({ type: '대타불일치', memberId: mid, name: name, date: dstr(d4),
+              message: name + ' · ' + ws(d4) + ' 대표 대타 지정(' + choiExp + ')인데 격자에 ' + seq[d4] + ' 배정' });
+          }
         }
       }
       var role = m.role;
@@ -3395,6 +3623,13 @@
         }
       }
     }
+    /* v1.7.14 — 강제 초과 구역 요약 경고(숨기지 않음) */
+    ZONES_MAIN.forEach(function (zf) {
+      if (!nForcedZone[zf]) return;
+      var helperN = (zf !== 'C구역') ? (c.n_helpers || []).length : 0;
+      warnings.push({ type: 'N월상한초과', zone: zf,
+        message: zf + ' · 나이트 필수 배정으로 월 상한(' + maxNMonthAll + '개) 초과 발생 — 추가 N 가능/지원 체크 권장 (N 가능 ' + nEligByZone[zf] + '명 · 한 달 N ' + N + '일' + (helperN ? ' · ☑ N 가능 helper ' + helperN + '명' : '') + ')' });
+    });
     if (Object.keys(supportEff).length) {
       var mmap = {}; members.forEach(function (m2) { mmap[m2.id] = m2; });
       Object.keys(supportEff).forEach(function (k3) {
@@ -3512,10 +3747,11 @@
           });
           cand.nOk = nOkL; cand.nExcluded = nNoL;
           if (!nOkL.length) {
+            var helperNote = (z3 === 'C구역') ? ' · C구역(소아)은 지원 제외' :
+              ((c.n_helpers && c.n_helpers.length) ? ' · ☑ N 가능 체크된 총괄·술기 인원도 투입 불가(휴식·연속근무 규칙)' : ' · 승인·명단 [상세]에서 ☑ N 가능을 체크해 주세요');
             warnings.push({ type: 'N가능인원부족', date: date, zone: z3,
               message: z3 + ' · ' + ws(dd) + ' N 가능 인원 부족 — 이 날 N 가능한 ' + z3 + ' 팀원이 없어요' +
-                (nNoL.length ? ' (☑ N 가능 해제: ' + nNoL.join(', ') + ')' : '') +
-                ((c.n_helpers && c.n_helpers.length) ? ' · ☑ N 가능 체크된 총괄·술기 인원도 투입 불가(휴식·연속근무 규칙)' : ' · 승인·명단 [상세]에서 ☑ N 가능을 체크해 주세요') });
+                (nNoL.length ? ' (☑ N 가능 해제: ' + nNoL.join(', ') + ')' : '') + helperNote });
           }
         }
         if ((kind3 === 'D' || kind3 === 'E') && z3 !== 'C구역') {
@@ -4027,6 +4263,7 @@
       dowOf: dowOf, roundN: roundN, nowSec: nowSec, makeRng: makeRng, cmpKey: cmpKey, ZONES_MAIN: ZONES_MAIN,
       applyCross11Support: applyCross11Support, applyZone11Support: applyZone11Support,
       applyNightSupport: applyNightSupport,
+      buildHelperNightPlan: buildHelperNightPlan, applyHelperPlanToGrid: applyHelperPlanToGrid, helperPlanSupport: helperPlanSupport,
       solveZoneRound: solveZoneRound, dropForZoneItems: dropForZoneItems, wantedDropCandidates: wantedDropCandidates,
       unresolvedShortages: unresolvedShortages, rulesDefaults: DEFAULT_RULES,
       readZipEntries: readZipEntries, readZipFile: readZipFile, parseSheetXml: parseSheetXml, parseSharedStrings: parseSharedStrings, xmlUnescape: xmlUnescape

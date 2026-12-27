@@ -1322,7 +1322,7 @@
           <ol id="pwResetSteps" style="margin:6px 0 0;padding-left:18px;line-height:1.6;">
             <li>위 <b>개인번호(사번)</b> 칸에 본인 사번을 입력해 주세요.</li>
             <li>아래 <b>요청 문구 복사</b> 버튼을 눌러 주세요.</li>
-            <li>복사한 문구를 <b>대표 관리자(최명재)에게 카카오톡</b>으로 보내 주세요.</li>
+            <li>복사한 문구를 <b>대표 관리자에게 카카오톡</b>으로 보내 주세요.</li>
             <li>초기화 완료 안내를 받으면 <b>[가입 신청]</b> 탭에서 <b>새 비밀번호로 다시 등록</b>하시면 됩니다.</li>
           </ol>
           <div id="pwResetKeepNote" style="margin-top:6px;font-size:12px;color:var(--text-muted);">비밀번호 초기화가 승인 되면 새로 가입해야 합니다.</div>
@@ -1747,7 +1747,7 @@
       <div id="settingsCopyright" class="copyright-notice" role="note">
         <div>© 2026 최명재. All rights reserved.</div>
         <div>본 앱의 화면 구성·계산 규칙·기능의 무단 복제 및 외부 배포를 금합니다. (서울대학교병원 응급의학과 응급구조사 내부 업무용)</div>
-        <div class="app-version-line">앱 버전 <span id="settingsAppVersion" class="app-version-label">v1.7.13</span></div>
+        <div class="app-version-line">앱 버전 <span id="settingsAppVersion" class="app-version-label">v1.7.14</span></div>
       </div>
     </section>
 
@@ -1911,7 +1911,7 @@
     <footer id="mainCopyright" class="copyright-notice" role="note">
       <div>© 2026 최명재. All rights reserved.</div>
       <div>본 앱의 화면 구성·계산 규칙·기능의 무단 복제 및 외부 배포를 금합니다. (서울대학교병원 응급의학과 응급구조사 내부 업무용)</div>
-      <div class="app-version-line">앱 버전 <span id="mainAppVersion" class="app-version-label">v1.7.13</span></div>
+      <div class="app-version-line">앱 버전 <span id="mainAppVersion" class="app-version-label">v1.7.14</span></div>
     </footer>
   </main>
 
@@ -6157,7 +6157,7 @@
         descEl.textContent = '✅ 지정 관리자로 승인되었습니다. 근무표 입력·수정·정산이 가능합니다.';
         formEl.classList.add('hidden');
       } else if (myAdminStatus === 'pending') {
-        descEl.textContent = '⏳ 관리자 권한 승인 대기 중입니다. 최고 관리자(최명재) 승인 후 입력할 수 있습니다.';
+        descEl.textContent = '⏳ 관리자 권한 승인 대기 중입니다. 대표 관리자 승인 후 입력할 수 있습니다.';
         formEl.classList.add('hidden');
       } else {
         descEl.textContent = '근무표 입력은 지정된 관리자만 할 수 있습니다. 관리자 권한이 필요하면 이름을 적고 신청해 주세요.';
@@ -7487,6 +7487,13 @@
   function applyRoleUi(d, hasSplashInit) {
     isAdmin = !!d.is_admin;
     isOwner = !!d.is_owner;
+    /* v1.7.14 — 대표 관리자(owner) 사번을 기억 — 자동 편성 roleOf 가 이름 대신 '총괄 + owner' 메타로 chief 를 판정한다(M5) */
+    try {
+      if (isOwner && d.user && d.user.emp_no) {
+        window.__rosterOwnerEmpNo = String(d.user.emp_no).replace(/\s+/g, '').toUpperCase();
+        localStorage.setItem('roster_owner_emp_v1', window.__rosterOwnerEmpNo);
+      }
+    } catch (e) {}
     sessionStorage.setItem('roster_is_admin', isAdmin ? '1' : '0');
     sessionStorage.setItem('roster_is_owner', isOwner ? '1' : '0');
     myAdminStatus = d.my_status || d.status || 'none';
@@ -7947,6 +7954,10 @@
       const res = await fetch('api/auth/users', { headers: authHeaders() });
       const d = await res.json();
       if (!res.ok || !d.ok) return;
+      try {
+        const owU = d.users.find(u => u && u.is_owner);
+        if (owU && owU.emp_no) { window.__rosterOwnerEmpNo = String(owU.emp_no).replace(/\s+/g, '').toUpperCase(); localStorage.setItem('roster_owner_emp_v1', window.__rosterOwnerEmpNo); }
+      } catch (e) {}
       const box = document.getElementById('userListBox');
       box.innerHTML = '';
       if (!d.users.length) {
@@ -8368,7 +8379,7 @@
   document.getElementById('copyPwResetReqBtn').addEventListener('click', () => {
     const text = updatePwResetPreview();
     copyTextWithFallback(text).then(() => {
-      showToast('요청 문구를 복사했어요. 대표 관리자(최명재)에게 붙여넣어 보내 주세요');
+      showToast('요청 문구를 복사했어요. 대표 관리자에게 붙여넣어 보내 주세요');
     }, () => {
       showToast('복사하지 못했어요. 미리보기 문구를 길게 눌러 직접 복사해 주세요');
     });
