@@ -1749,10 +1749,10 @@
       if (inelFlags[mi]) continue;
       var pc = self.prev_code[mi];
       if (pc === 'N') {
+        /* v1.7.15 — N→OFF→E 허용: 전달 말일 N 다음 날(0일)만 비근무 잠금 · 1일은 E 복귀 허용(D·11·N 직접은 비용·하드로 금지) */
         self.locked[mi][0] = true;
-        if (self.D > 1) self.locked[mi][1] = true;
       } else {
-        if (self.prev_rest_after[mi] === 1 && self.D > 0) self.locked[mi][0] = true;
+        /* v1.7.15 — N→OFF→E 허용: 전달 말일 OFF(restAfterN 1 · 그 전날 N) 뒤 0일 E 복귀 허용 → 0일 잠금 해제(D·11 은 비용·하드로 금지) */
         if (pc === 'E') { self.blocked_m[mi][0] |= 1; self.blocked_m[mi][0] |= 8; }
         if (pc === '11' || pc === 'X') self.blocked_m[mi][0] |= 1;
       }
@@ -1897,7 +1897,8 @@
           run = 0; carry_run = false;
         }
         if (prev === 'N') cost += W_RULE;
-        if (post_n > 0) { cost += W_RULE; post_n = 0; }
+        /* v1.7.15 — N→OFF→E 허용: post_n === 1 에서 E 복귀는 벌점 0 (N→E 다음 날 바로 · N→OFF→D/11 은 기존처럼 W_RULE) */
+        if (post_n > 0) { if (!(post_n === 1 && ch === 'E')) cost += W_RULE; post_n = 0; }
         if (ch === 'D') {
           cntD++;
           if (prev === 'E' || prev === 'X') cost += H;
@@ -2040,7 +2041,11 @@
         if (pc === 'N') grid[mi2][0] = 'O';
         else if (pc === 'E' && (grid[mi2][0] === 'D' || grid[mi2][0] === 'X')) grid[mi2][0] = 'O';
         else if (pc === 'X' && grid[mi2][0] === 'D') grid[mi2][0] = 'O';
+        /* v1.7.15 — 경계 post_n 1(전달 말일 OFF·그 전날 N) 뒤 0일은 E 만 허용 → 초기 D·X 를 O 로 */
+        else if (this.prev_rest_after[mi2] === 1 && (grid[mi2][0] === 'D' || grid[mi2][0] === 'X')) grid[mi2][0] = 'O';
       }
+      /* v1.7.15 — 전달 말일 N 뒤 1일(0일 OFF 후 post_n 1)도 E 만 허용 → 초기 D·X 를 O 로 */
+      if (pc === 'N' && D > 1 && (grid[mi2][1] === 'D' || grid[mi2][1] === 'X')) grid[mi2][1] = 'O';
       var ps = this.prev_streak[mi2];
       if (ps > 0) {
         var kk = 0;
@@ -2241,7 +2246,8 @@
           if (run > this.nMax) cnt += (run - this.nMax) * 12;
           run = 0;
           if (prev === 'N') cnt += 12;
-          else if (post_n > 0) cnt += 12;
+          /* v1.7.15 — N→OFF→E 허용: post_n === 1 에서 E 복귀는 하드 0 (D·X(11) 는 기존처럼 12) */
+          else if (post_n > 0 && !(post_n === 1 && ch === 'E')) cnt += 12;
           post_n = 0;
           if (ch === 'D' && (prev === 'E' || prev === 'X')) cnt++;
           if (ch === 'X' && prev === 'E') cnt++;
@@ -2315,7 +2321,8 @@
         if (run > this.nMax) for (var k = 0; k < nrunDays.length; k++) out.push(nrunDays[k]);
         run = 0; nrunDays = [];
         if (prev === 'N') out.push(d);
-        else if (post > 0) { out.push(d); if (d > 0) out.push(d - 1); }
+        /* v1.7.15 — N→OFF→E 허용: post === 1 에서 E 복귀는 이슈 아님 */
+        else if (post > 0 && !(post === 1 && ch === 'E')) { out.push(d); if (d > 0) out.push(d - 1); }
         post = 0;
         if ((ch === 'D' && (prev === 'E' || prev === 'X')) || (ch === 'X' && prev === 'E')) { out.push(d); if (d > 0) out.push(d - 1); }
         streak++;
@@ -3247,7 +3254,8 @@
       var ch1 = seq[d1];
       if (ch1 === 'N') postN = 2;
       else if (isWork(ch1)) {
-        if (postN > 0 && !(d1 > 0 && seq[d1 - 1] === 'N') && !(d1 === 0 && prev === 'N')) issues.push(['N뒤휴식부족', d1]);
+        /* v1.7.15 — N→OFF→E 허용: postN === 1 에서의 E 복귀는 통과 (D·11·9 등 다른 근무는 기존처럼 N뒤휴식부족) */
+        if (postN > 0 && !(d1 > 0 && seq[d1 - 1] === 'N') && !(d1 === 0 && prev === 'N') && !(postN === 1 && ch1 === 'E')) issues.push(['N뒤휴식부족', d1]);
         postN = 0;
       } else { if (postN > 0) postN--; }
     }
@@ -3461,11 +3469,12 @@
         var chn = seq[d];
         if (chn === 'N') { postN = 2; lastND = d; }
         else if (isWork(chn)) {
-          if (postN > 0 && !(d > 0 && seq[d - 1] === 'N') && !(d === 0 && prev === 'N')) {
+          /* v1.7.15 — N→OFF→E 허용: postN === 1 에서의 E 복귀는 하드 0 (D·11·9 등 다른 근무만 N뒤휴식부족) */
+          if (postN > 0 && !(d > 0 && seq[d - 1] === 'N') && !(d === 0 && prev === 'N') && !(postN === 1 && chn === 'E')) {
             var given = 2 - postN;
             var ln = lastND !== null ? ws(lastND) : '전달 N 블록';
             hard.push({ type: 'N뒤휴식부족', memberId: mid, name: name, date: dstr(d),
-              message: name + ' · ' + ln + ' N 블록 뒤 휴식 ' + given + '일만에 ' + ws(d) + ' ' + chn + ' 복귀 (N→OFF→D/E 금지 · 2일 이상 비근무 필요)' });
+              message: name + ' · ' + ln + ' N 블록 뒤 휴식 ' + given + '일만에 ' + ws(d) + ' ' + chn + ' 복귀 — N→OFF→D/11 금지 (N→OFF→E 허용 · 2일 이상 비근무 필요)' });
           }
           postN = 0;
         } else { if (postN > 0) postN--; }
