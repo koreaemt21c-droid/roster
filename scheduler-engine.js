@@ -103,15 +103,17 @@
     return s;
   }
   /* v1.7.16 — N→OFF/무급→E만 허용 (사용자 확정: 유급휴가만 차단).
-     N 블록 뒤 1일 휴식일로 세는 코드 = 실제 OFF(O) + 무급(0시간) 비근무 코드(ZERO_HOUR_CODES:
-     생휴·무급돌봄·무급훈련·무급·결근·병가OFF·기타·''). 유급휴가(연차·돌봄·교연·공가·병가·반차·헌혈·산전후·특별휴가 등)와
-     리오프(8h 인정)는 휴식일이 아니다. 'NONWORK' 는 경계(lastCode)에서 무급 비근무를 뜻하는 토큰 */
+     v1.7.17 — 리오프('리오')도 N 뒤 1일 휴식일로 인정 (사용자 확정: '리오는 가능하다고 했잖아').
+     N 블록 뒤 1일 휴식일로 세는 코드 = 실제 OFF(O) + 리오 + 무급(0시간) 비근무 코드(ZERO_HOUR_CODES:
+     생휴·무급돌봄·무급훈련·무급·결근·병가OFF·기타·''). 유급휴가(연차·돌봄·교연·공가·병가·반차·헌혈·산전후·특별휴가 등)는
+     휴식일이 아니다. '리오'는 시간 계산상 8h 인정(hours: 8)·목표 근무일수 1일 차감이라 ZERO_HOUR_CODES 에는 넣지 않고
+     여기서만 명시 허용한다. 'NONWORK' 는 경계(lastCode)에서 무급 비근무를 뜻하는 토큰 */
   function isUnpaidRestCell(ch) {
     var cc = String(ch == null ? '' : ch).trim();
-    if (cc === 'O' || cc === 'NONWORK') return true;
+    if (cc === 'O' || cc === 'NONWORK' || cc === '리오') return true;
     return !!ZERO_HOUR_CODES[canonCode(cc)];
   }
-  /* v1.7.16 — 경계 post_n 초기값. 전달 말일이 OFF/무급('OFF'/'NONWORK')일 때만 그 앞의 비근무(rest)를 휴식일로 센다.
+  /* v1.7.16 — 경계 post_n 초기값. 전달 말일이 OFF/리오/무급('OFF'/'NONWORK')일 때만 그 앞의 비근무(rest)를 휴식일로 센다(v1.7.17 리오 포함).
      전달 말일이 유급휴가('WORK')면 그 휴가는 휴식일에서 1일 빼고 계산한다(0일 E 복귀 금지) */
   function initPostN(prev, rest) {
     if (prev === 'N') return 2;
@@ -1637,8 +1639,9 @@
       var lc = canonCode(b.lastCode || 'OFF');
       if (lc === 'X') lc = '11';
       boundary[m3.id] = {
-        /* v1.7.16 — 리오프(8h 인정)는 유급 성격이므로 경계에서 'WORK' 로 분류(0일 E 차단) · 무급(0h) 비근무는 'NONWORK' */
-        lastCode: (lc === 'D' || lc === 'E' || lc === 'N' || lc === '11' || lc === 'OFF') ? lc : ((isPaidWorkForStreak(lc) || lc === '리오') ? 'WORK' : 'NONWORK'),
+        /* v1.7.17 — 리오프('리오')는 N 뒤 1일 휴식 인정 → 무급 비근무와 같이 'NONWORK' · 유급휴가만 'WORK'
+           (리오는 STREAK_EXCLUDED_CODES 에 있어 isPaidWorkForStreak('리오')=false) */
+        lastCode: (lc === 'D' || lc === 'E' || lc === 'N' || lc === '11' || lc === 'OFF') ? lc : (isPaidWorkForStreak(lc) ? 'WORK' : 'NONWORK'),
         nRun: parseInt(b.nRun || 0, 10) || 0,
         streak: parseInt(b.streak || 0, 10) || 0,
         restAfterN: parseInt(b.restAfterN || 0, 10) || 0,
@@ -1728,7 +1731,8 @@
   var W_E_SPLIT = 400.0;
   var W_N_FLOOR = 2000.0;
   /* v1.7.16 — N→OFF/무급 1일→E 소프트 기피: 하드 0(허용) 유지 · W_RULE(20,000) 보다 훨씬 작게 — 기존 소프트 가중치 상단(W_E_CHIEF 120 · W_E_SPLIT 400 · W_N_DEV 500) 중
-     W_E_SPLIT 과 같은 400 · H(2,500)·H_E_MISSING(5,000) 보다 작아 커버리지·하드를 절대 흔들지 않으면서 N→OFF→OFF→E 를 우선하게 한다 */
+     W_E_SPLIT 과 같은 400 · H(2,500)·H_E_MISSING(5,000) 보다 작아 커버리지·하드를 절대 흔들지 않으면서 N→OFF→OFF→E 를 우선하게 한다.
+     v1.7.17 — N→리오→E 도 같은 소프트 기피 W_N_REST_E(400) 적용 (isUnpaidRestCell('리오')=true) */
   var W_N_REST_E = 400.0;
 
   function ZoneSolver(c, zone, mems) {
@@ -1773,7 +1777,7 @@
         self.locked[mi][0] = true;
       } else {
         /* v1.7.16 — N→OFF/무급→E만 허용: 전달 말일이 실제 OFF·무급 비근무('OFF'/'NONWORK', restAfterN 1 · 그 전날 N)일 때만 0일 E 복귀 허용(잠금 해제).
-           전달 말일이 연차·돌봄·교연·리오 등 유급('WORK')이면 0일 잠금 유지(v1.7.14 경계 동작) */
+           전달 말일이 연차·돌봄·교연 등 유급('WORK')이면 0일 잠금 유지(v1.7.14 경계 동작 · 리오는 v1.7.17 부터 'NONWORK' 로 허용) */
         if (self.prev_rest_after[mi] === 1 && self.D > 0 && !isUnpaidRestCell(pc)) self.locked[mi][0] = true;
         if (pc === 'E') { self.blocked_m[mi][0] |= 1; self.blocked_m[mi][0] |= 8; }
         if (pc === '11' || pc === 'X') self.blocked_m[mi][0] |= 1;
@@ -1919,10 +1923,10 @@
           run = 0; carry_run = false;
         }
         if (prev === 'N') cost += W_RULE;
-        /* v1.7.16 — N→OFF/무급→E만 허용: 직전 날이 실제 OFF 또는 무급(0h) 비근무일 때만 post_n === 1 의 E 복귀 허용
+        /* v1.7.17 — N→OFF/리오/무급→E만 허용: 직전 날이 실제 OFF·리오 또는 무급(0h) 비근무일 때만 post_n === 1 의 E 복귀 허용
            — 허용은 하되 W_RULE 보다 훨씬 작은 소프트 기피 벌점 W_N_REST_E(가능하면 N→OFF→OFF→E 우선) · 나머지는 W_RULE(하드 +12 병행) */
         if (post_n > 0) {
-          if (post_n === 1 && ch === 'E' && isUnpaidRestCell(prev)) cost += W_N_REST_E;   /* v1.7.16 — N→OFF/무급 1일→E 소프트 기피 */
+          if (post_n === 1 && ch === 'E' && isUnpaidRestCell(prev)) cost += W_N_REST_E;   /* v1.7.16 — N→OFF/무급 1일→E · v1.7.17 N→리오→E 소프트 기피 */
           else cost += W_RULE;
           post_n = 0;
         }
@@ -1950,7 +1954,7 @@
         }
         if (streakCounts(ch)) { streak++; if (streak > maxStreak) cost += W_RULE; }
         else streak = 0;
-        /* v1.7.16 — 실제 OFF·무급(0h) 비근무만 휴식일로 차감 (연차·돌봄·교연·리오·병가 등 유급은 차감하지 않음) */
+        /* v1.7.16 — 실제 OFF·무급(0h) 비근무만 휴식일로 차감 (연차·돌봄·교연·병가 등 유급은 차감하지 않음) · v1.7.17 리오 허용 */
         if (post_n > 0 && isUnpaidRestCell(ch)) post_n--;
       }
       prev = ch;
@@ -2069,7 +2073,7 @@
         if (pc === 'N') grid[mi2][0] = 'O';
         else if (pc === 'E' && (grid[mi2][0] === 'D' || grid[mi2][0] === 'X')) grid[mi2][0] = 'O';
         else if (pc === 'X' && grid[mi2][0] === 'D') grid[mi2][0] = 'O';
-        /* v1.7.16 — 경계 post_n 1(전달 말일 OFF/무급·그 전날 N) 뒤 0일은 E 만 허용 → 초기 D·X 를 O 로 (OFF/무급 경계만) */
+        /* v1.7.16 — 경계 post_n 1(전달 말일 OFF/무급·그 전날 N) 뒤 0일은 E 만 허용 → 초기 D·X 를 O 로 (OFF/리오/무급 경계) */
         else if (isUnpaidRestCell(pc) && this.prev_rest_after[mi2] === 1 && (grid[mi2][0] === 'D' || grid[mi2][0] === 'X')) grid[mi2][0] = 'O';
       }
       /* v1.7.15 — 전달 말일 N 뒤 1일(0일 OFF 후 post_n 1)도 E 만 허용 → 초기 D·X 를 O 로 */
@@ -2274,7 +2278,7 @@
           if (run > this.nMax) cnt += (run - this.nMax) * 12;
           run = 0;
           if (prev === 'N') cnt += 12;
-          /* v1.7.16 — N→OFF/무급→E만 허용: 직전 날이 실제 OFF 또는 무급(0h) 비근무일 때만 post_n === 1 의 E 복귀가 하드 0 (N→유급→E·N→리오→E·D·X(11) 는 12) */
+          /* v1.7.17 — N→OFF/리오/무급→E만 허용: 직전 날이 실제 OFF·리오 또는 무급(0h) 비근무일 때만 post_n === 1 의 E 복귀가 하드 0 (N→유급→E·D·X(11) 는 12) */
           else if (post_n > 0 && !(post_n === 1 && ch === 'E' && isUnpaidRestCell(prev))) cnt += 12;
           post_n = 0;
           if (ch === 'D' && (prev === 'E' || prev === 'X')) cnt++;
@@ -2290,7 +2294,7 @@
           run = 0;
           if (streakCounts(ch)) { streak++; if (streak > this.maxStreak) cnt += 12; }
           else streak = 0;
-          /* v1.7.16 — 실제 OFF·무급(0h) 비근무만 휴식일로 차감 */
+          /* v1.7.16 — 실제 OFF·무급(0h) 비근무만 휴식일로 차감 · v1.7.17 리오 허용 */
           if (post_n > 0 && isUnpaidRestCell(ch)) post_n--;
         }
         prev = ch;
@@ -2350,7 +2354,7 @@
         if (run > this.nMax) for (var k = 0; k < nrunDays.length; k++) out.push(nrunDays[k]);
         run = 0; nrunDays = [];
         if (prev === 'N') out.push(d);
-        /* v1.7.16 — N→OFF/무급→E만 허용: 직전 날이 실제 OFF 또는 무급(0h) 비근무일 때만 post === 1 의 E 복귀가 이슈 아님 */
+        /* v1.7.17 — N→OFF/리오/무급→E만 허용: 직전 날이 실제 OFF·리오 또는 무급(0h) 비근무일 때만 post === 1 의 E 복귀가 이슈 아님 */
         else if (post > 0 && !(post === 1 && ch === 'E' && isUnpaidRestCell(prev))) { out.push(d); if (d > 0) out.push(d - 1); }
         post = 0;
         if ((ch === 'D' && (prev === 'E' || prev === 'X')) || (ch === 'X' && prev === 'E')) { out.push(d); if (d > 0) out.push(d - 1); }
@@ -3284,8 +3288,8 @@
       var ch1 = seq[d1];
       if (ch1 === 'N') postN = 2;
       else if (isWork(ch1)) {
-        /* v1.7.16 — N→OFF/무급→E만 허용: 직전 날이 실제 OFF 또는 무급(0h) 비근무일 때만 postN === 1 의 E 복귀 통과
-           (N→유급→E·N→리오→E · D·11·9 등은 N뒤휴식부족) */
+        /* v1.7.17 — N→OFF/리오/무급→E만 허용: 직전 날이 실제 OFF·리오 또는 무급(0h) 비근무일 때만 postN === 1 의 E 복귀 통과
+           (N→유급→E · D·11·9 등은 N뒤휴식부족) */
         var prevCh = d1 > 0 ? seq[d1 - 1] : prev;
         if (postN > 0 && !(d1 > 0 && seq[d1 - 1] === 'N') && !(d1 === 0 && prev === 'N') && !(postN === 1 && ch1 === 'E' && isUnpaidRestCell(prevCh))) issues.push(['N뒤휴식부족', d1]);
         postN = 0;
@@ -3501,14 +3505,14 @@
         var chn = seq[d];
         if (chn === 'N') { postN = 2; lastND = d; }
         else if (isWork(chn)) {
-          /* v1.7.16 — N→OFF/무급→E만 허용: 직전 날이 실제 OFF 또는 무급(0h) 비근무일 때만 postN === 1 의 E 복귀 하드 0
-             (N→유급→E·N→리오→E · D·11·9 등 다른 근무는 N뒤휴식부족) */
+          /* v1.7.17 — N→OFF/리오/무급→E만 허용: 직전 날이 실제 OFF·리오 또는 무급(0h) 비근무일 때만 postN === 1 의 E 복귀 하드 0
+             (N→유급→E · D·11·9 등 다른 근무는 N뒤휴식부족) */
           var prevCh = d > 0 ? seq[d - 1] : prev;
           if (postN > 0 && !(d > 0 && seq[d - 1] === 'N') && !(d === 0 && prev === 'N') && !(postN === 1 && chn === 'E' && isUnpaidRestCell(prevCh))) {
             var given = 2 - postN;
             var ln = lastND !== null ? ws(lastND) : '전달 N 블록';
             hard.push({ type: 'N뒤휴식부족', memberId: mid, name: name, date: dstr(d),
-              message: name + ' · ' + ln + ' N 블록 뒤 휴식 ' + given + '일만에 ' + ws(d) + ' ' + chn + ' 복귀 — N→유급→E · N→OFF→D/11 금지 (N→OFF/무급→E만 허용)' });
+              message: name + ' · ' + ln + ' N 블록 뒤 휴식 ' + given + '일만에 ' + ws(d) + ' ' + chn + ' 복귀 — N→유급→E · N→OFF→D/11 금지 (N→OFF/리오/무급→E만 허용)' });
           }
           postN = 0;
         } else { if (postN > 0 && isUnpaidRestCell(chn)) postN--; }
