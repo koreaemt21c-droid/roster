@@ -538,6 +538,14 @@
     box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.22);
     opacity: 1 !important;
   }
+  /* v1.7.18 — 더블근무(복합 코드 '+') 셀: 2단(작고 선명) 표시로 잘림 없음 */
+  .shift-cell.double { padding: 1px; line-height: 1.05; font-size: 10px; letter-spacing: -0.02em; }
+  .shift-cell.double .ds-part { display: block; white-space: nowrap; }
+  .cal-badge.double { font-size: 11px; letter-spacing: -0.03em; padding: 5px 1px; line-height: 1.15; }
+  /* v1.7.18 — 시간외 연장/조기출근 시각 입력 · 오늘 명단 커버 줄 */
+  .ot-time-row { display: flex; align-items: center; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+  .ot-time-row input[type="time"] { flex: 1 1 88px; min-width: 88px; }
+  .today-cover { font-size: 12px; line-height: 1.5; font-weight: 600; color: var(--text-muted); word-break: keep-all; }
   /* v1.6.18 — 시간외 배지: '+15분'·'+1시간 30분'처럼 시간/분으로. 칸 아래 줄로 흐르게 두어 글자가 잘리지 않는다 */
   .ot-badge {
     display: block;
@@ -558,7 +566,12 @@
     pointer-events: none;
     box-shadow: 0 1px 2px rgba(0,0,0,0.2);
   }
+  /* v1.7.18 — 시간외 시각 배지 '+4 · 15~19' (좁은 칸에서도 한 줄) */
+  .ot-badge.wide { max-width: none; white-space: nowrap; font-size: 8px; padding: 1px 4px; letter-spacing: -0.02em; }
   .cal-ot { font-family: var(--font-mono); font-size: 10px; font-weight: 700; color: #ef4444; text-align: center; line-height: 1.15; word-break: keep-all; }
+  /* v1.7.18 — 개인 달력 시간외 시각(+4h (19:00~22:30)): 좁은 칸에서 넘침 없이 ~ 기준 줄바꿈 */
+  .cal-ot.with-time { font-size: 8px; letter-spacing: -0.03em; line-height: 1.1; }
+  .cal-ot.with-time .cal-ot-t { display: block; white-space: nowrap; }
   /* v1.6.18 — 피커 시간외 입력칸 보조 안내(0.25 = 15분 …) */
   .ot-hint { margin-top: 6px; font-size: 11.5px; line-height: 1.45; color: var(--text-muted); }
   .ot-hint.has { color: #dc2626; font-weight: 700; }
@@ -1747,7 +1760,7 @@
       <div id="settingsCopyright" class="copyright-notice" role="note">
         <div>© 2026 최명재. All rights reserved.</div>
         <div>본 앱의 화면 구성·계산 규칙·기능의 무단 복제 및 외부 배포를 금합니다. (서울대학교병원 응급의학과 응급구조사 내부 업무용)</div>
-        <div class="app-version-line">앱 버전 <span id="settingsAppVersion" class="app-version-label">v1.7.17</span></div>
+        <div class="app-version-line">앱 버전 <span id="settingsAppVersion" class="app-version-label">v1.7.18</span></div>
       </div>
     </section>
 
@@ -1911,7 +1924,7 @@
     <footer id="mainCopyright" class="copyright-notice" role="note">
       <div>© 2026 최명재. All rights reserved.</div>
       <div>본 앱의 화면 구성·계산 규칙·기능의 무단 복제 및 외부 배포를 금합니다. (서울대학교병원 응급의학과 응급구조사 내부 업무용)</div>
-      <div class="app-version-line">앱 버전 <span id="mainAppVersion" class="app-version-label">v1.7.17</span></div>
+      <div class="app-version-line">앱 버전 <span id="mainAppVersion" class="app-version-label">v1.7.18</span></div>
     </footer>
   </main>
 
@@ -1935,6 +1948,10 @@
       <button class="btn btn-sm" id="closePickerBtn">닫기</button>
     </div>
     <div class="picker-grid" id="pickerGrid"></div>
+    <div class="btn-row" style="margin-top:10px;align-items:center;">
+      <button class="btn btn-sm" id="pickerDoubleToggle" type="button" aria-pressed="false">➕ 더블근무 추가</button>
+      <span style="font-size:11.5px;color:var(--text-muted);">켜고 두 번째 근무를 누르면 기존+새 코드로 저장</span>
+    </div>
     <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);">
       <div style="font-size:12.5px;font-weight:700;margin-bottom:8px;">⏱️ 시간외근무(연장) 표시</div>
       <div class="btn-row" style="margin-bottom:8px;">
@@ -1950,7 +1967,15 @@
         <input class="input" type="number" id="pickerOtHours" min="0" step="0.25" placeholder="시간(h·0.25)">
         <input class="input" type="text" id="pickerOtNote" placeholder="사유/메모 (선택, 예: 응급이송)">
       </div>
+      <div class="ot-time-row" id="pickerOtTimeRow">
+        <button class="btn btn-sm ot-dir-btn" type="button" data-otdir="ext" id="pickerOtExtBtn">연장</button>
+        <button class="btn btn-sm ot-dir-btn" type="button" data-otdir="early" id="pickerOtEarlyBtn">조기출근</button>
+        <input class="input" type="time" id="pickerOtStart" aria-label="시간외 시작 시각">
+        <span style="color:var(--text-muted);">~</span>
+        <input class="input" type="time" id="pickerOtEnd" aria-label="시간외 종료 시각">
+      </div>
       <div class="ot-hint" id="pickerOtHint" role="note" aria-live="polite">예: 0.25 = 15분 · 0.5 = 30분 · 1.5 = 1시간 30분</div>
+      <div class="ot-hint" id="pickerOtTimeHint" role="note">연장/조기출근을 누르면 근무 기준으로 시각을 채워요 — 직접 고칠 수 있어요</div>
     </div>
     <div style="margin-top:12px;display:flex;justify-content:space-between;gap:8px;">
       <button class="btn btn-danger btn-sm" id="clearCellBtn">근무·시간외 비우기</button>
@@ -2597,8 +2622,17 @@
     try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
   }
 
-  function normalizeShiftCode(raw) {
-    const s = String(raw || '').trim();
+  /* v1.7.18 — 더블근무(복합 코드, '+') 공통 유틸: 모든 계산·렌더·집계·리오·내보내기 경로가 같은 분해를 쓴다 */
+  function splitShiftCodes(raw) {
+    return String(raw || '').split('+').map(s => s.trim()).filter(Boolean);
+  }
+  function joinShiftCodes(list) {
+    const out = [];
+    (list || []).forEach(c => { const t = String(c || '').trim(); if (t && out.indexOf(t) < 0) out.push(t); });
+    return out.join('+');
+  }
+  function isCompositeShift(raw) { return splitShiftCodes(raw).length > 1; }
+  function normalizeSingleShiftCode(s) {
     if (!s || s === '/' || /^off$/i.test(s)) return 'OFF';
     const mNum = s.match(/^(\d+)\s*([aApP]?)$/);
     if (mNum) {
@@ -2611,6 +2645,111 @@
     if (/^[dDeEnN]$/.test(s)) return s.toUpperCase();
     return s;
   }
+  function normalizeShiftCode(raw) {
+    const s = String(raw || '').trim();
+    if (!s) return 'OFF';
+    if (s.indexOf('+') >= 0) {
+      const parts = splitShiftCodes(s).map(normalizeSingleShiftCode);
+      if (!parts.length) return 'OFF';
+      return parts.join('+');
+    }
+    return normalizeSingleShiftCode(s);
+  }
+  /* v1.7.18 — 표시용: 복합 코드(E+N)는 첫 코드 규칙으로 색·라벨을 입힌다 */
+  function ruleForDisplay(rules, code) {
+    const parts = splitShiftCodes(code);
+    if (!parts.length) return null;
+    return ruleByCode(rules, parts[0]);
+  }
+  function shiftSpanText(rules, code) {
+    const rs = splitShiftCodes(code).map(c => ruleByCode(rules, c)).filter(r => r && r.start && r.end);
+    if (!rs.length) return '';
+    return `${rs[0].start}~${rs[rs.length - 1].end}`;
+  }
+  /* v1.7.18 — 시간외 시각('HH:MM') 유틸: 간격 겹침(커버 근무)·전체 시간대 표시·배지 표시 전용 */
+  function hhmmToMin(v) {
+    const m = String(v || '').trim().match(/^(\d{1,2}):(\d{2})$/);
+    if (!m) return null;
+    const h = parseInt(m[1], 10), mi = parseInt(m[2], 10);
+    if (h > 23 || mi > 59) return null;
+    return h * 60 + mi;
+  }
+  function isValidHHMM(v) { return hhmmToMin(v) !== null; }
+  function normalizeHHMM(v) {
+    const t = hhmmToMin(v);
+    if (t === null) return '';
+    return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+  }
+  function minToHHMM(mins) {
+    const t = ((Math.round(mins) % 1440) + 1440) % 1440;
+    return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+  }
+  function shiftTimeInterval(rule) {
+    const st = hhmmToMin(rule && rule.start);
+    let en = hhmmToMin(rule && rule.end);
+    if (st === null || en === null) return null;
+    if (en <= st) en += 1440;
+    return [st, en];
+  }
+  function otTimeInterval(ot) {
+    const st = hhmmToMin(ot && ot.start);
+    let en = hhmmToMin(ot && ot.end);
+    if (st === null || en === null) return null;
+    if (en <= st) en += 1440;
+    return [st, en];
+  }
+  function timeIntervalsOverlap(a, b) {
+    if (!a || !b) return false;
+    for (let k = -1; k <= 1; k++) {
+      const bs = b[0] + k * 1440, be = b[1] + k * 1440;
+      if (a[0] < be && bs < a[1]) return true;
+    }
+    return false;
+  }
+  function rawKoreanCode(code) { return /[가-힣]/.test(String(code || '')); }
+  /* v1.7.18 — 커버 시간대 매칭: 시간외 start~end 와 겹치는 다른 근무 코드(표시 전용) */
+  function coverTargetsForOt(rules, ot, ownCodes) {
+    const oi = otTimeInterval(ot);
+    if (!oi) return [];
+    const own = splitShiftCodes(ownCodes);
+    const out = [];
+    (rules || []).forEach(r => {
+      if (!r || !r.code) return;
+      if (!(Number(r.hours) > 0)) return;
+      if (rawKoreanCode(r.code)) return;
+      if (own.indexOf(r.code) >= 0) return;
+      const ri = shiftTimeInterval(r);
+      if (!ri) return;
+      if (timeIntervalsOverlap(oi, ri)) out.push(r.code);
+    });
+    return out;
+  }
+  /* v1.7.18 — 본인 근무 줄 전체 시간대: 근무 간격 ∪ 시간외 간격 (예: D + 연장 15:00~19:00 → 07:00~19:00) */
+  function fullSpanWithOt(rule, ot) {
+    const ri = shiftTimeInterval(rule);
+    const oi = otTimeInterval(ot);
+    if (!ri) return '';
+    if (!oi) return `${rule.start}~${rule.end}`;
+    const anchor = ((ri[0] - 720) % 1440 + 1440) % 1440;
+    const rel = (t) => ((t - anchor) % 1440 + 1440) % 1440;
+    const rs = rel(ri[0]), re = rs + (ri[1] - ri[0]);
+    let os = rel(oi[0]), oe = os + (oi[1] - oi[0]);
+    if (oe <= os) oe += 1440;
+    const uStart = Math.min(rs, os), uEnd = Math.max(re, oe);
+    return `${minToHHMM(anchor + uStart)}~${minToHHMM(anchor + uEnd)}`;
+  }
+  function formatOtCompact(val) {
+    const n = Number(val);
+    if (!isFinite(n)) return '0';
+    return String(Math.round(n * 100) / 100);
+  }
+  function shortHHMM(v) {
+    const t = hhmmToMin(v);
+    if (t === null) return String(v || '');
+    const h = Math.floor(t / 60), m = t % 60;
+    return m === 0 ? String(h) : `${h}:${String(m).padStart(2, '0')}`;
+  }
+  function otDirLabel(ot) { return (ot && ot.dir === 'early') ? '조기' : '연장'; }
 
   function monthKey(y, m) { return `${y}-${String(m).padStart(2, '0')}`; }
   // 이름·사번 정규화 — v1.6.9 원티드 본인 행 판별(사번 또는 이름 일치)에 쓴다.
@@ -3156,7 +3295,8 @@
     const periodDateSet = new Set(periodDates.map(pd => pd.dateStr));
     periodDates.forEach((pd, idx) => {
       const key = `${member.id}_${pd.dateStr}`;
-      const code = shifts[key];
+      /* v1.7.18 — 더블근무(E+N 등 '+')는 코드마다 각각 계산한다 */
+      const codes = splitShiftCodes(shifts[key]);
       const otEntry = ots[key];
       const otH = otEntry ? (Number(otEntry.hours) || 0) : 0;
       otHours += otH;
@@ -3167,10 +3307,10 @@
 
       if (idx === 0 && isHoliday) {
         const prevKey = `${member.id}_${addDaysStr(pd.dateStr, -1)}`;
-        if (shifts[prevKey] === 'N') statutoryHours = roundHours2(statutoryHours + 7);
+        if (splitShiftCodes(shifts[prevKey]).includes('N')) statutoryHours = roundHours2(statutoryHours + 7);
       }
 
-      if (code) {
+      codes.forEach(code => {
         if (counts[code] === undefined) counts[code] = 0;
         counts[code] += 1;
         const rule = ruleByCode(rules, code);
@@ -3189,7 +3329,7 @@
             statutoryHours = roundHours2(statutoryHours + h);
           }
         }
-      }
+      });
       if (isWeekendOnly && otH > 0) weekendHours += otH;
     });
 
@@ -3407,7 +3547,7 @@
       memberId: mine ? mine.id : '',
       date: todayStr,
       code: todayCode,
-      tone: widgetToneOf(todayCode ? ruleByCode(rules, todayCode) : null),
+      tone: widgetToneOf(todayCode ? ruleForDisplay(rules, todayCode) : null),
       days
     };
   }
@@ -3556,16 +3696,28 @@
         const ot = ots[key];
         const chip = document.createElement('div');
         const isSel = selectedCell && selectedCell.memberId === m.id && selectedCell.dateStr === pd.dateStr;
-        chip.className = 'shift-cell' + (isSel ? ' cell-selected' : '');
-        chip.textContent = code;
-        applyChipStyle(chip, ruleByCode(rules, code));
+        const codeParts = splitShiftCodes(code);
+        chip.className = 'shift-cell' + (isSel ? ' cell-selected' : '') + (codeParts.length > 1 ? ' double' : '');
+        if (codeParts.length > 1) {
+          /* v1.7.18 — 더블근무 E+N: 2단(작고 선명)으로 잘림 없이 */
+          codeParts.forEach((p, pi) => {
+            const sp = document.createElement('span');
+            sp.className = 'ds-part';
+            sp.textContent = pi === 0 ? p : '+' + p;
+            chip.appendChild(sp);
+          });
+        } else {
+          chip.textContent = code;
+        }
+        applyChipStyle(chip, ruleForDisplay(rules, code));
         td.appendChild(chip);
 
         if (ot && Number(ot.hours) > 0) {
           const ob = document.createElement('span');
-          ob.className = 'ot-badge';
-          ob.textContent = `+${formatOtKo(ot.hours)}`;
-          ob.title = `시간외 ${formatOtKo(ot.hours)}${ot.note ? ' · ' + ot.note : ''}`;
+          const otRange = otTimeInterval(ot) ? `${shortHHMM(ot.start)}~${shortHHMM(ot.end)}` : '';
+          ob.className = 'ot-badge' + (otRange ? ' wide' : '');
+          ob.textContent = otRange ? `+${formatOtCompact(ot.hours)} · ${otRange}` : `+${formatOtKo(ot.hours)}`;
+          ob.title = `시간외 ${formatOtKo(ot.hours)}${otRange ? ` (${ot.start}~${ot.end} · ${otDirLabel(ot)})` : ''}${ot.note ? ' · ' + ot.note : ''}`;
           td.appendChild(ob);
         }
 
@@ -3802,10 +3954,11 @@
 
       const key = targetMember ? `${targetMember.id}_${dateStr}` : '';
       const code = targetMember ? normalizeShiftCode(shifts[key]) : '';
-      const rule = code ? ruleByCode(rules, code) : null;
+      const rule = code ? ruleForDisplay(rules, code) : null;
+      const codeParts = splitShiftCodes(code);
 
       const badge = document.createElement('div');
-      badge.className = 'cal-badge';
+      badge.className = 'cal-badge' + (codeParts.length > 1 ? ' double' : '');
       if (code) {
         badge.textContent = code;
         applyChipStyle(badge, rule);
@@ -3820,7 +3973,15 @@
       if (ot && Number(ot.hours) > 0) {
         const otEl = document.createElement('div');
         otEl.className = 'cal-ot';
-        otEl.textContent = `+${formatOtKo(ot.hours)}`;
+        const otHasTimes = Boolean(otTimeInterval(ot));
+        if (otHasTimes) {
+          otEl.classList.add('with-time');
+          otEl.appendChild(document.createTextNode(`+${formatOtCompact(ot.hours)}h `));
+          const t1 = document.createElement('span'); t1.className = 'cal-ot-t'; t1.textContent = `(${ot.start}~`; otEl.appendChild(t1);
+          const t2 = document.createElement('span'); t2.className = 'cal-ot-t'; t2.textContent = `${ot.end})`; otEl.appendChild(t2);
+        } else {
+          otEl.textContent = `+${formatOtKo(ot.hours)}`;
+        }
         card.appendChild(otEl);
       }
 
@@ -3852,23 +4013,26 @@
   function countMonthNightRio(member, shifts, periodDates) {
     let totalN = 0;
     let usedRio = 0;
+    const countCodes = (v) => {
+      /* v1.7.18 — 더블근무(E+N 등)는 코드를 나눠 N·리오를 센다 */
+      const parts = splitShiftCodes(v);
+      if (parts.includes('N')) totalN++;
+      if (parts.includes('리오')) usedRio++;
+    };
     if (Array.isArray(periodDates) && periodDates.length) {
       periodDates.forEach(pd => {
-        const v = shifts[`${member.id}_${pd.dateStr}`];
-        if (v === 'N') totalN++;
-        else if (v === '리오') usedRio++;
+        countCodes(shifts[`${member.id}_${pd.dateStr}`]);
       });
     } else {
       const prefix = `${member.id}_`;
       Object.keys(shifts).forEach(k => {
         if (!k.startsWith(prefix)) return;
-        const v = shifts[k];
-        if (v === 'N') totalN++;
-        else if (v === '리오') usedRio++;
+        countCodes(shifts[k]);
       });
     }
     return { totalN, usedRio };
   }
+
   function computeNightBalance(member, shifts, y, m, cycleFromPrev26) {
     const anchor = 2026 * 12 + 11;            /* 2026-12 (초기 시드 월) */
     const target = y * 12 + (m - 1);
@@ -4121,8 +4285,8 @@
     const tmStr = toDateStr(tomorrow);
     const todayCode = me ? (shifts[`${me.id}_${tStr}`] || '미입력') : '미입력';
     const tCode = me ? (shifts[`${me.id}_${tmStr}`] || '미입력') : '미입력';
-    const tRule = ruleByCode(rules, tCode);
-    notice.textContent = `${me ? me.name : ''}님 기준 — 오늘(${today.getMonth() + 1}/${today.getDate()}): ${todayCode} · 내일(${tomorrow.getMonth() + 1}/${tomorrow.getDate()}): ${tCode}${tRule && tRule.start ? ` (${tRule.start}~${tRule.end})` : ''}. .ics 파일을 받으면 폰 기본 캘린더에 출근 ${prefs.alertLeadMinutes}분 전 알림이 일괄 등록됩니다.`;
+    const tSpan = shiftSpanText(rules, tCode);
+    notice.textContent = `${me ? me.name : ''}님 기준 — 오늘(${today.getMonth() + 1}/${today.getDate()}): ${todayCode} · 내일(${tomorrow.getMonth() + 1}/${tomorrow.getDate()}): ${tCode}${tSpan ? ` (${tSpan})` : ''}. .ics 파일을 받으면 폰 기본 캘린더에 출근 ${prefs.alertLeadMinutes}분 전 알림이 일괄 등록됩니다.`;
 
     renderRulesGrid(rules);
 
@@ -4413,10 +4577,15 @@
   function countCodesInRange(shifts, prefix, codes, excludeKey) {
     let used = 0;
     Object.keys(shifts).forEach(k => {
-      if (k.startsWith(prefix) && k !== excludeKey && codes.indexOf(shifts[k]) >= 0) used++;
+      if (!k.startsWith(prefix) || k === excludeKey) return;
+      const parts = splitShiftCodes(shifts[k]);
+      for (let i = 0; i < parts.length; i++) {
+        if (codes.indexOf(parts[i]) >= 0) { used++; break; }
+      }
     });
     return used;
   }
+
   function computeYearlyLimit(member, shifts, year, code, excludeDate) {
     const limit = YEARLY_LIMITS[code] || 0;
     const prefix = `${member.id}_${year}-`;
@@ -4442,6 +4611,22 @@
   // 결과: { blocked, kind: 'year'|'month'|'care', used, limit, remaining, unit, message, warning }
   function evaluateShiftLimit(member, shifts, dateStr, code, currentShift) {
     if (!member || !code || code === currentShift) return null;
+    /* v1.7.18 — 복합 코드(E+N 등) 안전 처리: 구성 코드마다 한도 검사 */
+    const parts = splitShiftCodes(code);
+    if (!parts.length) return null;
+    if (parts.length > 1) {
+      let first = null, warn = '';
+      for (let i = 0; i < parts.length; i++) {
+        const r = evaluateShiftLimit(member, shifts, dateStr, parts[i], currentShift);
+        if (r && r.blocked) return r;
+        if (r && r.warning && !warn) warn = r.warning;
+        if (r && r.kind && !first) first = r;
+      }
+      if (first) { if (warn) first.warning = warn; return first; }
+      if (warn) return { blocked: false, kind: '', used: 0, limit: 0, remaining: 0, unit: '개', message: '', warning: warn };
+      return null;
+    }
+    code = parts[0];
     const yr = parseInt(String(dateStr).slice(0, 4), 10) || currentYear;
     const res = { blocked: false, kind: '', used: 0, limit: 0, remaining: 0, unit: '개', message: '', warning: '' };
     const particle = codeParticle(code, '은', '는');
@@ -4516,7 +4701,7 @@
     code = code ? normalizeShiftCode(code) : '';
     const shifts = getDateShifts();
     const key = `${memberId}_${dateStr}`;
-    if (code === '리오' && shifts[key] !== '리오') {
+    if (splitShiftCodes(code).includes('리오') && !splitShiftCodes(shifts[key]).includes('리오')) {
       const member = getMembers().find(m => m.id === memberId);
       if (member) {
         const prefs = getPrefs();
@@ -4555,18 +4740,92 @@
     if (h === 0) return { ok: true, cleared: true, hours: 0 };
     return { ok: true, cleared: false, hours: h };
   }
-  function setCellOvertime(memberId, dateStr, hours, note) {
+  function setCellOvertime(memberId, dateStr, hours, note, extra) {
     const cellMk = String(dateStr || '').slice(0, 7);
     if (isMonthLocked(cellMk)) return { ok: false, message: monthLockMessage(cellMk) };
     const parsed = parseOvertimeInput(hours);
     if (!parsed.ok) return parsed;
     const ots = getDateOvertimes();
     const key = `${memberId}_${dateStr}`;
-    if (parsed.cleared) delete ots[key];
-    else ots[key] = { hours: parsed.hours, note: (note || '').trim() };
+    if (parsed.cleared) {
+      delete ots[key];
+    } else {
+      const entry = { hours: parsed.hours, note: (note || '').trim() };
+      /* v1.7.18 — 시간외 시각·구분(dir·start·end) 하위 호환 확장: 비어 있으면 기존 {hours, note} 모양 그대로 */
+      const dir = extra && (extra.dir === 'ext' || extra.dir === 'early') ? extra.dir : '';
+      const rawStart = extra && extra.start != null ? String(extra.start).trim() : '';
+      const rawEnd = extra && extra.end != null ? String(extra.end).trim() : '';
+      if (rawStart && !isValidHHMM(rawStart)) return { ok: false, message: '시간외 시작 시각은 HH:MM 형식(예: 15:00)으로 입력해 주세요' };
+      if (rawEnd && !isValidHHMM(rawEnd)) return { ok: false, message: '시간외 종료 시각은 HH:MM 형식(예: 19:00)으로 입력해 주세요' };
+      if (dir) entry.dir = dir;
+      if (rawStart) entry.start = normalizeHHMM(rawStart);
+      if (rawEnd) entry.end = normalizeHHMM(rawEnd);
+      ots[key] = entry;
+    }
     saveDateOvertimes(ots);
     renderAll();
     return parsed;
+  }
+
+  /* v1.7.18 — 피커 더블근무·시간외 시각 상태 */
+  let pickerDoubleMode = false;
+  let pickerOtDir = '';
+  let pickerOtTimeAuto = false;
+
+  function applyPickerDoubleUi() {
+    const btn = document.getElementById('pickerDoubleToggle');
+    if (!btn) return;
+    btn.textContent = pickerDoubleMode ? '✅ 더블근무 추가: 켜짐' : '➕ 더블근무 추가';
+    btn.classList.toggle('btn-primary', pickerDoubleMode);
+    btn.setAttribute('aria-pressed', pickerDoubleMode ? 'true' : 'false');
+  }
+  function applyPickerOtDirUi() {
+    document.querySelectorAll('#pickerSheet .ot-dir-btn').forEach(b => {
+      const on = Boolean(pickerOtDir) && b.dataset.otdir === pickerOtDir;
+      b.classList.toggle('btn-primary', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+  /* 시간외 자동 시각: D 연장 4h → 15:00~19:00 · N 조기 4h → 18:30~22:30 (직접 고칠 수 있음) */
+  function pickerOtAutoTimes(rules, currentShift, dir, hoursVal) {
+    const h = Number(hoursVal);
+    if (!isFinite(h) || h <= 0) return null;
+    const parts = splitShiftCodes(currentShift);
+    let anchorCode = '';
+    if (parts.length) anchorCode = (dir === 'early') ? parts[0] : parts[parts.length - 1];
+    let rule = anchorCode ? ruleByCode(rules, anchorCode) : null;
+    if (!rule || !rule.start || !rule.end) rule = { start: '09:00', end: '18:00' };
+    const sMin = hhmmToMin(rule.start), eMin0 = hhmmToMin(rule.end);
+    if (sMin === null || eMin0 === null) return null;
+    let eMin = eMin0;
+    if (eMin <= sMin) eMin += 1440;
+    const addMin = Math.round(h * 60);
+    if (dir === 'early') {
+      return { start: minToHHMM(sMin - addMin), end: minToHHMM(sMin) };
+    }
+    return { start: minToHHMM(eMin), end: minToHHMM(eMin + addMin) };
+  }
+  function fillPickerOtTimesFromDir(silent) {
+    if (!pickerTarget) return false;
+    const rules = getRules();
+    const shifts = getDateShifts();
+    const currentShift = shifts[`${pickerTarget.memberId}_${pickerTarget.dateStr}`] || '';
+    const hrs = document.getElementById('pickerOtHours').value;
+    const auto = pickerOtAutoTimes(rules, currentShift, pickerOtDir, hrs);
+    if (!auto) {
+      if (!silent) showToast('먼저 시간외 시간(h)을 입력해 주세요');
+      return false;
+    }
+    document.getElementById('pickerOtStart').value = auto.start;
+    document.getElementById('pickerOtEnd').value = auto.end;
+    return true;
+  }
+  function readPickerOtExtra() {
+    const st = String(document.getElementById('pickerOtStart').value || '').trim();
+    const en = String(document.getElementById('pickerOtEnd').value || '').trim();
+    if (st && !isValidHHMM(st)) return { error: '시간외 시작 시각은 HH:MM 형식(예: 15:00)으로 입력해 주세요', value: null };
+    if (en && !isValidHHMM(en)) return { error: '시간외 종료 시각은 HH:MM 형식(예: 19:00)으로 입력해 주세요', value: null };
+    return { error: '', value: { dir: pickerOtDir, start: st, end: en } };
   }
 
   /* v1.7.3 — 열기 직전에도 서버 최신 잠금을 다시 확인한다(서버 최신값이 로컬 캐시보다 우선) */
@@ -4589,6 +4848,13 @@
     const existingOt = ots[`${member.id}_${dateStr}`];
     document.getElementById('pickerOtHours').value = existingOt ? String(existingOt.hours) : '';
     document.getElementById('pickerOtNote').value = existingOt && existingOt.note ? existingOt.note : '';
+    document.getElementById('pickerOtStart').value = existingOt && existingOt.start ? existingOt.start : '';
+    document.getElementById('pickerOtEnd').value = existingOt && existingOt.end ? existingOt.end : '';
+    pickerOtDir = existingOt && (existingOt.dir === 'ext' || existingOt.dir === 'early') ? existingOt.dir : '';
+    pickerOtTimeAuto = false;
+    pickerDoubleMode = false;
+    applyPickerDoubleUi();
+    applyPickerOtDirUi();
     updatePickerOtHint();
 
     const parts = dateStr.split('-');
@@ -4606,7 +4872,7 @@
     rules.forEach(r => {
       const btn = document.createElement('button'); btn.className = 'picker-btn';
       applyChipStyle(btn, r);
-      const isRioBlocked = r.code === '리오' && currentShift !== '리오' && nr.availRio <= 0;
+      const isRioBlocked = r.code === '리오' && !splitShiftCodes(currentShift).includes('리오') && nr.availRio <= 0;
       const lim = evaluateShiftLimit(member, shifts, dateStr, r.code, currentShift);
       const isLimitBlocked = Boolean(lim && lim.blocked);
       if (isRioBlocked || isLimitBlocked) btn.style.opacity = '0.45';
@@ -4634,6 +4900,22 @@
           showToast(lim.message);
           return;
         }
+        /* v1.7.18 — 더블근무 토글: 기존+새코드 저장 (같은 코드 중복 방지 · 최대 2개 결합) */
+        let saveCode = r.code;
+        if (pickerDoubleMode) {
+          const baseParts = splitShiftCodes(currentShift);
+          if (baseParts.length === 0) {
+            saveCode = r.code;
+          } else if (baseParts.indexOf(r.code) >= 0) {
+            showToast('같은 근무 코드는 중복으로 결합할 수 없어요');
+            return;
+          } else if (baseParts.length >= 2) {
+            showToast('더블근무는 최대 2개까지 결합할 수 있어요');
+            return;
+          } else {
+            saveCode = `${baseParts[0]}+${r.code}`;
+          }
+        }
         const otH = document.getElementById('pickerOtHours').value;
         const otN = document.getElementById('pickerOtNote').value;
         let otParsed = null;
@@ -4641,9 +4923,11 @@
           otParsed = parseOvertimeInput(otH);
           if (!otParsed.ok) { showToast(otParsed.message); return; }   // v1.6.13 — 음수·비숫자는 저장하지 않는다
         }
+        const otExtra = readPickerOtExtra();
+        if (otExtra.error) { showToast(otExtra.error); return; }
         if (!(await ensureMonthUnlockedFresh(cellMk))) { closePicker(); return; }   /* v1.7.3 — 저장 직전 최신 잠금 */
-        setCellShift(member.id, dateStr, r.code);
-        if (otParsed) setCellOvertime(member.id, dateStr, otH, otN);
+        setCellShift(member.id, dateStr, saveCode);
+        if (otParsed) setCellOvertime(member.id, dateStr, otH, otN, otExtra.value);
         closePicker();
         if (otParsed && otParsed.cleared) showToast('시간외를 지웠어요');
       });
@@ -6181,21 +6465,40 @@
     document.getElementById('todayDayBtn').classList.toggle('btn-primary', boardOffsetDays === 0);
     document.getElementById('tomorrowDayBtn').classList.toggle('btn-primary', boardOffsetDays === 1);
 
-    const groups = new Map();
-    rules.forEach(r => groups.set(r.code, []));
+    const groups = new Map();       // code → [본인 근무자 라벨] (정규 인원 — 인원 집계)
+    const covers = new Map();       // code → [커버 근무자 라벨] (표시 전용 — 집계 제외)
     const unassigned = [];
 
     members.forEach(m => {
       const key = `${m.id}_${dateStr}`;
       const code = shifts[key] || '';
       const ot = ots[key];
-      const otTxt = (ot && Number(ot.hours) > 0) ? `(+${formatOtKo(ot.hours)})` : '';
-      const label = `${m.name}${otTxt}`;
+      const otH = (ot && Number(ot.hours) > 0) ? Number(ot.hours) : 0;
+      const otHasTimes = otH > 0 && Boolean(otTimeInterval(ot));
+      let label;
+      if (otHasTimes) {
+        /* v1.7.18 — 본인 줄에 전체 시간대 표시: OOO · 07:00~19:00 (+4h) */
+        const mainRule = ruleForDisplay(rules, code);
+        const span = mainRule ? fullSpanWithOt(mainRule, ot) : '';
+        label = span ? `${m.name} · ${span} (+${formatOtCompact(otH)}h)` : `${m.name}(+${formatOtKo(otH)})`;
+      } else {
+        label = `${m.name}${otH > 0 ? `(+${formatOtKo(otH)})` : ''}`;
+      }
       if (!code) {
         unassigned.push(label);
       } else {
         if (!groups.has(code)) groups.set(code, []);
         groups.get(code).push(label);
+        /* v1.7.18 — start~end 가 겹치는 다른 근무 시간대 줄에 커버 근무자로 표시(표시 전용) */
+        if (otHasTimes) {
+          const targets = coverTargetsForOt(rules, ot, code);
+          const coverLabel = `${m.name} (${otDirLabel(ot)} ${ot.start}~${ot.end})`;
+          targets.forEach(t => {
+            if (!groups.has(t)) groups.set(t, []);
+            if (!covers.has(t)) covers.set(t, []);
+            covers.get(t).push(coverLabel);
+          });
+        }
       }
     });
 
@@ -6206,7 +6509,8 @@
     let shownGroups = 0;
 
     groups.forEach((names, code) => {
-      if (names.length === 0) return;
+      const cv = covers.get(code) || [];
+      if (names.length === 0 && cv.length === 0) return;
       if (code === 'OFF' || code === '/' || hasKorean(code)) return;
       shownGroups++;
       const box = document.createElement('div');
@@ -6217,19 +6521,27 @@
       const pill = document.createElement('span');
       pill.className = 'today-code-pill';
       pill.textContent = code;
-      const rule = ruleByCode(rules, code);
+      const rule = ruleForDisplay(rules, code);
       if (rule) applyChipStyle(pill, rule);
 
       const cnt = document.createElement('span');
       cnt.className = 'today-cnt';
-      cnt.textContent = `${names.length}명`;
+      cnt.textContent = cv.length ? `${names.length}명 (+${cv.length})` : `${names.length}명`;
       head.append(pill, cnt);
 
       const list = document.createElement('div');
       list.className = 'today-names';
       list.textContent = names.join(', ');
 
-      box.append(head, list);
+      if (cv.length) {
+        box.append(head, list);
+        const cEl = document.createElement('div');
+        cEl.className = 'today-cover';
+        cEl.textContent = `커버 · ${cv.join(', ')}`;
+        box.appendChild(cEl);
+      } else {
+        box.append(head, list);
+      }
       grid.appendChild(box);
     });
 
@@ -6240,19 +6552,20 @@
       grid.appendChild(emptyMsg);
     }
 
-    /* 접었을 때 보여 줄 한 줄 요약: D 3 · E 3 · N 3 · 9A 2 */
+    /* 접었을 때 보여 줄 한 줄 요약: D 3 · E 3 · N 3 · 9A 2 (+커버 n) — 커버는 인원 합계에 넣지 않는다 */
     const summaryEl = document.getElementById('todayBoardSummary');
     if (summaryEl) {
       summaryEl.innerHTML = '';
       let totalPeople = 0;
       groups.forEach((names, code) => {
-        if (names.length === 0) return;
+        const cv = covers.get(code) || [];
+        if (names.length === 0 && cv.length === 0) return;
         if (code === 'OFF' || code === '/' || hasKorean(code)) return;
         totalPeople += names.length;
         const chip = document.createElement('span');
         chip.className = 'sum-chip';
-        chip.textContent = `${code} ${names.length}`;
-        const rule = ruleByCode(rules, code);
+        chip.textContent = cv.length ? `${code} ${names.length} (+${cv.length})` : `${code} ${names.length}`;
+        const rule = ruleForDisplay(rules, code);
         if (rule) applyChipStyle(chip, rule);
         summaryEl.appendChild(chip);
       });
@@ -6567,26 +6880,29 @@
     const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Pickle//Team Roster//KO', 'CALSCALE:GREGORIAN'];
     let count = 0;
     periodDates.forEach(pd => {
-      const code = shifts[`${me.id}_${pd.dateStr}`];
-      if (!code || code === 'OFF' || code === '/' || /[가-힣]/.test(code)) return;
-      const rule = ruleByCode(rules, code);
-      const sp = (rule && rule.start ? rule.start : '09:00').split(':');
-      const ep = (rule && rule.end ? rule.end : '18:00').split(':');
-      const dp = pd.dateStr.split('-');
-      const y = parseInt(dp[0], 10), m = parseInt(dp[1], 10), d = parseInt(dp[2], 10);
-      const startDt = new Date(y, m - 1, d, parseInt(sp[0], 10) || 9, parseInt(sp[1], 10) || 0, 0);
-      let endDt = new Date(y, m - 1, d, parseInt(ep[0], 10) || 18, parseInt(ep[1], 10) || 0, 0);
-      if (endDt <= startDt) endDt = new Date(y, m - 1, d + 1, parseInt(ep[0], 10) || 18, parseInt(ep[1], 10) || 0, 0);
-      const fmt = dt => `${dt.getFullYear()}${String(dt.getMonth() + 1).padStart(2, '0')}${String(dt.getDate()).padStart(2, '0')}T${String(dt.getHours()).padStart(2, '0')}${String(dt.getMinutes()).padStart(2, '0')}00`;
+      /* v1.7.18 — 더블근무(E+N 등)는 코드를 나눠 코드마다 일정을 만든다 */
+      const codes = splitShiftCodes(shifts[`${me.id}_${pd.dateStr}`]).filter(c => c && c !== 'OFF' && c !== '/' && !/[가-힣]/.test(c));
+      codes.forEach((code, ci) => {
+        const rule = ruleByCode(rules, code);
+        const sp = (rule && rule.start ? rule.start : '09:00').split(':');
+        const ep = (rule && rule.end ? rule.end : '18:00').split(':');
+        const dp = pd.dateStr.split('-');
+        const y = parseInt(dp[0], 10), m = parseInt(dp[1], 10), d = parseInt(dp[2], 10);
+        const startDt = new Date(y, m - 1, d, parseInt(sp[0], 10) || 9, parseInt(sp[1], 10) || 0, 0);
+        let endDt = new Date(y, m - 1, d, parseInt(ep[0], 10) || 18, parseInt(ep[1], 10) || 0, 0);
+        if (endDt <= startDt) endDt = new Date(y, m - 1, d + 1, parseInt(ep[0], 10) || 18, parseInt(ep[1], 10) || 0, 0);
+        const fmt = dt => `${dt.getFullYear()}${String(dt.getMonth() + 1).padStart(2, '0')}${String(dt.getDate()).padStart(2, '0')}T${String(dt.getHours()).padStart(2, '0')}${String(dt.getMinutes()).padStart(2, '0')}00`;
+        const uid = codes.length > 1 ? `roster-${me.id}-${pd.dateStr}-${ci + 1}@pickle` : `roster-${me.id}-${pd.dateStr}@pickle`;
 
-      lines.push(
-        'BEGIN:VEVENT', `UID:roster-${me.id}-${pd.dateStr}@pickle`,
-        `DTSTART;TZID=Asia/Seoul:${fmt(startDt)}`, `DTEND;TZID=Asia/Seoul:${fmt(endDt)}`,
-        `SUMMARY:${code} 근무 (${me.name})`, `DESCRIPTION:${rule ? rule.label : code} · 인정 ${rule ? rule.hours : 0}시간`,
-        'BEGIN:VALARM', `TRIGGER:-PT${prefs.alertLeadMinutes}M`, 'ACTION:DISPLAY',
-        `DESCRIPTION:${code} 근무 ${prefs.alertLeadMinutes}분 전`, 'END:VALARM', 'END:VEVENT'
-      );
-      count++;
+        lines.push(
+          'BEGIN:VEVENT', `UID:${uid}`,
+          `DTSTART;TZID=Asia/Seoul:${fmt(startDt)}`, `DTEND;TZID=Asia/Seoul:${fmt(endDt)}`,
+          `SUMMARY:${code} 근무 (${me.name})`, `DESCRIPTION:${rule ? rule.label : code} · 인정 ${rule ? rule.hours : 0}시간`,
+          'BEGIN:VALARM', `TRIGGER:-PT${prefs.alertLeadMinutes}M`, 'ACTION:DISPLAY',
+          `DESCRIPTION:${code} 근무 ${prefs.alertLeadMinutes}분 전`, 'END:VALARM', 'END:VEVENT'
+        );
+        count++;
+      });
     });
     lines.push('END:VCALENDAR');
     if (count === 0) { showToast('해당 기간에 입력된 근무가 없어요'); return; }
@@ -6938,16 +7254,49 @@
     btn.addEventListener('click', () => {
       const v = btn.dataset.ot;
       document.getElementById('pickerOtHours').value = v === '0' ? '' : v;
-      if (v === '0') document.getElementById('pickerOtNote').value = '';
+      if (v === '0') {
+        document.getElementById('pickerOtNote').value = '';
+        document.getElementById('pickerOtStart').value = '';
+        document.getElementById('pickerOtEnd').value = '';
+        pickerOtDir = '';
+        pickerOtTimeAuto = false;
+        applyPickerOtDirUi();
+      } else if (pickerOtDir && pickerOtTimeAuto) {
+        fillPickerOtTimesFromDir(true);
+      }
       updatePickerOtHint();
     });
   });
-  document.getElementById('pickerOtHours').addEventListener('input', updatePickerOtHint);
+  document.getElementById('pickerOtHours').addEventListener('input', () => {
+    updatePickerOtHint();
+    if (pickerOtDir && pickerOtTimeAuto) fillPickerOtTimesFromDir(true);
+  });
+  /* v1.7.18 — 더블근무 토글 · 연장/조기출근 자동 시각 (직접 고칠 수 있음) */
+  const pickerDoubleToggleEl = document.getElementById('pickerDoubleToggle');
+  if (pickerDoubleToggleEl) pickerDoubleToggleEl.addEventListener('click', () => {
+    pickerDoubleMode = !pickerDoubleMode;
+    applyPickerDoubleUi();
+  });
+  document.querySelectorAll('#pickerSheet .ot-dir-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      pickerOtDir = btn.dataset.otdir === 'early' ? 'early' : 'ext';
+      pickerOtTimeAuto = true;
+      applyPickerOtDirUi();
+      const filled = fillPickerOtTimesFromDir(true);
+      if (!filled) showToast('시간외 시간(h)을 입력하면 시작·종료 시각이 자동으로 채워져요');
+    });
+  });
+  ['pickerOtStart', 'pickerOtEnd'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('input', () => { pickerOtTimeAuto = false; });
+  });
   document.getElementById('saveOtOnlyBtn').addEventListener('click', async () => {
     if (!pickerTarget) return;
     const cellMk = String(pickerTarget.dateStr || '').slice(0, 7);
+    const otExtra = readPickerOtExtra();
+    if (otExtra.error) { showToast(otExtra.error); return; }
     if (!(await ensureMonthUnlockedFresh(cellMk))) { closePicker(); return; }
-    const res = setCellOvertime(pickerTarget.memberId, pickerTarget.dateStr, document.getElementById('pickerOtHours').value, document.getElementById('pickerOtNote').value);
+    const res = setCellOvertime(pickerTarget.memberId, pickerTarget.dateStr, document.getElementById('pickerOtHours').value, document.getElementById('pickerOtNote').value, otExtra.value);
     if (!res || res.ok === false) { showToast((res && res.message) || '시간외 시간은 0 이상의 숫자로 입력해 주세요'); return; }
     closePicker();
     showToast(res.cleared ? '시간외를 지웠어요' : '시간외근무를 저장했어요');
@@ -8599,6 +8948,15 @@
   window.__rosterMembersChanged = function () { refreshUserListsAfterMemberChange(); };
   /* v1.7.8 — 겨울 테마 기간 판정·재적용 디버그 훅(e2e 경계 검증용 · 화면 변화 없음) */
   window.__rosterWinterTheme = { activeFor: winterThemeActiveFor, apply: applyWinterTheme };
+  /* v1.7.18 — 더블근무·시간외 시각 계산 검증용 훅(e2e 전용 · UI·저장 동작과 무관) */
+  window.__rosterDoubleOt = {
+    splitShiftCodes: splitShiftCodes, normalizeShiftCode: normalizeShiftCode, ruleForDisplay: ruleForDisplay,
+    computeMemberStats: computeMemberStats, countMonthNightRio: countMonthNightRio, computeNightRio: computeNightRio,
+    evaluateShiftLimit: evaluateShiftLimit, coverTargetsForOt: coverTargetsForOt, fullSpanWithOt: fullSpanWithOt,
+    otTimeInterval: otTimeInterval, shiftTimeInterval: shiftTimeInterval, timeIntervalsOverlap: timeIntervalsOverlap,
+    formatOtCompact: formatOtCompact, shortHHMM: shortHHMM, setCellOvertime: setCellOvertime, setCellShift: setCellShift,
+    getPeriodDates: getPeriodDates, getRules: getRules, renderAll: renderAll
+  };
 
   /* 화면 크기가 바뀌면(태블릿 가로↔세로) 한 화면 맞춤을 다시 계산한다 */
   let fitResizeTimer = null;
