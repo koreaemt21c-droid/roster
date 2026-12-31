@@ -1779,7 +1779,7 @@
       <div id="settingsCopyright" class="copyright-notice" role="note">
         <div>© 2026 최명재. All rights reserved.</div>
         <div>본 앱의 화면 구성·계산 규칙·기능의 무단 복제 및 외부 배포를 금합니다. (서울대학교병원 응급의학과 응급구조사 내부 업무용)</div>
-        <div class="app-version-line">앱 버전 <span id="settingsAppVersion" class="app-version-label">v1.7.19</span></div>
+        <div class="app-version-line">앱 버전 <span id="settingsAppVersion" class="app-version-label">v1.7.20</span></div>
       </div>
     </section>
 
@@ -1801,7 +1801,7 @@
           </div>
           <div class="wanted-save-notice" id="wantedAdminSaveNotice" role="note">🟢 실서버(/roster/)에 저장돼요 — 연습은 상단 [🧪 테스트 서버로 전환]을 눌러 주세요</div>
           <div class="wanted-copy-row">
-            <button type="button" class="btn btn-sm" id="wantedKakaoCopyBtn" title="[공지] YYYY-MM 원티드 신청이 열렸어요. 앱에서 확인해 주세요! — 클립보드 복사">📋 카톡 공지 복사</button>
+            <button type="button" class="btn btn-sm" id="wantedKakaoCopyBtn" title="오픈 전: [공지] YYYY-MM 원티드 신청이 M월 D일 00시 00분에 열립니다 앱에서 확인해 주세요! · 오픈 후: [공지] YYYY-MM 원티드 신청이 열렸어요! 앱에서 확인해 주세요! + 앱 링크 — 클립보드 복사">📋 카톡 공지 복사</button>
           </div>
           <div class="wanted-noapply-summary" id="wantedNoApplySummary" role="status"></div>
           <div class="wanted-step wanted-step-first" id="wantedStepPeriod">
@@ -1943,7 +1943,7 @@
     <footer id="mainCopyright" class="copyright-notice" role="note">
       <div>© 2026 최명재. All rights reserved.</div>
       <div>본 앱의 화면 구성·계산 규칙·기능의 무단 복제 및 외부 배포를 금합니다. (서울대학교병원 응급의학과 응급구조사 내부 업무용)</div>
-      <div class="app-version-line">앱 버전 <span id="mainAppVersion" class="app-version-label">v1.7.19</span></div>
+      <div class="app-version-line">앱 버전 <span id="mainAppVersion" class="app-version-label">v1.7.20</span></div>
     </footer>
   </main>
 
@@ -2226,7 +2226,7 @@
             <li><b>사번 자동 정렬</b> → 구역 설정 목록은 ↑↓ 없이 총괄→A→B→C→술기→구역대기→휴직 · 같은 구역 안 숫자 사번 → 영문 사번 → 사번 미기재 이름순</li>
             <li><b>몰림 경고등</b> → 원티드 신청 날짜 헤더 → 🔴 부족(가용 3명 미만) / 🟡 주의(가용 3명) · 기타 제외 · title 에 "B구역 가용 2명" 근거 · 신청은 막지 않음</li>
             <li><b>미신청자 요약</b> → 원티드 설정 상단 → "아직 0건: 이름, 이름" (전원 신청하면 "전원 1건 이상 신청 완료!")</li>
-            <li><b>카톡 공지 복사</b> → 원티드 설정 / 전체 근무표 → [📋 카톡 공지 복사] → "[공지] YYYY-MM 원티드 신청이 열렸어요. 앱에서 확인해 주세요!" 클립보드 복사</li>
+            <li><b>카톡 공지 복사</b> → 원티드 설정 / 전체 근무표 → [📋 카톡 공지 복사] → 오픈 전 "[공지] YYYY-MM 원티드 신청이 M월 D일 00시 00분에 열립니다 앱에서 확인해 주세요!" · 오픈 후 "[공지] YYYY-MM 원티드 신청이 열렸어요! 앱에서 확인해 주세요!" + 앱 링크 한 줄 클립보드 복사</li>
             <li><b>오픈</b> → [✅ 구역 확정 및 원티드 오픈] → 확인 시트 → [✅ 확정하고 원티드 오픈]</li>
             <li><b>되돌리기</b> → [↩️ 구역 수정으로 되돌리기]</li>
             <li><b>기록</b> → 📝 신청 사유 · 기타 기록 → [📊 엑셀(.xlsx) 다운로드] / [CSV]</li>
@@ -7196,13 +7196,28 @@
     showToast(wantedAdminEditAll ? '🔓 전체 대리 수정 — 모든 팀원 칸을 입력·수정할 수 있어요' : '🔒 내 것만 수정 — 내 칸만 고칠 수 있어요');
   });
   /* v1.7.8 — 카톡 공지 문구 복사(원티드 설정 · 전체 근무표) */
-  function wantedKakaoNoticeText(mk) { return `[공지] ${mk} 원티드 신청이 열렸어요. 앱에서 확인해 주세요!`; }
+  /* v1.7.20 — 원티드 카톡 공지: 신청 시작일 전이면 "M월 D일 00시 00분에 열립니다", 오픈 당일·이후면 "열렸어요!" + 앱 링크(순수 URL) 한 줄 */
+  const ROSTER_PWA_URL = 'https://koreaemt21c-droid.github.io/roster/';
+  function wantedKakaoNoticeText(mk) {
+    const store = getWantedStore();
+    const md = getWantedMonthDataAt(store, mk);
+    const startStr = wantedDateValid(md.settings.startDate) ? String(md.settings.startDate) : wantedDefaultStart(mk);
+    const today = wantedKstDateStr(wantedNowDate());
+    if (today < startStr) {
+      const sm = parseInt(startStr.slice(5, 7), 10);
+      const sd = parseInt(startStr.slice(8, 10), 10);
+      return `[공지] ${mk} 원티드 신청이 ${sm}월 ${sd}일 00시 00분에 열립니다 앱에서 확인해 주세요!\n${ROSTER_PWA_URL}`;
+    }
+    return `[공지] ${mk} 원티드 신청이 열렸어요! 앱에서 확인해 주세요!\n${ROSTER_PWA_URL}`;
+  }
   function rosterKakaoNoticeText(mk) { return `[공지] ${mk} 근무표가 열렸어요. 앱에서 확인해 주세요!`; }
   function copyKakaoNotice(text) {
+    /* v1.7.20 — 공지 1줄(제목 줄)만 토스트에 표시: 링크 줄이 섞여 토스트가 길어지지 않게 */
+    const toastLine = String(text == null ? '' : text).split('\n')[0].trim();
     copyTextWithFallback(text).then(() => {
-      showToast(`📋 카톡 공지 문구를 복사했어요 — ${text}`);
+      showToast(`📋 카톡 공지 문구를 복사했어요 — ${toastLine}`);
     }, () => {
-      showToast('복사하지 못했어요. 공지 문구를 직접 복사해 주세요: ' + text);
+      showToast('복사하지 못했어요. 공지 문구를 직접 복사해 주세요: ' + toastLine);
     });
   }
   document.getElementById('wantedKakaoCopyBtn').addEventListener('click', () => {
@@ -9042,6 +9057,12 @@
     getPeriodDates: getPeriodDates, getRules: getRules, renderAll: renderAll,
     overtimeHoursFromRange: overtimeHoursFromRange, sortTodayBoardCodes: sortTodayBoardCodes,
     getDateOvertimes: getDateOvertimes, getDateShifts: getDateShifts
+  };
+  /* v1.7.20 — 카톡 공지 문구 검증용 최소 훅(e2e 전용 · 화면·저장 동작과 무관) */
+  window.__rosterKakaoNotice = {
+    wantedKakaoNoticeText: wantedKakaoNoticeText,
+    rosterKakaoNoticeText: rosterKakaoNoticeText,
+    ROSTER_PWA_URL: ROSTER_PWA_URL
   };
 
   /* 화면 크기가 바뀌면(태블릿 가로↔세로) 한 화면 맞춤을 다시 계산한다 */
