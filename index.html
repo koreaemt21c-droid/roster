@@ -1779,7 +1779,7 @@
       <div id="settingsCopyright" class="copyright-notice" role="note">
         <div>© 2026 최명재. All rights reserved.</div>
         <div>본 앱의 화면 구성·계산 규칙·기능의 무단 복제 및 외부 배포를 금합니다. (서울대학교병원 응급의학과 응급구조사 내부 업무용)</div>
-        <div class="app-version-line">앱 버전 <span id="settingsAppVersion" class="app-version-label">v1.7.20</span></div>
+        <div class="app-version-line">앱 버전 <span id="settingsAppVersion" class="app-version-label">v1.7.21</span></div>
       </div>
     </section>
 
@@ -1943,7 +1943,7 @@
     <footer id="mainCopyright" class="copyright-notice" role="note">
       <div>© 2026 최명재. All rights reserved.</div>
       <div>본 앱의 화면 구성·계산 규칙·기능의 무단 복제 및 외부 배포를 금합니다. (서울대학교병원 응급의학과 응급구조사 내부 업무용)</div>
-      <div class="app-version-line">앱 버전 <span id="mainAppVersion" class="app-version-label">v1.7.20</span></div>
+      <div class="app-version-line">앱 버전 <span id="mainAppVersion" class="app-version-label">v1.7.21</span></div>
     </footer>
   </main>
 
@@ -6472,6 +6472,8 @@
     if (needRender) renderAll(false);
     if (needRender) refreshZoneUserLists();   /* v1.7.12 — 원티드 탭 ↔ 월 이동 시 1️⃣ 회원 목록 구역도 다시 */
     applyTabChrome();
+    /* v1.7.21 — 개인 달력 탭으로 돌아올 때 오늘 보드의 커버 시간대를 즉시 다시 맞춘다 */
+    if (tab === 'calendar' && !needRender) { todayBoardRefreshNow(); scheduleTodayBoardTick(); }
     /* 한 화면 보기는 개인 달력 탭에서만 화면을 고정한다 */
     applyCalFitMode();
     if (tab === 'admin') {
@@ -6531,7 +6533,7 @@
   }
 
   function renderTodayBoard(shifts, ots, rules) {
-    const base = new Date();
+    const base = wantedNowDate();
     const targetDt = new Date(base.getFullYear(), base.getMonth(), base.getDate() + boardOffsetDays);
     /* v1.6.4 — 오늘/내일 보드의 순서·구역은 '조회 중인 달(currentYear/currentMonth)'이 아니라
        오늘/내일이 실제로 속한 달의 스냅샷에서 가져온다.
@@ -6545,8 +6547,8 @@
     document.getElementById('todayDayBtn').classList.toggle('btn-primary', boardOffsetDays === 0);
     document.getElementById('tomorrowDayBtn').classList.toggle('btn-primary', boardOffsetDays === 1);
 
-    const groups = new Map();       // code → [본인 근무자 라벨] (정규 인원 — 인원 집계)
-    const covers = new Map();       // code → [커버 근무자 라벨] (표시 전용 — 집계 제외)
+    const groups = new Map();       // code → [{ name, label }] (본인 근무자 — 인원 집계)
+    const covers = new Map();       // code → [{ name, startMin, endMin, start, end }] (표시 전용 — 집계 제외)
     const unassigned = [];
 
     members.forEach(m => {
@@ -6568,19 +6570,60 @@
         unassigned.push(label);
       } else {
         if (!groups.has(code)) groups.set(code, []);
-        groups.get(code).push(label);
-        /* v1.7.18 — start~end 가 겹치는 다른 근무 시간대 줄에 커버 근무자로 표시(표시 전용) */
+        groups.get(code).push({ name: m.name, label: label });
+        /* v1.7.18 — start~end 가 겹치는 다른 근무 시간대 줄에 커버 근무자로 표시(표시 전용)
+           v1.7.21 — 시간대 판정·시간순 정렬을 위해 구조화({ name, startMin, endMin, start, end }) 로 보관 */
         if (otHasTimes) {
           const targets = coverTargetsForOt(rules, ot, code);
-          const coverLabel = `${m.name} (${otDirLabel(ot)} ${ot.start}~${ot.end})`;
-          targets.forEach(t => {
-            if (!groups.has(t)) groups.set(t, []);
-            if (!covers.has(t)) covers.set(t, []);
-            covers.get(t).push(coverLabel);
-          });
+          const sMin = hhmmToMin(ot.start), eMin = hhmmToMin(ot.end);
+          if (sMin !== null && eMin !== null) {
+            targets.forEach(t => {
+              if (!groups.has(t)) groups.set(t, []);
+              if (!covers.has(t)) covers.set(t, []);
+              covers.get(t).push({ name: m.name, startMin: sMin, endMin: eMin, start: ot.start, end: ot.end });
+            });
+          }
         }
       }
     });
+
+    /* v1.7.21 — 커버 목록은 항상 시작 시각 오름차순(같으면 종료 시각 → 이름순) */
+    covers.forEach(list => list.sort((a, b) => {
+      if (a.startMin !== b.startMin) return a.startMin - b.startMin;
+      if (a.endMin !== b.endMin) return a.endMin - b.endMin;
+      return a.name < b.name ? -1 : (a.name > b.name ? 1 : 0);
+    }));
+
+    /* v1.7.21 — 오늘 보기일 때만 KST 현재 시각(분)과 비교해 지금 커버 시간대인 사람을 고른다 */
+    const isTodayView = boardOffsetDays === 0;
+    const kNow = new Date(wantedNowDate().getTime() + 9 * 3600 * 1000);
+    const nowMin = kNow.getUTCHours() * 60 + kNow.getUTCMinutes();
+    const coverActiveNow = (c) => (c.startMin <= c.endMin)
+      ? (nowMin >= c.startMin && nowMin < c.endMin)
+      : (nowMin >= c.startMin || nowMin < c.endMin);
+
+    /* v1.7.21 — 한 줄 표시 계산:
+       - 오늘 + 커버 시간대 중: 기본 근무자 뒤에 '지금 커버 중인 사람 이름'만 붙이고 배지 = base + active 명
+       - 오늘 시간대 밖 / 내일 보기: 기본 근무자 뒤에 '이름(15~19)' 시간순으로 붙이고 배지 = base 명 (+n)
+       커버 보조 줄(.today-cover)은 어디에도 그리지 않는다. */
+    const boardRowFor = (code) => {
+      const baseEntries = groups.get(code) || [];
+      const baseNames = new Set(baseEntries.map(x => x.name));
+      const cv = covers.get(code) || [];
+      const parts = baseEntries.map(x => x.label);
+      if (isTodayView) {
+        const active = cv.filter(c => coverActiveNow(c) && !baseNames.has(c.name));
+        if (active.length > 0) {
+          active.forEach(c => parts.push(c.name));
+          return { parts: parts, cntText: `${baseEntries.length + active.length}명`,
+            baseCount: baseEntries.length, activeCount: active.length, coverCount: cv.length };
+        }
+      }
+      cv.forEach(c => parts.push(`${c.name}(${shortHHMM(c.start)}~${shortHHMM(c.end)})`));
+      return { parts: parts,
+        cntText: cv.length ? `${baseEntries.length}명 (+${cv.length})` : `${baseEntries.length}명`,
+        baseCount: baseEntries.length, activeCount: 0, coverCount: cv.length };
+    };
 
     const grid = document.getElementById('todayBoardGrid');
     grid.innerHTML = '';
@@ -6590,10 +6633,9 @@
 
     /* v1.7.19 — members 등장 순서·커버 삽입 순서와 무관하게 D → E → N → 9A → 10A → 11A → 12P 고정 */
     sortTodayBoardCodes(groups.keys()).forEach(code => {
-      const names = groups.get(code) || [];
-      const cv = covers.get(code) || [];
-      if (names.length === 0 && cv.length === 0) return;
       if (code === 'OFF' || code === '/' || hasKorean(code)) return;
+      const row = boardRowFor(code);
+      if (row.parts.length === 0) return;
       shownGroups++;
       const box = document.createElement('div');
       box.className = 'today-group';
@@ -6608,22 +6650,14 @@
 
       const cnt = document.createElement('span');
       cnt.className = 'today-cnt';
-      cnt.textContent = cv.length ? `${names.length}명 (+${cv.length})` : `${names.length}명`;
+      cnt.textContent = row.cntText;
       head.append(pill, cnt);
 
       const list = document.createElement('div');
       list.className = 'today-names';
-      list.textContent = names.join(', ');
+      list.textContent = row.parts.join(', ');
 
-      if (cv.length) {
-        box.append(head, list);
-        const cEl = document.createElement('div');
-        cEl.className = 'today-cover';
-        cEl.textContent = `커버 · ${cv.join(', ')}`;
-        box.appendChild(cEl);
-      } else {
-        box.append(head, list);
-      }
+      box.append(head, list);
       grid.appendChild(box);
     });
 
@@ -6635,20 +6669,21 @@
     }
 
     /* 접었을 때 보여 줄 한 줄 요약: D 3 · E 3 · N 3 · 9A 2 (+커버 n) — 커버는 인원 합계에 넣지 않는다
-       v1.7.19 — 요약 칩 순서도 본문과 같은 고정 순서(D → E → N → 9A → 10A → 11A → 12P) */
+       v1.7.19 — 요약 칩 순서도 본문과 같은 고정 순서(D → E → N → 9A → 10A → 11A → 12P)
+       v1.7.21 — 오늘 커버 시간대 중에는 그 줄 칩도 실제 표시 인원(base + active)으로 맞춘다 */
     const summaryEl = document.getElementById('todayBoardSummary');
     if (summaryEl) {
       summaryEl.innerHTML = '';
       let totalPeople = 0;
       sortTodayBoardCodes(groups.keys()).forEach(code => {
-        const names = groups.get(code) || [];
-        const cv = covers.get(code) || [];
-        if (names.length === 0 && cv.length === 0) return;
         if (code === 'OFF' || code === '/' || hasKorean(code)) return;
-        totalPeople += names.length;
+        const row = boardRowFor(code);
+        if (row.parts.length === 0) return;
+        totalPeople += row.baseCount;
         const chip = document.createElement('span');
         chip.className = 'sum-chip';
-        chip.textContent = cv.length ? `${code} ${names.length} (+${cv.length})` : `${code} ${names.length}`;
+        if (row.activeCount > 0) chip.textContent = `${code} ${row.baseCount + row.activeCount}`;
+        else chip.textContent = row.coverCount ? `${code} ${row.baseCount} (+${row.coverCount})` : `${code} ${row.baseCount}`;
         const rule = ruleForDisplay(rules, code);
         if (rule) applyChipStyle(chip, rule);
         summaryEl.appendChild(chip);
@@ -7007,6 +7042,27 @@
   document.getElementById('tomorrowDayBtn').addEventListener('click', () => {
     boardOffsetDays = 1; renderTodayBoard(getDateShifts(), getDateOvertimes(), getRules());
   });
+  /* v1.7.21 — 오늘 보드 자동 갱신: 분 경계마다 renderTodayBoard 만 가볍게 다시 그려
+     커버 시간대(예: 18:59 → 19:00)가 바뀌면 사용자 조작 없이 명단·인원이 자동으로 바뀐다.
+     타이머는 단일 변수(todayBoardTickTimer)로 관리해 중복으로 쌓이지 않는다. */
+  let todayBoardTickTimer = null;
+  function todayBoardRefreshNow() {
+    try {
+      if (boardOffsetDays !== 0) return;
+      if (activeTab !== 'calendar') return;
+      renderTodayBoard(getDateShifts(), getDateOvertimes(), getRules());
+    } catch (e) {}
+  }
+  function scheduleTodayBoardTick() {
+    if (todayBoardTickTimer) { clearTimeout(todayBoardTickTimer); todayBoardTickTimer = null; }
+    const now = wantedNowDate();
+    const msToBoundary = 60000 - (now.getSeconds() * 1000 + now.getMilliseconds());
+    todayBoardTickTimer = setTimeout(() => {
+      todayBoardTickTimer = null;
+      todayBoardRefreshNow();
+      scheduleTodayBoardTick();
+    }, Math.max(200, msToBoundary + 50));
+  }
   document.querySelectorAll('.tab-btn').forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
   /* v1.7.0 — 🛡 관리자 전용 하위 탭 전환 */
   (function () {
@@ -9076,12 +9132,18 @@
 
   /* 앱으로 돌아올 때 위젯의 '오늘'을 다시 확인해 넘긴다(자정을 넘겨도 바로 반영) */
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') scheduleWidgetPush(0);
+    if (document.visibilityState === 'visible') {
+      scheduleWidgetPush(0);
+      /* v1.7.21 — 백그라운드 → 포그라운드 복귀 시 오늘 보드를 즉시 1회 다시 그리고 분 경계 타이머를 재정렬 */
+      todayBoardRefreshNow();
+      scheduleTodayBoardTick();
+    }
   });
 
   renderAll();
   applyCalFitMode();
   applyBoardCollapse();
+  scheduleTodayBoardTick();
   fetch('api/role', { headers: authHeaders() }).then(r => r.ok ? r.json() : null).then(d => {
     if (d) applyRoleUi(d, initHasSplash);
   }).catch(() => {});
